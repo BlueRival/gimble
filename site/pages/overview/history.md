@@ -1,3 +1,7 @@
+## 0.0.134 - 2026-12-24
+
+- Internal: the Dynamics 365 Sales connector reports changes.
+
 ## 0.0.133 - 2026-12-24
 
 - Added: a watch can give `steps`, for a CRM where an administrator must set the changes up by hand.
