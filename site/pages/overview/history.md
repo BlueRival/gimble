@@ -1,3 +1,7 @@
+## 0.0.132 - 2026-12-24
+
+- Internal: the Zoho CRM connector reports changes.
+
 ## 0.0.131 - 2026-12-24
 
 - Added: `crm.changes` and `receiveChanges` tell an application which records changed at the CRM, for connectors that support it.
