@@ -1,3 +1,7 @@
+## 0.0.135 - 2026-12-24
+
+- Internal: more tests of the Dynamics 365 Sales and Zoho CRM connectors.
+
 ## 0.0.134 - 2026-12-24
 
 - Internal: the Dynamics 365 Sales connector reports changes.
