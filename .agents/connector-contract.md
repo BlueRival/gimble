@@ -44,6 +44,7 @@ export interface ConfiguredConnector {
   readonly auth: ConnectorAuth;
   readonly versions: Readonly<Record<string, ConnectorVersion>>; // one adapter per supported version, by name
   readonly defaultVersion: string; // a key of `versions`
+  readonly changes?: ChangesHandler; // section 11; absent when the vendor cannot report changes
 }
 
 // One adapter. Everything that can differ between the vendor's API versions is in here (architecture 3.7).
@@ -310,7 +311,7 @@ export interface HttpRequest {
     | { readonly kind: 'form'; readonly value: Readonly<Record<string, string>> }
     | { readonly kind: 'text'; readonly value: string; readonly contentType: string };
   readonly operation: string; // "deal.list", used in logs, metrics and errors
-  readonly retrySafe: boolean; // true for reads, and for writes with a vendor-honored idempotency key
+  readonly retrySafe: boolean; // true for reads, and for writes with a vendor-honored idempotency key; any request is retried after rate_limited
   readonly auth: 'grant' | 'none' | { readonly kind: 'basic'; readonly user: string; readonly password: string };
   readonly timeoutMs?: number;
 }
@@ -445,6 +446,11 @@ against the mock fetch:
 10. Nothing of the vendor reaches the client: for every fixture, no returned error contains the vendor's name, code or
     message from that fixture.
 11. Versions agree: the same record, given as a fixture in each version's format, has the same id and field keys.
+12. Changes (section 11): every received request of the changes fixture gives exactly its changes. With another secret
+    (proof `watch`), or without its headers or with a changed body (proof `app`), it returns `permission_denied`. For
+    proof `watch`, a body that cannot be read returns `response_invalid`, and starting and stopping a watch sends
+    exactly the requests of the fixture. The fixture shows a change of every object that `supports` lists, and no
+    other kind.
 
 `runConnectorContract` returns a promise of a report. It does not call a test framework itself, so the testkit depends
 on none. A connector's test asserts that the report has no failures, in whatever framework it uses. The testkit also
@@ -461,7 +467,7 @@ charged to a single test. Each entry:
 - The check names are those of section 8 (`manifest`, `versions`, `features`, `fields`, `deletion`, `search`, `grants`,
   `limits`, `concurrency`), then `fixtures`, then one name for each numbered check above: 1 `read`, 2 `errors`, 3 `pages`,
   4 `request`, 5 `refresh`, 6 `rate_limit`, 7 `custom_fields`, 8 `hosts`, 9 `client`, 10 `vendor_leak`,
-  11 `agreement`.
+  11 `agreement`, 12 `changes`.
 - `fixtures` fails for a fixture version the connector does not have, for fixtures of an object that has no handlers in
   that version, and for a call fixture whose operation has no handler.
 
@@ -510,7 +516,8 @@ How the suite runs a call fixture, the way an application would:
 Fixture layout per connector: `test/fixtures/<version>/<object>/<case>.json` for one call,
 `test/fixtures/<version>/fields/<object>.json` for the object's field definitions,
 `test/fixtures/<version>/settings.json` for the tenant settings, `test/fixtures/<version>/capabilities.json` for what
-`narrow` reads, and `test/fixtures/<version>/setup.json` for the sign-in. Every fixture names its source.
+`narrow` reads, `test/fixtures/<version>/setup.json` for the sign-in, and `test/fixtures/<version>/changes.json` for
+the changes. Every fixture names its source.
 Sandbox fixtures are scrubbed (see AGENTS.md). One call's fixture:
 
 ```ts
@@ -538,10 +545,12 @@ Sandbox fixtures are scrubbed (see AGENTS.md). One call's fixture:
   `crm.capabilities()` must give after `narrow` reads those responses; a version that narrows with requests needs one. A
   setup file has `source` and `responses` as above, the answers to the setup form as `inputs?`, the parameters the
   browser brings back from the vendor's sign-in page (without `state`) as `callbackParams?`, and the tenant id to choose
-  when the grant reaches several as `account?` (the first one otherwise).
+  when the grant reaches several as `account?` (the first one otherwise). A changes file has `source`, `received`, and for
+  proof `watch` also `watch`: the `secret`, the `objectTypes`, and the `responses` and `requests` of starting and
+  stopping it, both empty for a connector that sends nothing and gives `steps`. `received` holds each request of the CRM with the time it arrives `at` and the `changes` it gives.
 - The same `<case>` name under two versions is the same record in each version's format (check 11).
 - `loadFixtures(directory)` reads the tree into one value, `{ [version]: { calls, fields, settings?, capabilities?,
-setup? } }`, and checks each file with a zod schema. A file outside the layout, a file that is not JSON, and a file
+setup?, changes? } }`, and checks each file with a zod schema. A file outside the layout, a file that is not JSON, and a file
   that fails its schema are faults; if there is any, it throws a `UsageError` that lists every fault with its file and
   the place in the file. `runConnectorContract` takes that value and never reads files itself.
 
@@ -572,7 +581,7 @@ The generator:
 - Makes readable values from built-in word lists (ASCII source, invented and common words): first and last names,
   company names, deal titles, task subjects, sentences for notes. No dependency for this.
 - Keeps every value fictional: email addresses at `example.com`, `example.org` and `example.net` (reserved by
-  RFC 2606), phone numbers in the fictional range 555-0100 to 555-0199, web sites under `example.com`, invented
+  RFC 2606), with the time of the run in it, because a CRM may refuse an address it already has, phone numbers in the range 555-0100 to 555-0199, web sites under `example.com`, invented
   street names.
 - Makes values per field type: text and textarea of several lengths up to the definition's `maxLength` (255 when it
   has none); number, percent and money as decimal strings with at most the definition's `decimals` (2 when it has
@@ -585,12 +594,19 @@ The generator:
 - Has two profiles. `plain` makes typical values. `hard` adds names with apostrophes and quotes (O'Brien), letters
   outside ASCII written in source as `\u` escapes, the largest and smallest numbers the field's decimals allow, and
   clearing every optional field on update.
+- Writes what any connection can take: a pipeline and its stage together, the start and the end of a meeting together,
+  links only to the types that `maxLinks` allows, a field the schema requires and the connection cannot write at its
+  empty value, `done` or `taskStatus` of a task but never both, because only the CRM knows which statuses are done, a
+  lost reason only with a lost stage, and a call of at most a day.
 
 What the live suite does, for each listed object and operation, in order:
 
 1. Create a record with every writable listed field, then `get` it and compare field by field: text exactly, decimals
-   by value, enums by option key, dates by date.
-2. Update a part of the fields, `get`, and compare again.
+   by value, enums by option key, dates by date. The kind of an email address, a phone number or an address may come
+   back as `other`, for a CRM that does not keep it. A deal written to a won or lost stage is compared by its `outcome`,
+   because a CRM may keep the real stage beside it, and not by its close date, which is then the day it was closed. Links
+   nobody wrote are ignored: a CRM may add the contact and company of a linked deal. The record that the create returned is compared in the same way.
+2. Update a part of the fields, and compare the record it returned and what `get` gives.
 3. Find it by `search` on each listed search field. Where `searchConsistency` is `eventual`, it asks again until the
    record appears or a deadline passes; it waits for the record, not for a fixed time.
 4. Find it by `list`, walking pages.
@@ -637,7 +653,7 @@ construction; ids that identify the tenant are still scrubbed. The library write
   from another file, so that fixture does not replay. The caller runs `runConnectorContract` on the saved fixtures
   before keeping them, which names each one that does not.
 
-Running against a sandbox: `runLive({ connector, options, inputs, signIn?, seed, fixtures?, fetch?, clock?, log? })` is what a
+Running against a sandbox: `runLive({ connector, options, inputs, signIn?, receiver?, seed, fixtures?, fetch?, clock?, log? })` is what a
 connector's `test/live/` file calls.
 
 - It runs the connector's setup with `inputs` as the answers to its form. It resolves to `{ ok: false, message }` when
@@ -652,9 +668,46 @@ connector's `test/live/` file calls.
   (`scrubEmails`), and then every input value, the tenant id and the tenant's name (`scrubOf`). A person reads the saved
   files before they are committed. The connector's contract test then replays them in `npm test`, which names each one
   that does not.
+- With `receiver: await webhookReceiver({ address, port, log? })` it also checks the changes of section 11. The receiver
+  listens on `http://localhost:<port>`, which the operator's public `address` forwards to. Before the suite, `runLive`
+  starts a watch on every object the connection reports changes of. When the watch has steps for a person, the receiver
+  logs them, with the secret of the watch, and waits until that person opens `/done` on it. Each request goes through
+  `receiveChanges` as it arrives. After the suite, every record it created, updated or deleted must have been reported
+  within five minutes, as far as the connection lists that kind of change. A change that did not come and a request that
+  could not be read are problems of the step `changes`. Then it stops the watch and closes the receiver.
 - It resolves to `{ ok: true, live }`, with the live suite's report.
 - `scrubOf(secrets)` replaces each secret where it stands alone, not inside a longer word or number: the n-th by
   `secret-<n>`, or by a number of the same length when it is all digits, so the JSON still parses.
 - The `test/live/` file reads the token from an environment variable named in the connector's README, and fails at once
   without sending a request when it is not set. `npm run test:live -w @gimble/<connector>` runs it; `npm test` and CI
   never do.
+
+## 11. Changes
+
+```ts
+type ChangesHandler = AppChanges | WatchChanges;
+
+interface AppChanges {
+  readonly proof: 'app'; // the CRM signs with a secret of the operator's app, which `configure` closes over
+  readonly supports: ChangeKinds; // the kinds of change, by object
+  read(request: IncomingRequest, input: { now: number }): Outcome<readonly VendorChange[]>;
+}
+interface WatchChanges {
+  readonly proof: 'watch'; // the CRM proves each request with the secret of one watch
+  readonly supports: ChangeKinds;
+  start(ctx: CallContext, input: { address; secret; objectTypes }): Promise<Outcome<{ endsAt?; steps?; attributes }>>;
+  stop(ctx: CallContext, input: { attributes }): Promise<Outcome<void>>;
+  read(request: IncomingRequest, input: { now: number; secret: string }): Outcome<readonly VendorChange[]>;
+}
+```
+
+- The handler belongs to the connector and not to a version, because a request arrives before a connection is known. Core
+  leaves out the objects the connection's version does not have.
+- `read` is pure: it sends nothing and never throws. It checks the proof first, with `sameSecret`, which compares in
+  constant time. `IncomingRequest` has header names in lower case and the body as text.
+- A connector whose proof is `app` always gives the `tenantId` of a change, equal to the one of its sign-in. One whose
+  proof is `watch` gives it when the request names an account, and core compares it.
+- `start` returns `steps` when only a person can set the changes up at the CRM, and then sends nothing.
+- `start` leaves nothing behind when it fails. `stop` returns `not_found` for a watch that is gone, which core counts as
+  stopped.
+- An event about something that has no unified object gives no change. It is not an error.

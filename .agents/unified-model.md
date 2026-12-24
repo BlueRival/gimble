@@ -394,9 +394,13 @@ export const DealCreate = z
   that is not in the pipeline is `validation_failed`; core checks it against the cached pipelines before the
   vendor call. An archived pipeline the CRM still lists counts as known; whether a deal may go there is the CRM's
   answer.
+- An update that names a `pipelineId` and no `stageId`: a deal that is in that pipeline already keeps its stage, and one
+  in another pipeline goes to the first open stage of the one named. Core reads the deal to find out, and sends the
+  connector either no place or both the pipeline and the stage. A pipeline without an open stage is `validation_failed`.
 - Moving a deal to won or lost is an update of `stageId` to a stage with that outcome. Vendors that keep won and lost
   as a status separate from the stage get both written by the connector.
 - `outcome` is computed, never written by the host.
+- A CRM may set the close date and the probability of a won or lost deal itself, whatever was written.
 
 ## 6. Activities
 
@@ -676,6 +680,22 @@ export const ObjectCapabilities = z
 export const Capabilities = z
   .object({
     objects: z.partialRecord(ObjectType, ObjectCapabilities).readonly(),
+    changes: ChangeKinds.optional(), // what `changes.watch` can report; absent when there is nothing
+  })
+  .readonly();
+
+export const ChangeKind = z.enum(['created', 'updated', 'deleted', 'restored', 'merged']);
+export const ChangeKinds = z.partialRecord(ObjectType, z.array(ChangeKind).min(1).readonly()).readonly();
+
+// One record that changed at the CRM (architecture section 9). It never holds the record's data.
+export const RecordChange = z
+  .object({
+    tenantId: TenantId,
+    objectType: ObjectType,
+    id: RemoteId,
+    change: ChangeKind,
+    mergedInto: RemoteId.optional(), // present when `change` is merged, and only then
+    at: Instant.optional(), // absent when the CRM does not say
   })
   .readonly();
 ```
@@ -903,6 +923,6 @@ export const SetupData = z
 
 Custom objects, products, price books and deal line items, quotes, files and attachments, sending email, sequences
 and cadences, campaigns and marketing lists, tickets and cases, territories, teams and queues as owners, many to
-many links between contacts and companies, record merging through Gimble, bulk and async export APIs, webhooks,
+many links between contacts and companies, record merging through Gimble, bulk and async export APIs,
 and creating or changing field definitions. Each is a later design decision, made in this file before any code.
 The roadmap places the ones already planned.

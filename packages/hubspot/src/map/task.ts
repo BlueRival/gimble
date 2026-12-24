@@ -6,6 +6,7 @@ import { type Due, Task, type TaskUpdate } from '@gimble/server';
 import type { Outcome } from '@gimble/server/connector';
 import type { Link, LinkSource } from '../links.js';
 import type { VendorRecord } from '../vendor/record.js';
+import { bodyOf, bodySent } from './body.js';
 import type { UnifiedProperties } from './fields.js';
 import {
   type Created,
@@ -23,14 +24,19 @@ import {
   type View,
 } from './record.js';
 
-const textProperties = { subject: 'hs_task_subject', body: 'hs_task_body', ownerId: 'hubspot_owner_id' } as const;
+/** The property that holds the body, as HTML. */
+const bodyProperty = 'hs_task_body';
+
+const textProperties = { subject: 'hs_task_subject', ownerId: 'hubspot_owner_id' } as const;
 
 /** The task properties that back unified fields, by property name. */
 export const taskUnified: UnifiedProperties = {
   ...Object.fromEntries(Object.entries(textProperties).map(([field, name]) => [name, field])),
+  [bodyProperty]: 'body',
   hs_timestamp: 'due',
   hs_task_status: 'taskStatus',
   hs_task_priority: 'priority',
+  hs_task_completion_date: 'completedAt',
   hs_createdate: 'createdAt',
   hs_lastmodifieddate: 'updatedAt',
   hs_object_id: 'id',
@@ -41,10 +47,16 @@ const targets = [
   { objectType: 'contact', object: '0-1', typeId: 204 },
   { objectType: 'company', object: '0-2', typeId: 192 },
   { objectType: 'deal', object: '0-3', typeId: 216 },
+  { objectType: 'lead', object: '0-136', typeId: 647, optional: true },
 ] as const;
 
 /** Where the links of tasks are read from. */
-export const taskLinks: LinkSource = { object: '0-27', operation: 'task.associations', targets };
+export const taskLinks: LinkSource = {
+  object: '0-27',
+  operation: 'task.associations',
+  targets,
+  refusal: 'A task in this CRM links only to contacts, companies, deals and leads.',
+};
 
 const COMPLETED = 'COMPLETED';
 const priorities = { low: 'LOW', normal: 'MEDIUM', high: 'HIGH' } as const;
@@ -61,10 +73,12 @@ export function taskOf(record: VendorRecord, view: View, links: readonly Link[] 
   return Task.parse({
     ...metaOf(record, view),
     ...texts(properties, textProperties),
+    ...bodyOf(properties, bodyProperty),
     ...entry('due', at === undefined ? undefined : { kind: 'instant', at }),
     done: status === COMPLETED,
     ...entry('taskStatus', status),
     ...entry('priority', priorityOf(text(properties, 'hs_task_priority'))),
+    ...entry('completedAt', instant(text(properties, 'hs_task_completion_date'))),
     links,
   });
 }
@@ -89,7 +103,7 @@ function statusSent({ done, taskStatus }: TaskUpdate): Outcome<Sent> {
 export function taskProperties(changes: TaskUpdate, view: View, clear: readonly string[] = []): Outcome<Sent> {
   const priority = changes.priority === undefined ? {} : { hs_task_priority: priorities[changes.priority] };
   return joinSent(taskUnified, clear, [
-    { ok: true, value: { ...textSent(changes, textProperties), ...priority } },
+    { ok: true, value: { ...textSent(changes, textProperties), ...bodySent(changes.body, bodyProperty), ...priority } },
     dueSent(changes.due),
     statusSent(changes),
     customSent(changes.customFields, view.settings),
@@ -98,5 +112,5 @@ export function taskProperties(changes: TaskUpdate, view: View, clear: readonly 
 
 /** What the create of a task sends besides its fields: its links. */
 export function taskCreated({ links = [] }: TaskUpdate): Outcome<Created<readonly Link[]>> {
-  return linksCreated(links, targets, 'A task in this CRM links only to contacts, companies and deals.');
+  return linksCreated(links, taskLinks);
 }

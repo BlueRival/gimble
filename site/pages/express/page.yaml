@@ -1,0 +1,8 @@
+schema: 2
+type: content
+label: Express
+title: gimble routes for Express - BlueRival
+description: Serves the sign-in routes of gimble in an Express application.
+hero:
+  title: gimble routes for Express
+  lead: Serves the sign-in routes of gimble in an Express application.

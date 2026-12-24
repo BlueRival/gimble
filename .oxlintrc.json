@@ -194,8 +194,8 @@
             "patterns": [
               { "group": ["gimble", "gimble/**", "@gimble/**"], "message": "Import ../index.js or ../connector.js." },
               {
-                "group": ["../**", "!../index.js", "!../connector.js"],
-                "message": "The testkit uses only the public entry points of core: ../index.js and ../connector.js."
+                "group": ["../**", "!../index.js", "!../app.js", "!../connector.js"],
+                "message": "The testkit uses only the public entry points of core: ../index.js, ../app.js and ../connector.js."
               }
             ]
           }
@@ -279,6 +279,32 @@
           { "name": "fetch", "message": "Use the injected fetch." }
         ]
       }
+    },
+    {
+      // The packages around `createApp` use its entry point. They are no connectors.
+      "files": ["packages/express/**/*.ts", "packages/storage-*/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@gimble/*/**", "!@gimble/server/app", "!@gimble/server/testkit"],
+                "message": "Import only the public entry points of a package."
+              },
+              {
+                "group": ["gimble", "gimble/**"],
+                "message": "Import @gimble/server. The package gimble only points to it."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // These tests send requests to a real server of the framework on this computer.
+      "files": ["packages/express/test/contract/**/*.ts"],
+      "rules": { "no-restricted-globals": "off" }
     },
     {
       // Type tests are compiled, never run. Their lines are written to fail the type check, or to compare types.

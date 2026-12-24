@@ -12,6 +12,7 @@ import { checkCreate, checkDelete, checkDeleted, checkList, checkSearch, checkUp
 import { openCursor, wrapCursor } from './cursor.js';
 import { received } from './output.js';
 import { parseInput } from './parse.js';
+import { placeToSend } from './place.js';
 import { receiveRecord, receiveRecords, rewrap, type Row } from './records.js';
 import type { Session } from './session.js';
 import { type Place, stageIssues } from './stages.js';
@@ -180,6 +181,38 @@ export function planCreate<R extends Row, C extends WriteInput, U extends WriteI
   });
 }
 
+/** The changes to send: those asked for, with the place of a deal settled when the connection can read the deal. */
+async function settled<U extends WriteInput>(
+  session: Session,
+  { changes, schema }: { readonly changes: U; readonly schema: z.ZodType<U, object> },
+  read: (() => Promise<Outcome<Place>>) | undefined,
+): Promise<Outcome<U>> {
+  const { pipelineId, stageId, ...others } = changes;
+  if (pipelineId === undefined || stageId !== undefined || read === undefined) return { ok: true, value: changes };
+  const place = await placeToSend(pipelineId, { read, pipelines: () => session.facts.pipelines.get('all') });
+  return place.ok ? readInput({ ...others, ...place.value }, schema) : place;
+}
+
+/** An update as the connector takes it, and how to send it. */
+interface Editing<R extends Row, U extends WriteInput> {
+  readonly changes: U;
+  readonly options: UpdateOptions;
+  readonly schema: z.ZodType<U, object>;
+  readonly read: (() => Promise<Outcome<R>>) | undefined;
+  readonly write: (edit: { readonly changes: U; readonly options: UpdateOptions }) => Promise<Outcome<R>>;
+}
+
+/** Sends an update. One that changes nothing gives the record as it is, because some CRMs refuse to be sent one. */
+async function edited<R extends Row, U extends WriteInput>(
+  session: Session,
+  { changes, options, schema, read, write }: Editing<R, U>,
+): Promise<Outcome<R>> {
+  const ready = await settled(session, { changes, schema }, read);
+  if (!ready.ok) return ready;
+  const empty = [ready.value, options].every((part) => Object.keys(part).length === 0);
+  return empty && read !== undefined ? read() : write({ changes: ready.value, options });
+}
+
 export function planUpdate<R extends Row, C extends WriteInput, U extends WriteInput>(
   session: Session,
   { objectType, read: schema, update, optional, handler }: ObjectSpec<R, C, U>,
@@ -197,8 +230,16 @@ export function planUpdate<R extends Row, C extends WriteInput, U extends WriteI
     checkFields: checkWrittenFields(changes.value),
     checkPipelines: checkPlace(changes.value, 'update'),
     send: (version, ctx, site) => {
-      const answer = handler(version)?.update?.(ctx, id.value, { changes: changes.value, options: options.value });
-      return answer?.then((outcome) => receiveRecord({ session, site, objectType, wrote: true }, schema, outcome));
+      const own = handler(version);
+      if (own?.update === undefined) return undefined;
+      const { get, update: change } = own;
+      return edited(session, {
+        changes: changes.value,
+        options: options.value,
+        schema: update,
+        read: get && (() => get(ctx, id.value, {})),
+        write: (edit) => change(ctx, id.value, edit),
+      }).then((outcome) => receiveRecord({ session, site, objectType, wrote: true }, schema, outcome));
     },
   });
 }

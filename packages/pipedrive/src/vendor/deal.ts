@@ -1,7 +1,8 @@
 // The shape of a Pipedrive deal, from:
-// https://developers.pipedrive.com/docs/api/v2/openapi.yaml (GET, POST, PATCH /deals and /deals/{id})
+// https://developers.pipedrive.com/docs/api/v2/openapi.yaml (GET, POST, PATCH /deals and /deals/{id}, GET
+// /deals/search)
 import { z } from 'zod';
-import { FieldValues } from './value.js';
+import { FieldValues, NextCursor } from './value.js';
 
 const id = z.number().int().nullish();
 const text = z.string().nullish();
@@ -29,5 +30,12 @@ export const VendorDeal = z.looseObject({
   lost_reason: text,
   origin: text,
   custom_fields: FieldValues.nullish(),
+  is_deleted: z.boolean().nullish(),
 });
 export type VendorDeal = z.infer<typeof VendorDeal>;
+
+const Found = z.looseObject({ item: z.looseObject({ id: z.number().int(), title: text }) });
+export const DealSearch = z.looseObject({
+  data: z.looseObject({ items: z.array(Found) }).nullable(),
+  additional_data: NextCursor,
+});

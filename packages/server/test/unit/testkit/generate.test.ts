@@ -1,4 +1,4 @@
-import { CustomFieldWrite } from '@gimble/server';
+import { CustomFieldWrite, RemoteId } from '@gimble/server';
 import { type JsonObject, optionalFields } from '@gimble/server/connector';
 import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
@@ -127,6 +127,20 @@ describe('generate', () => {
     }
   });
 
+  test('a deal has a lost reason only with a lost stage', () => {
+    const stage = { order: 0, status: 'active' } as const;
+    const stages = [
+      { ...stage, id: RemoteId.parse('o'), name: 'Open', outcome: 'open' as const },
+      { ...stage, id: RemoteId.parse('l'), name: 'Lost', outcome: 'lost' as const },
+    ];
+    const pipelines = [{ id: RemoteId.parse('p'), stages }];
+    for (let seed = 0; seed < 100; seed += 1) {
+      const { create, update } = generate(input('deal', { seed, refs: { ...refs, pipelines } }));
+      expect('lostReason' in create).toBe(create['stageId'] === 'l');
+      expect('lostReason' in update.changes).toBe(update.changes['stageId'] === 'l');
+    }
+  });
+
   test('a call lasts a whole number of minutes in both profiles, as instants are on whole minutes', () => {
     for (let seed = 0; seed < 50; seed += 1) {
       const made = generate(input('call', { seed, profile: seed % 2 === 0 ? 'plain' : 'hard' }));
@@ -156,5 +170,67 @@ describe('generate', () => {
     expect(custom(made.update.changes).get('notes_x')).toEqual({ type: 'clear' });
     expect(custom(made.update.changes).get('tier_x')).toEqual({ type: 'clear' });
     expect(custom(made.update.changes).get('vip_x')).toMatchObject({ type: 'boolean' });
+  });
+});
+
+describe('generate, for what a connection allows', () => {
+  test('a plain update always changes something, also when a field has nothing it may hold', () => {
+    const fields = { parentCompanyId: field(), ownerId: field(), domain: field() };
+    const capabilities = { ...features({ fields }), operations: [] };
+    const { refs: _, ...bare } = input('company', { capabilities, fields: [] });
+    for (let seed = 0; seed < 50; seed += 1) {
+      expect(Object.keys(generate({ ...bare, seed }).update.changes)).toEqual(['domain']);
+    }
+  });
+
+  test('an update names a pipeline with its stage, and the start of a meeting with its end', () => {
+    for (let seed = 0; seed < 100; seed += 1) {
+      const deal = generate(input('deal', { seed })).update.changes;
+      expect('pipelineId' in deal).toBe('stageId' in deal);
+      const meeting = generate(input('meeting', { seed })).update.changes;
+      expect('startAt' in meeting).toBe('endAt' in meeting);
+    }
+  });
+
+  test('a task gets its done or its status, never both, since only the CRM knows which statuses are done', () => {
+    const status = { key: 'Status', type: 'enum' as const, objectType: 'task' as const, custom: false };
+    const fields = [definition({ ...status, unifiedField: 'taskStatus', options: options('new', 'closed') })];
+    const seen = new Set<string>();
+    for (let seed = 0; seed < 100; seed += 1) {
+      const made = generate(input('task', { seed, fields, profile: seed % 4 === 0 ? 'hard' : 'plain' }));
+      expect(made.create).toHaveProperty('done');
+      expect(made.create).not.toHaveProperty('taskStatus');
+      const touched = [...Object.keys(made.update.changes), ...made.update.clear];
+      const named = ['done', 'taskStatus'].filter((name) => touched.includes(name));
+      expect(named.length).toBeLessThan(2);
+      named.forEach((name) => seen.add(name));
+    }
+    expect(seen).toEqual(new Set(['done', 'taskStatus']));
+  });
+
+  test('links only to the types of record the connection allows', () => {
+    const capabilities = {
+      ...features({ fields: { links: field() }, maxLinks: { deal: 0, contact: 0 } }),
+      operations: [],
+    };
+    for (let seed = 0; seed < 30; seed += 1) {
+      const made = generate(input('email', { seed, capabilities, fields: [] })).create;
+      expect(made['links']).toEqual([{ objectType: 'company', id: 'c1' }]);
+    }
+  });
+
+  test('gives a required field the connection cannot write at its empty value', () => {
+    const fields = { ...everyField('meeting'), allDay: field(), attendees: field() };
+    const never = { ...field(), writable: 'never' as const };
+    const capabilities = {
+      ...features({ fields: { ...fields, allDay: never, attendees: never, body: never, startAt: never } }),
+      operations: [],
+    };
+    const made = generate(input('meeting', { capabilities, fields: [] }));
+    expect(made.create).toMatchObject({ allDay: false, attendees: [] });
+    expect(made.create).not.toHaveProperty('body');
+    // A moment has no empty value: the create then fails, which names the field.
+    expect(made.create).not.toHaveProperty('startAt');
+    expect(made.update.changes).not.toHaveProperty('attendees');
   });
 });

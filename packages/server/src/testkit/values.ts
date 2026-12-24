@@ -88,12 +88,16 @@ function fill(ctx: Context, max: number): string {
     .join('')}x`;
 }
 
+/** Characters that mean something in HTML, which a CRM that keeps HTML has to give back as they were. */
+const special = ' If a < b & c > d.';
+
 /** Text of one of three lengths: a few words, a sentence, or the most the field holds. */
 export function text(ctx: Context): string {
   const max = lengthOf(ctx);
   const kind = ctx.random.int(3);
-  if (kind === 0) return fit(`${ctx.random.pick(adjectives)} ${ctx.random.pick(nouns)}`, max);
-  if (kind === 1) return fit(sentence(ctx), max);
+  const end = ctx.profile === 'hard' ? special : '';
+  if (kind === 0) return fit(`${ctx.random.pick(adjectives)} ${ctx.random.pick(nouns)}${end}`, max);
+  if (kind === 1) return fit(`${sentence(ctx)}${end}`, max);
   return fill(ctx, max);
 }
 
@@ -103,8 +107,9 @@ export function tagged(ctx: Context, chosen: string): string {
   return room > 0 ? `${fit(chosen, room)} ${ctx.tag}` : fit(ctx.tag, lengthOf(ctx));
 }
 
+/** An address with the time of the run in it: a CRM may refuse one that a contact of an earlier run still has. */
 export function email(ctx: Context): string {
-  const local = `${ctx.random.pick(firstNames)}.${ctx.random.pick(lastNames)}${ctx.random.int(100)}`;
+  const local = `${ctx.random.pick(firstNames)}.${ctx.random.pick(lastNames)}.${ctx.now.toString(36)}`;
   return fit(`${local.toLowerCase()}@${ctx.random.pick(domains)}`, lengthOf(ctx));
 }
 

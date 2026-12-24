@@ -2,12 +2,14 @@ import { type Connector, UsageError } from '@gimble/server/connector';
 import { callFeatures, calls, meetingFeatures, meetings, taskFeatures, tasks } from './activity.js';
 import { API_VERSION } from './api.js';
 import { authFor } from './auth.js';
+import { changes } from './changes.js';
 import { companies, companyFeatures } from './company.js';
 import { contactFeatures, contacts } from './contact.js';
 import { dealFeatures, deals } from './deal.js';
 import { fields } from './fields.js';
 import { leadFeatures, leads } from './lead.js';
 import { manifest } from './manifest.js';
+import { narrow } from './narrow.js';
 import { noteFeatures, notes } from './note.js';
 import { pipelineFeatures, pipelines } from './pipeline.js';
 import { Options } from './options.js';
@@ -42,6 +44,7 @@ const version = {
     note: notes,
   },
   fields,
+  narrow,
 };
 
 /** The Pipedrive connector. Its options are `Options`. */
@@ -59,6 +62,7 @@ export const pipedrive: Connector = {
       auth: authFor(options),
       versions: { [API_VERSION]: version },
       defaultVersion: options.defaultVersion ?? API_VERSION,
+      changes,
     };
   },
 };

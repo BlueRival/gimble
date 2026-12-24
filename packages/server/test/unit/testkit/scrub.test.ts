@@ -66,6 +66,11 @@ describe('scrubEmails', () => {
     });
   });
 
+  test('takes no longer for a very long word', () => {
+    const word = 'a'.repeat(300_000);
+    expect(scrubEmails(word)).toBe(word);
+  });
+
   test('leaves the name of a property that holds an at sign', () => {
     const text = '{"owner@odata.bind":"/users(1)"}';
     expect(scrubEmails(text)).toBe(text);

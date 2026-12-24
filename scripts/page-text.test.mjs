@@ -43,8 +43,16 @@ describe('markupFaults', () => {
     ]);
   });
 
+  it('refuses a code block without the label that names it for a screen reader', () => {
+    expect(markupFaults('```shell\nnpm i\n```\n\n```shell \nnpm i\n```')).toEqual([
+      'a code block in "shell" has no label; write one after the language, as in "shell Install the package"',
+      'a code block in "shell" has no label; write one after the language, as in "shell Install the package"',
+    ]);
+  });
+
   it('lets through the colored languages, a label after the language, and website parts', () => {
-    const text = '```javascript Example\n# not a heading\n```\n\n```shell\nnpm i\n```\n\n```oss-facts\nitems: []\n```';
+    const text =
+      '```javascript Example\n# not a heading\n```\n\n```shell Install it\nnpm i\n```\n\n```oss-facts\nitems: []\n```';
     expect(markupFaults(text)).toEqual([]);
   });
 

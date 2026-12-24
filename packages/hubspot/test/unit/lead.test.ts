@@ -205,7 +205,9 @@ describe('lead handlers', () => {
     ]);
     expect(sent[0]?.body).toEqual({
       kind: 'json',
-      value: { properties: { firstname: 'Ada', lastname: 'Example', email: 'ada@example.com' } },
+      value: {
+        properties: { firstname: 'Ada', lastname: 'Example', email: 'ada@example.com', hs_additional_emails: '' },
+      },
     });
     expect(sent[1]?.body).toEqual({
       kind: 'json',
@@ -236,6 +238,7 @@ describe('lead handlers', () => {
     const { http, sent } = fakeHttp([
       batch(associated('41', { id: '31', types: [primaryContact] })),
       contactRecord,
+      contactRecord,
       leadRecord({ hs_lead_name: 'Ada at Example' }),
       batch(associated('41', { id: '31', types: [primaryContact] })),
       batch(contactRecord),
@@ -248,6 +251,7 @@ describe('lead handlers', () => {
     expect(sent.map(({ method, url }) => [method, url])).toEqual([
       ['POST', assocUrl],
       ['PATCH', `${contactsUrl}/31`],
+      ['GET', `${contactsUrl}/31`],
       ['GET', `${leadsUrl}/41`],
       ['POST', assocUrl],
       ['POST', `${contactsUrl}/batch/read`],
@@ -256,13 +260,18 @@ describe('lead handlers', () => {
   });
 
   it('writes only the lead when no person field changes', async () => {
-    const { http, sent } = fakeHttp([leadRecord({ hs_lead_label: 'WARM' }), batch(), batch()]);
+    const { http, sent } = fakeHttp([
+      { id: '41', properties: {} },
+      leadRecord({ hs_lead_label: 'WARM' }),
+      batch(),
+      batch(),
+    ]);
     const got = await handlers().update(context(http), id, {
       changes: LeadUpdate.parse({ leadStatus: 'WARM' }),
       options: {},
     });
     expect(got).toMatchObject({ ok: true, value: { leadStatus: 'WARM' } });
-    expect(sent.map(({ method }) => method)).toEqual(['PATCH', 'POST']);
+    expect(sent.map(({ method }) => method)).toEqual(['PATCH', 'GET', 'POST']);
     expect(sent[0]?.body).toEqual({ kind: 'json', value: { properties: { hs_lead_label: 'WARM' } } });
   });
 

@@ -4,7 +4,6 @@ import {
   ContactCreate,
   ContactUpdate,
   FieldDefinition,
-  Instant,
   ListQuery,
   NoteCreate,
   RemoteId,
@@ -21,7 +20,7 @@ import {
 } from '@gimble/server/connector';
 import { describe, expect, it } from 'vitest';
 import { companies } from '../../src/company.js';
-import { contacts } from '../../src/contact.js';
+import { contacts, leadContacts } from '../../src/contact.js';
 import { fields } from '../../src/fields.js';
 import { notes } from '../../src/note.js';
 import { authContext, fakeHttp } from './http.js';
@@ -67,9 +66,9 @@ const record = { id: '12', properties: { name: 'Example Ltd' }, createdAt: '2026
 const id = RemoteId.parse('12');
 
 function handlers() {
-  const { list, get, create, update, search, listDeleted } = companies;
+  const { list, get, create, update, search } = companies;
   if (search === undefined) throw new Error('missing');
-  return { list, get, create, update, search, listDeleted };
+  return { list, get, create, update, search };
 }
 
 const named = (name: string, domain?: string) => ({
@@ -184,7 +183,11 @@ describe('contact search', () => {
       id: '31',
       properties: { firstname: 'Ada', ...(email === undefined ? {} : { email }) },
     });
-    const results = [found('ada@example.com'), found('ADA@Example.com'), found('ada@example.com.au'), found()];
+    const other = {
+      id: '32',
+      properties: { email: 'a@example.com', hs_additional_emails: 'b@example.com;ada@example.com' },
+    };
+    const results = [found('ada@example.com'), found('ADA@Example.com'), found('ada@example.com.au'), found(), other];
     const { http, sent } = fakeHttp([{ results }, { results: [] }]);
     const { search } = contacts;
     const got = await search?.(context(http), SearchQuery.parse({ field: 'email', value: ' Ada@Example.com ' }));
@@ -192,7 +195,67 @@ describe('contact search', () => {
     expect(got?.ok && got.value.items.flatMap(({ emails }) => emails.map(({ address }) => address))).toEqual([
       'ada@example.com',
       'ADA@Example.com',
+      'a@example.com',
+      'b@example.com',
+      'ada@example.com',
     ]);
+  });
+
+  it('asks for the phone number with and without its country code, and keeps only the same digits', async () => {
+    const found = (properties: object) => ({ id: '31', properties });
+    const same = [found({ phone: '+1 (212) 555-0142' }), found({ mobilephone: '12125550142', phone: '555-0143' })];
+    const { http, sent } = fakeHttp([
+      { results: [...same, found({ phone: '212 555 0142' }), found({})] },
+      { results: [] },
+    ]);
+    const value = '+1 212.555.0142';
+    const got = await contacts.search?.(context(http), SearchQuery.parse({ field: 'phone', value }));
+    const names = ['phone', 'mobile', 'international_phone', 'international_mobile'];
+    const equal = (name: string) => ({
+      filters: [{ propertyName: `hs_searchable_calculated_${name}_number`, operator: 'EQ', value: '12125550142' }],
+    });
+    expect(sent[0]?.body).toMatchObject({ value: { filterGroups: names.map(equal) } });
+    expect(got?.ok && got.value.items).toHaveLength(2);
+  });
+
+  it('asks for a phone number without the zeros at its start, which HubSpot leaves out', async () => {
+    const { http, sent } = fakeHttp([
+      { results: [{ id: '31', properties: { phone: '020 7946 0958' } }] },
+      { results: [] },
+    ]);
+    const got = await contacts.search?.(context(http), SearchQuery.parse({ field: 'phone', value: '(020) 79460958' }));
+    expect(JSON.stringify(sent[0]?.body)).toContain('"value":"2079460958"');
+    expect(got?.ok && got.value.items).toHaveLength(1);
+  });
+});
+
+describe('contact emails', () => {
+  const empty = ContactUpdate.parse({ emails: [], title: 'Engineer' });
+  const contactId = RemoteId.parse('31');
+
+  it.each([
+    ['a contact', contacts],
+    ['the contact of a lead', leadContacts],
+  ])('of %s are emptied in two writes, because HubSpot wants the additional ones gone first', async (_, handler) => {
+    const { http, sent } = fakeHttp([
+      { id: '31', properties: {} },
+      { id: '31', properties: {} },
+    ]);
+    await handler.update(context(http), contactId, { changes: empty, options: {} });
+    expect(sent.slice(0, 2)).toMatchObject([
+      { method: 'PATCH', operation: 'contact.update', body: { value: { properties: { hs_additional_emails: '' } } } },
+      {
+        method: 'PATCH',
+        operation: 'contact.update',
+        body: { value: { properties: { email: '', jobtitle: 'Engineer' } } },
+      },
+    ]);
+  });
+
+  it('stay as they are when the first of the two writes fails', async () => {
+    const { http, sent } = fakeHttp([{ unexpected: true }]);
+    const got = await contacts.update(context(http), contactId, { changes: empty, options: {} });
+    expect([got.ok, sent.length]).toEqual([false, 1]);
   });
 });
 
@@ -292,7 +355,7 @@ describe('notes', () => {
 
   it('reads a note that links to nothing with no links', async () => {
     const empty = { status: 'COMPLETE', results: [] };
-    const { http } = fakeHttp([note, empty, empty, empty]);
+    const { http } = fakeHttp([note, empty, empty, empty, empty]);
     const got = await notes.get?.(context(http), RemoteId.parse('41'), { fields: [] });
     expect(got).toMatchObject({ ok: true, value: { body: 'Called back.', links: [] } });
   });
@@ -368,62 +431,12 @@ describe('company list by time of change', () => {
   });
 });
 
-describe('deleted companies', () => {
-  const since = '2026-03-01T00:00:00.000Z';
-  const archived = (id: string, archivedAt?: string) => ({
-    id,
-    properties: {},
-    archived: true,
-    ...(archivedAt === undefined ? {} : { archivedAt }),
-  });
-
-  it('reads archived companies 100 at a time and keeps those deleted at or after the time asked for', async () => {
-    const results = [
-      archived('1', '2026-02-28T23:59:59.999Z'),
-      archived('2', since),
-      archived('3', '2026-03-02T10:00:00Z'),
-    ];
-    const { http, sent } = fakeHttp([{ results }]);
-    const got = await handlers().listDeleted(context(http), { since: Instant.parse(since) });
-    expect(sent[0]?.query).toEqual({ archived: 'true', limit: '100', properties: 'hs_object_id' });
-    expect(sent[0]?.operation).toBe('company.list_deleted');
-    expect(got).toEqual({
-      ok: true,
-      value: {
-        items: [
-          { id: '2', deletedAt: since },
-          { id: '3', deletedAt: '2026-03-02T10:00:00.000Z' },
-        ],
-      },
-    });
-  });
-
-  it('keeps a company whose time of deletion HubSpot does not give, without a time', async () => {
-    const { http } = fakeHttp([{ results: [archived('4'), archived('5', 'not a time')] }]);
-    const got = await handlers().listDeleted(context(http), { since: Instant.parse(since) });
-    expect(got).toEqual({ ok: true, value: { items: [{ id: '4' }, { id: '5' }] } });
-  });
-
-  it('continues from the cursor and returns the next one, even when no company on the page is kept', async () => {
-    const page = { results: [archived('1', '2026-01-01T00:00:00Z')], paging: { next: { after: '200' } } };
-    const { http, sent } = fakeHttp([page]);
-    const got = await handlers().listDeleted(context(http), { since: Instant.parse(since), cursor: '100' });
-    expect(sent[0]?.query).toMatchObject({ after: '100' });
-    expect(got).toEqual({ ok: true, value: { items: [], nextCursor: '200' } });
-  });
-
-  it('returns a page HubSpot answers with a body it cannot read as a failure', async () => {
-    const { http } = fakeHttp([{ unexpected: true }]);
-    const got = await handlers().listDeleted(context(http), { since: Instant.parse(since) });
-    expect(got).toMatchObject({ ok: false, error: { code: 'response_invalid' } });
-  });
-});
-
 describe('fields', () => {
-  it('has no fields for an object this connector does not read', async () => {
+  const none = { ok: true, value: { items: [] } };
+  it('has no fields for users and pipelines, and asks nothing', async () => {
     const { http, sent } = fakeHttp([]);
-    const got = await fields.list(context(http), 'deal');
-    expect([got.ok || got.error.code, sent]).toEqual(['unsupported', []]);
+    const got = [await fields.list(context(http), 'user'), await fields.list(context(http), 'pipeline')];
+    expect([got, sent]).toEqual([[none, none], []]);
   });
   const property = (name: string) => ({
     name,

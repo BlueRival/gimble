@@ -48,6 +48,7 @@ describe('callOf', () => {
       updatedAt: '2026-01-03T03:04:05.000Z',
       subject: 'Discovery call',
       body: 'Wants a demo.',
+      bodyHtml: 'Wants a demo.',
       ownerId: '77',
       at: '2026-02-01T09:00:00.000Z',
       direction: 'outbound',
@@ -162,7 +163,7 @@ describe('callCreated', () => {
   });
 
   it('refuses a link to a record a call cannot link to', () => {
-    const got = callCreated(write({ links: [{ objectType: 'lead', id: '5' }] }));
+    const got = callCreated(write({ links: [{ objectType: 'user', id: '5' }] }));
     expect(got).toMatchObject({ ok: false, error: { code: 'validation_failed', issues: [{ path: 'links.0' }] } });
   });
 });

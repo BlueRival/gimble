@@ -18,9 +18,12 @@
 
 Runtime (published packages):
 
-| Package  | Used by                                           | Why                             |
-| -------- | ------------------------------------------------- | ------------------------------- |
-| `zod` ^4 | core (dependency), connectors (peer through core) | Schemas and runtime validation. |
+| Package             | Used by                                           | Why                                                              |
+| ------------------- | ------------------------------------------------- | ---------------------------------------------------------------- |
+| `zod` ^4            | core (dependency), connectors (peer through core) | Schemas and runtime validation.                                  |
+| `express` ^5        | `@gimble/express` (peer)                          | The web framework the package is for. The application brings it. |
+| `@types/express` ^5 | `@gimble/express` (optional peer)                 | Its types, for an application in TypeScript.                     |
+| `pg` ^8             | `@gimble/storage-postgres` (peer)                 | The PostgreSQL client. The application brings it.                |
 
 Development (root `devDependencies`):
 
@@ -34,6 +37,8 @@ Development (root `devDependencies`):
 | `@types/node`                   | Node types.                                                                                                                             |
 | `publint`                       | Checks package.json and exports of each built package.                                                                                  |
 | `@arethetypeswrong/cli`         | Checks types resolve for ESM and CommonJS consumers.                                                                                    |
+| `express`, `@types/express`     | The tests of `@gimble/express` run against the real framework.                                                                          |
+| `pg`, `@types/pg`               | The live tests of `@gimble/storage-postgres` run against a real PostgreSQL.                                                             |
 | `yaml`, `zod`                   | `scripts/site.mjs` checks `site/` against the website's folder format, with the YAML parser and schema library the website itself uses. |
 
 A dependency that a requirement of the project needs may be added in the change that needs it, as a row in this

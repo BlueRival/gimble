@@ -41,7 +41,7 @@ export function scrubHosts(allowedHosts: readonly string[]): (text: string) => s
 }
 
 // Not the name of a property, which can hold an at sign too.
-const email = /[\w.+-]+@((?:[\w-]+\.)+[\w-]+)(?![\w.-]*"\s*:)/g;
+const email = /(?<![\w.+-])[\w.+-]+@((?:[\w-]+\.)+[\w-]+)(?![\w.-]*"\s*:)/g;
 const madeUp = /(^|\.)example\.(com|net|org)$/;
 
 /** Replaces every email address, except the made up ones the live suite writes. */

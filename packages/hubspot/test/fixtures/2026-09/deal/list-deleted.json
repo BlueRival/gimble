@@ -1,5 +1,5 @@
 {
-  "source": "https://developers.hubspot.com/docs/api-reference/latest/crm/activities/meetings/guide",
+  "source": "https://developers.hubspot.com/docs/api-reference/latest/crm/objects/deals/get-deals",
   "operation": "list_deleted",
   "input": {
     "since": "2026-03-01T00:00:00.000Z"
@@ -10,9 +10,9 @@
       "body": {
         "results": [
           {
-            "id": "820",
+            "id": "920",
             "properties": {
-              "hs_object_id": "820"
+              "hs_object_id": "920"
             },
             "createdAt": "2026-01-05T00:00:00.000Z",
             "updatedAt": "2026-02-10T00:00:00.000Z",
@@ -20,9 +20,9 @@
             "archivedAt": "2026-02-10T00:00:00.000Z"
           },
           {
-            "id": "821",
+            "id": "921",
             "properties": {
-              "hs_object_id": "821"
+              "hs_object_id": "921"
             },
             "createdAt": "2026-01-06T00:00:00.000Z",
             "updatedAt": "2026-03-04T05:06:07.000Z",
@@ -38,7 +38,7 @@
   },
   "request": {
     "method": "GET",
-    "url": "https://api.hubapi.com/crm/objects/2026-09/meetings",
+    "url": "https://api.hubapi.com/crm/objects/2026-09/deals",
     "query": {
       "archived": "true",
       "limit": "100",

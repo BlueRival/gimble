@@ -6,6 +6,7 @@ import { Call, type CallUpdate } from '@gimble/server';
 import type { Outcome } from '@gimble/server/connector';
 import type { Link, LinkSource } from '../links.js';
 import type { VendorRecord } from '../vendor/record.js';
+import { bodyOf, bodySent } from './body.js';
 import type { UnifiedProperties } from './fields.js';
 import {
   type Created,
@@ -24,9 +25,11 @@ import {
   type View,
 } from './record.js';
 
+/** The property that holds the body, as HTML. */
+const bodyProperty = 'hs_call_body';
+
 const textProperties = {
   subject: 'hs_call_title',
-  body: 'hs_call_body',
   ownerId: 'hubspot_owner_id',
   outcome: 'hs_call_disposition',
 } as const;
@@ -38,6 +41,7 @@ const directions = { inbound: 'INBOUND', outbound: 'OUTBOUND' } as const;
 /** The call properties that back unified fields, by property name. */
 export const callUnified: UnifiedProperties = {
   ...Object.fromEntries(Object.entries(textProperties).map(([field, name]) => [name, field])),
+  [bodyProperty]: 'body',
   hs_timestamp: 'at',
   hs_call_direction: 'direction',
   hs_call_duration: 'durationSeconds',
@@ -53,10 +57,16 @@ const targets = [
   { objectType: 'contact', object: '0-1', typeId: 194 },
   { objectType: 'company', object: '0-2', typeId: 182 },
   { objectType: 'deal', object: '0-3', typeId: 206 },
+  { objectType: 'lead', object: '0-136', typeId: 597, optional: true },
 ] as const;
 
 /** Where the links of calls are read from. */
-export const callLinks: LinkSource = { object: '0-48', operation: 'call.associations', targets };
+export const callLinks: LinkSource = {
+  object: '0-48',
+  operation: 'call.associations',
+  targets,
+  refusal: 'A call in this CRM links only to contacts, companies, deals and leads.',
+};
 
 function directionOf(value: string | undefined) {
   return Object.entries(directions).find(([, name]) => name === value)?.[0];
@@ -80,6 +90,7 @@ export function callOf(record: VendorRecord, view: View, links: readonly Link[] 
   return Call.parse({
     ...metaOf(record, view),
     ...texts(properties, textProperties),
+    ...bodyOf(properties, bodyProperty),
     ...entry('at', instant(text(properties, 'hs_timestamp'))),
     ...entry('direction', direction),
     ...entry('durationSeconds', secondsOf(text(properties, 'hs_call_duration'))),
@@ -107,7 +118,10 @@ function detailsSent({ at, direction, durationSeconds }: CallUpdate): Sent {
 /** The HubSpot properties to send for a create or an update of a call. Links are not properties. */
 export function callProperties(changes: CallUpdate, view: View, clear: readonly string[] = []): Outcome<Sent> {
   return joinSent(callUnified, clear, [
-    { ok: true, value: { ...textSent(changes, textProperties), ...detailsSent(changes) } },
+    {
+      ok: true,
+      value: { ...textSent(changes, textProperties), ...bodySent(changes.body, bodyProperty), ...detailsSent(changes) },
+    },
     phoneSent(changes),
     customSent(changes.customFields, view.settings),
   ]);
@@ -115,5 +129,5 @@ export function callProperties(changes: CallUpdate, view: View, clear: readonly 
 
 /** What the create of a call sends besides its fields: its links. */
 export function callCreated({ links = [] }: CallUpdate): Outcome<Created<readonly Link[]>> {
-  return linksCreated(links, targets, 'A call in this CRM links only to contacts, companies and deals.');
+  return linksCreated(links, callLinks);
 }

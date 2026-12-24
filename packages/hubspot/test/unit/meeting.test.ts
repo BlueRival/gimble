@@ -48,6 +48,7 @@ describe('meetingOf', () => {
       updatedAt: '2026-01-03T03:04:05.000Z',
       subject: 'Product demo',
       body: 'Show the new reports.',
+      bodyHtml: 'Show the new reports.',
       ownerId: '77',
       startAt: start,
       endAt: end,
@@ -134,7 +135,7 @@ describe('meetingCreated', () => {
   });
 
   it('refuses a link to a record a meeting cannot link to', () => {
-    const got = meetingCreated(write({ links: [{ objectType: 'lead', id: '5' }] }));
+    const got = meetingCreated(write({ links: [{ objectType: 'user', id: '5' }] }));
     expect(got).toMatchObject({ ok: false, error: { code: 'validation_failed', issues: [{ path: 'links.0' }] } });
   });
 });

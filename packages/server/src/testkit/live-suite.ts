@@ -31,6 +31,8 @@ export interface LiveReport {
   /** In the name or subject of every record the run created. */
   readonly tag: string;
   readonly problems: readonly LiveProblem[];
+  /** Every record the run created, in order. */
+  readonly records: readonly RecordRef[];
 }
 
 const order: readonly WritableType[] = [
@@ -166,7 +168,7 @@ async function exercised(run: Run, capabilities: Capabilities, refs: Refs): Prom
   for (const objectType of order) {
     const caps = capabilities.objects[objectType];
     if (caps !== undefined && lists(caps, 'create')) {
-      problems.push(...(await exercise(run, { objectType, capabilities: caps }, refs)));
+      problems.push(...(await exercise(run, { objectType, capabilities: caps, refs })));
     }
   }
   return problems;
@@ -227,5 +229,5 @@ export async function runLiveSuite(input: LiveInput): Promise<LiveReport> {
     ? await steps(run, capabilities.value)
     : [{ step: 'start' as const, message: `capabilities: ${capabilities.error.message}` }];
   for (const found of problems) log(`Seed ${String(seed)}: ${describe(found)}`);
-  return { passed: problems.length === 0, seed, tag, problems };
+  return { passed: problems.length === 0, seed, tag, problems, records: run.created };
 }
