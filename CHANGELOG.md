@@ -1,5 +1,9 @@
 # Change log
 
+## 0.0.136 - 2026-12-24
+
+- The testkit's live run can check that a CRM reports the changes the run makes.
+
 ## 0.0.135 - 2026-12-24
 
 - Internal: more tests of the Dynamics 365 Sales and Zoho CRM connectors.
