@@ -1,3 +1,8 @@
+## 0.0.131 - 2026-12-24
+
+- Added: `crm.changes` and `receiveChanges` tell an application which records changed at the CRM, for connectors that support it.
+- Added: the contract checks for connectors have a check `changes`.
+
 ## 0.0.130 - 2026-12-24
 
 - Changed: a recorded live run keeps no tokens, users, email addresses or account addresses, and can sign in through the browser.
