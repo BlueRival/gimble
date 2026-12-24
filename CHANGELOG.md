@@ -1,5 +1,10 @@
 # Change log
 
+## 0.0.137 - 2026-12-24
+
+- Added: `@gimble/server/app`, optional sign-in routes and stored connections for an application's server.
+- Added: `renew`, which keeps the sign-in of an unused connection alive.
+
 ## 0.0.136 - 2026-12-24
 
 - The testkit's live run can check that a CRM reports the changes the run makes.
