@@ -1,3 +1,7 @@
+## 0.0.157 - 2026-12-25
+
+- Internal: HubSpot: contacts can be searched by phone.
+
 ## 0.0.156 - 2026-12-25
 
 - Internal: the server page of the website has a label on its code block.

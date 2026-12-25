@@ -370,8 +370,12 @@ ContactId, IsPrimary FROM OpportunityContactRoles)`, the primary contact first; 
   ignore case, so its result can hold more than an exact match. Company `domain`: `IN` on the normalized domain with
   and without `www.`, then the normalized domains compared. Names: `EQ` on the trimmed name, then the trimmed names
   compared, case included. Contact email: `EQ` on the normalized address, then the normalized `email` property compared,
-  so a contact found only through an additional email is left out. Phone search uses the vendor's searchable phone
-  property, which drops the country code, then core's exact filter. 200 per page, the vendor's maximum.
+  so a contact found only through an additional email is left out. Contact phone: `EQ` on four
+  properties that HubSpot fills from `phone` and `mobilephone` (`hs_searchable_calculated_` and then `phone_number`,
+  `mobile_number`, `international_phone_number` or `international_mobile_number`; the first two are without the country
+  code), with the digits less the zeros at the start, then core's exact filter. A number with an extension is not
+  found, because HubSpot leaves the extension out, and neither is a fax number. Measured on an account on 2026-12-24.
+  Leads have no phone property, so they are searched by name only. 200 per page, the vendor's maximum.
   `searchConsistency: eventual` everywhere.
 - Concurrency: `optimisticConcurrency: false`. Clearing a field sends an empty string.
 - Custom fields: Properties API. The key is the property's internal name. Enum values are written by internal value;
