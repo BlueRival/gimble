@@ -12,5 +12,5 @@ It is not on npm yet.
 
 ## Read more
 
-[The README](https://github.com/BlueRival/gimble/blob/main/packages/express/README.md) shows how to add the routes to a
+[The README](https://github.com/BlueRival/gimble-express#readme) shows how to add the routes to a
 server.

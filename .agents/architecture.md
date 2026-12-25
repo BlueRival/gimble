@@ -2,14 +2,14 @@
 
 ## 1. Packages
 
-npm workspaces in one repo. Each connector is a package in a repository of its own (`connectors.md`).
+npm workspaces in one repo. Each connector is a package in a repository of its own (`connectors.md`), and so are the
+packages around `createApp` (section 10): `@gimble/express` in https://github.com/BlueRival/gimble-express and
+`@gimble/storage-postgres` in https://github.com/BlueRival/gimble-storage-postgres.
 
-| Package                    | Folder                      | Contents                                                                                                                                                                                           |
-| -------------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@gimble/server`           | `packages/server`           | Unified model (schemas and types), runtime (setup, connections, auth coordination, HTTP, limits, retries, pagination), field metadata and custom field conversion. Runtime dependency: `zod` only. |
-| `gimble`                   | `packages/gimble`           | No code. Passes on everything `@gimble/server` exports, at the same version.                                                                                                                       |
-| `@gimble/express`          | `packages/express`          | Connects the routes of `createApp` (section 10) to Express.                                                                                                                                        |
-| `@gimble/storage-postgres` | `packages/storage-postgres` | Keeps the entries of `createApp` (section 10) in PostgreSQL.                                                                                                                                       |
+| Package          | Folder            | Contents                                                                                                                                                                                           |
+| ---------------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@gimble/server` | `packages/server` | Unified model (schemas and types), runtime (setup, connections, auth coordination, HTTP, limits, retries, pagination), field metadata and custom field conversion. Runtime dependency: `zod` only. |
+| `gimble`         | `packages/gimble` | No code. Passes on everything `@gimble/server` exports, at the same version.                                                                                                                       |
 
 Connectors depend on `@gimble/server` as a peer dependency, so a host has one copy of core and of zod.
 

@@ -11,5 +11,5 @@ It is not on npm yet. Its tests run against a real PostgreSQL.
 
 ## Read more
 
-[The README](https://github.com/BlueRival/gimble/blob/main/packages/storage-postgres/README.md) shows how to make the table
+[The README](https://github.com/BlueRival/gimble-storage-postgres#readme) shows how to make the table
 and pass the storage to `createApp`.

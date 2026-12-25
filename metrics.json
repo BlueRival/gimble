@@ -1,13 +1,4 @@
 {
-  "@gimble/express": {
-    "linesPct": 100,
-    "branchesPct": 100,
-    "tests": 7,
-    "testMs": 39,
-    "lintProblems": 0,
-    "strayFiles": 0,
-    "unpackedBytes": 14800
-  },
   "@gimble/server": {
     "linesPct": 99.82,
     "branchesPct": 98.39,
@@ -15,16 +6,7 @@
     "testMs": 592,
     "lintProblems": 0,
     "strayFiles": 0,
-    "unpackedBytes": 3265917
-  },
-  "@gimble/storage-postgres": {
-    "linesPct": 100,
-    "branchesPct": 100,
-    "tests": 8,
-    "testMs": 3,
-    "lintProblems": 0,
-    "strayFiles": 0,
-    "unpackedBytes": 29174
+    "unpackedBytes": 3265873
   },
   "repository": {
     "vulnerabilities": 0,

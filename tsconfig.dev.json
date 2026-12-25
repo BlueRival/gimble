@@ -4,8 +4,6 @@
     "paths": {
       "@gimble/server": ["./packages/server/src/index.ts"],
       "@gimble/server/connector": ["./packages/server/src/connector.ts"],
-      "@gimble/express": ["./packages/express/src/index.ts"],
-      "@gimble/storage-postgres": ["./packages/storage-postgres/src/index.ts"],
       "@gimble/server/app": ["./packages/server/src/app.ts"],
       "@gimble/server/testkit": ["./packages/server/src/testkit.ts"]
     }

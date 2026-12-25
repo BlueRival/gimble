@@ -38,15 +38,6 @@ jobs:
       - run: npm run lint
       - run: npm run build
       - run: npm test
-      # The runner image has a PostgreSQL that is not started. A lock can only be tested on a real database.
-      - name: Test the storage on PostgreSQL
-        env:
-          GIMBLE_POSTGRES_URL: postgres://gimble:gimble@127.0.0.1:5432/gimble
-        run: |
-          sudo systemctl start postgresql.service
-          sudo -u postgres psql -c "CREATE ROLE gimble LOGIN PASSWORD 'gimble'"
-          sudo -u postgres createdb -O gimble gimble
-          npm run test:live -w @gimble/storage-postgres
       - run: npm run check:package
       # The bars in metrics.json were recorded on another machine, so test time is reported here, not checked.
       - run: npm run metrics -- --other-machine
