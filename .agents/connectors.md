@@ -453,8 +453,9 @@ ContactId, IsPrimary FROM OpportunityContactRoles)`, the primary contact first; 
   - company: `organizations`. contact: `persons`; `companyId` from `org_id` (one organization per person).
     `title`, `birthday` and `addresses` (`job_title`, `birthday`, `postal_address`) are read only: the vendor takes them
     only with contact sync. A create sends both name parts, `''` for the one not given; an update sends only the parts
-    given. Email and phone labels: only `work` and `home` are documented, so other kinds are written without a label
-    and other labels read as `other`.
+    given. Email and phone labels: only `work` and `home` are documented, but any label is
+    kept as sent (settled 2026-12-24), so each kind is written with its own label (`personal` as `home`), and a label
+    that is no kind reads as `other`.
   - lead: `leads` (v1, UUID ids). A vendor lead holds a title and links to a person and an organization, not its own
     name and contact details. Read: `name` from the title; `emails`, `phones` and names from the linked person;
     `companyName` from the linked organization (fetched in one batch per page with the `ids` filter); a title that is
