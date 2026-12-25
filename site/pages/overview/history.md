@@ -1,3 +1,7 @@
+## 0.0.148 - 2026-12-25
+
+- Internal: the HubSpot connector empties fields the way HubSpot takes it.
+
 ## 0.0.147 - 2026-12-25
 
 - Internal: the Pipedrive connector passes the live suite against a sandbox.
