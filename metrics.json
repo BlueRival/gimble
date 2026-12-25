@@ -45,13 +45,13 @@
     "unpackedBytes": 952413
   },
   "@gimble/server": {
-    "linesPct": 99.81,
-    "branchesPct": 98.34,
-    "tests": 703,
+    "linesPct": 99.82,
+    "branchesPct": 98.36,
+    "tests": 711,
     "testMs": 592,
     "lintProblems": 0,
     "strayFiles": 0,
-    "unpackedBytes": 3223973
+    "unpackedBytes": 3241983
   },
   "@gimble/zoho-crm": {
     "linesPct": 99.78,

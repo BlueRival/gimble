@@ -14,11 +14,18 @@ const everything = features({
   fields: { name: field({ clearable: false }), pipelineId: field(), stageId: field(), ownerId: field() },
 });
 
+const stage = (id: string, outcome: string, status = 'active') => ({ id, name: id, order: 0, outcome, status });
+const items = [
+  pipeline(),
+  pipeline({ id: 'p-2', stages: [stage('s-2', 'lost'), stage('s-3', 'open', 'archived'), stage('s-4', 'open')] }),
+  pipeline({ id: 'p-3', stages: [stage('s-5', 'won')] }),
+];
+
 async function setUp(changes: Partial<Deals> = {}) {
   const deals = handlers();
   const list = vi.fn(async () => ({ ok: true as const, value: { items: [definition()] } }));
   const settings = async () => ({ ok: true as const, value: {} });
-  const pipelines = async () => ({ ok: true as const, value: { items: [pipeline()] } });
+  const pipelines = async () => ({ ok: true as const, value: { items } });
   const objects = { deal: { ...deals, ...changes }, pipeline: { list: pipelines } };
   const version = { features: { deal: everything, pipeline: features() }, fields: { list, settings } };
   return { ...(await openCrm({ objects, version, connectionId: 'c-7' })), deals, definitions: list };
@@ -243,5 +250,53 @@ describe('a list', () => {
     const cursor = first.ok ? (first.value.nextCursor ?? '') : '';
     expect(paths(await crm.deals.search({ field: 'name', value: 'a', cursor }))).toEqual(['cursor']);
     expect(paths(await crm.deals.listDeleted({ since: '2025-12-31T00:00:00Z', cursor }))).toEqual(['cursor']);
+  });
+});
+
+describe('an update that names a pipeline', () => {
+  it.each([
+    ['keeps its stage in the pipeline it is in', 'p-1', { name: 'b' }],
+    ['goes to the first open stage of another one', 'p-2', { name: 'b', pipelineId: 'p-2', stageId: 's-4' }],
+  ])('a deal whose update names a pipeline and no stage %s', async (_, pipelineId, changes) => {
+    const { crm, deals } = await setUp();
+    expect(await crm.deals.update('d-1', { name: 'b', pipelineId })).toMatchObject({ ok: true });
+    expect(deals.update.mock.calls[0]?.slice(1)).toEqual(['d-1', { changes, options: {} }]);
+  });
+
+  it('sends no update when the pipeline has no open stage, or when the deal cannot be read', async () => {
+    const { crm, deals } = await setUp();
+    expect(paths(await crm.deals.update('d-1', { pipelineId: 'p-3' }))).toEqual(['stageId']);
+    deals.get.mockResolvedValue(fail('not_found', 'No such deal.'));
+    expect(await crm.deals.update('d-1', { pipelineId: 'p-2' })).toMatchObject({ error: { code: 'not_found' } });
+    expect(deals.update).not.toHaveBeenCalled();
+  });
+
+  it('gives the deal as it is when that leaves nothing to change', async () => {
+    const { crm, deals } = await setUp();
+    expect(await crm.deals.update('d-1', { pipelineId: 'p-1' })).toEqual({ ok: true, value: deal() });
+    expect(deals.update).not.toHaveBeenCalled();
+  });
+
+  it('sends the pipeline alone when the connection cannot read a deal', async () => {
+    const deals = handlers();
+    const { get: _, ...writeOnly } = deals;
+    const settings = async () => ({ ok: true as const, value: {} });
+    const version = {
+      features: { deal: everything },
+      fields: { list: async () => ({ ok: true as const, value: { items: [] } }), settings },
+    };
+    const other = await openCrm({ objects: { deal: writeOnly }, version });
+    expect(await other.crm.deals.update('d-1', { pipelineId: 'p-2' })).toMatchObject({ ok: true });
+    expect(deals.update.mock.calls[0]?.[2]).toEqual({ changes: { pipelineId: 'p-2' }, options: {} });
+    // A connection that can read deals and lists no pipelines has no first stage to name.
+    const reading = await openCrm({ objects: { deal: deals }, version });
+    await reading.crm.deals.update('d-1', { pipelineId: 'p-2' });
+    expect(deals.update.mock.calls[1]?.[2]).toEqual({ changes: { pipelineId: 'p-2' }, options: {} });
+  });
+
+  it('does not read the deal when an update names its stage', async () => {
+    const { crm, deals } = await setUp();
+    await crm.deals.update('d-1', { pipelineId: 'p-1', stageId: 's-1' });
+    expect(deals.get).not.toHaveBeenCalled();
   });
 });
