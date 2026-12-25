@@ -1,5 +1,9 @@
 # Change log
 
+## 0.0.172 - 2026-12-25
+
+- Documentation: the website lists every package of gimble, and each connector links to its own repository.
+
 ## 0.0.171 - 2026-12-25
 
 - Internal: the release builds the packages before it tests them.

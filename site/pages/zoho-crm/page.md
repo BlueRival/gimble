@@ -13,5 +13,5 @@ checks against a Zoho CRM test organization.
 
 ## Read more
 
-[The connector's README](https://github.com/BlueRival/gimble/blob/main/packages/zoho-crm/README.md) lists every object
+[The connector's README](https://github.com/BlueRival/gimble-zoho-crm-connector#readme) lists every object
 and field, the sign-in, the request limits, and what is not yet checked against a real organization.

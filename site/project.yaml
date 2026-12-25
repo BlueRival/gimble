@@ -25,3 +25,39 @@ badges:
 first_released: 2026
 requirements:
   Node.js: 22.12 or newer, 24, or 26 or newer
+# The connectors come first: gimble reaches no CRM without one, and the page names the first that npm has.
+needs_package: true
+packages:
+  - package: '@gimble/hubspot'
+    use: Connects gimble to HubSpot.
+    page: hubspot
+    repository: https://github.com/BlueRival/gimble-hubspot-connector
+  - package: '@gimble/salesforce'
+    use: Connects gimble to Salesforce.
+    page: salesforce
+    repository: https://github.com/BlueRival/gimble-salesforce-connector
+  - package: '@gimble/pipedrive'
+    use: Connects gimble to Pipedrive.
+    page: pipedrive
+    repository: https://github.com/BlueRival/gimble-pipedrive-connector
+  - package: '@gimble/zoho-crm'
+    use: Connects gimble to Zoho CRM.
+    page: zoho-crm
+    repository: https://github.com/BlueRival/gimble-zoho-crm-connector
+  - package: '@gimble/dynamics-365'
+    use: Connects gimble to Dynamics 365 Sales.
+    page: dynamics-365
+    repository: https://github.com/BlueRival/gimble-dynamics-365-connector
+  - package: '@gimble/freshsales'
+    use: Connects gimble to Freshsales.
+    page: freshsales
+    repository: https://github.com/BlueRival/gimble-freshsales-connector
+  - package: '@gimble/express'
+    use: Serves the sign-in routes of gimble in an Express application.
+    page: express
+  - package: '@gimble/storage-postgres'
+    use: Keeps the CRM connections of gimble in a PostgreSQL database.
+    page: storage-postgres
+  - package: '@gimble/server'
+    use: Holds the part of gimble that is the same for every CRM. The package gimble passes it on.
+    page: server

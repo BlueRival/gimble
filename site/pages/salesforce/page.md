@@ -15,5 +15,5 @@ It does not yet read the recipients of an email, the attendees of a meeting or t
 
 ## Read more
 
-[The connector's README](https://github.com/BlueRival/gimble/blob/main/packages/salesforce/README.md) lists every object
+[The connector's README](https://github.com/BlueRival/gimble-salesforce-connector#readme) lists every object
 and field, the sign-in, the request limits, and what is not yet checked against a real org.
