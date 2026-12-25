@@ -1,3 +1,7 @@
+## 0.0.161 - 2026-12-25
+
+- Internal: HubSpot: a very long note or refused value no longer holds up the process.
+
 ## 0.0.160 - 2026-12-25
 
 - Internal: HubSpot: a contact's additional email addresses are read, written and searched.
