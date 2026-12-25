@@ -13,17 +13,11 @@ const files = new Map(
       return [path.relative(root, file).split(path.sep).join('/'), readFileSync(file, 'utf8')];
     }),
 );
-const packages = path.join(repository, 'packages');
-const homepages = Object.fromEntries(
-  readdirSync(packages).map((folder) => {
-    const { name, homepage } = JSON.parse(readFileSync(path.join(packages, folder, 'package.json'), 'utf8'));
-    return [name, homepage];
-  }),
-);
+const { name, homepage } = JSON.parse(readFileSync(path.join(repository, 'package.json'), 'utf8'));
 const readme = readFileSync(path.join(repository, 'README.md'), 'utf8');
 const faults = [
   ...[...siteFaults(files), ...badgeFaults(files, readme)].map((fault) => `site/${fault}`),
-  ...homepageFaults(files, homepages),
+  ...homepageFaults(files, { [name]: homepage }),
 ];
 for (const fault of faults) console.error(fault);
 if (faults.length > 0) {

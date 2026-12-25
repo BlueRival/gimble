@@ -1,4 +1,6 @@
-packages/*/test/fixtures/
+test/fixtures/
 site/
 dist/
 coverage/
+# Written by the release bot only.
+CHANGELOG.md

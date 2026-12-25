@@ -33,3 +33,11 @@ export const exportDifference = (importNames, requireNames) => {
     ...[...fromRequire].filter((name) => !fromImport.has(name)).map((name) => `${name}: require only`),
   ];
 };
+
+/** The program of an example page of the website, and what it says it prints: the comment under each console.log. */
+export const exampleOf = (page) => {
+  const code = /```javascript[^\n]*\n([\s\S]*?)```/.exec(page)?.[1];
+  const prints = [...(code ?? '').matchAll(/^console\.log\(.*\);\n\/\/ (.*)$/gm)].map((match) => match[1]);
+  if (prints.length === 0) throw new Error('The page has no JavaScript example that says what it prints.');
+  return { code, prints: prints.join('\n') };
+};
