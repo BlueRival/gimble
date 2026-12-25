@@ -1,3 +1,7 @@
+## 0.0.140 - 2026-12-25
+
+- Internal: the repository metrics no longer read the name of the repository from a file.
+
 ## 0.0.139 - 2026-12-25
 
 - Added: `app.watch`, `app.unwatch` and `onChanges` in `@gimble/server/app`, which receive the changes that CRMs report.
