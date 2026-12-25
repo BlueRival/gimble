@@ -302,7 +302,7 @@ Every merge into `main` is a release, made by the release queue, one pull reques
 - `.github/workflows/main.yml` tags the merge `v<version>`.
 - `.github/workflows/release.yml` runs on the tag, in one queue: it checks the release order and that the tag is
   the merge of a pull request into `main`, runs lint, tests and package checks, publishes with npm trusted
-  publishing, npm provenance and a GitHub build attestation, waits until npm shows the version, creates the GitHub
+  publishing, npm provenance and a GitHub build attestation, `gimble` only once npm shows core, creates the GitHub
   release from the change log entries, and asks bluerival.com to deploy.
 
 The steps to check a release are in `.agents/procedures.md`, section 4.
