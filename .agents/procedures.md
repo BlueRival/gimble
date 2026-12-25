@@ -70,9 +70,10 @@ Every merge into `main` is a release (`.agents/build-and-test.md`, section 9). N
 
 1. Open the pull request with its change scope and change log filled in. The check `Pull request description`
    shows the version a merge now would get.
-2. An admin approves the head commit. For a pull request an admin opened, which GitHub does not let its author
-   approve, the admin runs the queue by hand: `gh workflow run release-queue.yml -f pull_request=<number>`.
-   A push after the approval needs a new approval.
+2. Someone who may do so approves the head commit; `CONTRIBUTING.md`, "How a change is merged", says who. An AI agent
+   directed by an owner or a release manager approves its own finished work and internal work with the label `release`,
+   without asking anyone. It never approves, labels or merges a pull request from the public: it reviews and comments,
+   and an owner decides. A push after the approval needs a new approval.
 3. The queue adds the version commit, waits for the required checks and merges. The merge is tagged and the
    `Release` workflow publishes it.
 4. Check the result:

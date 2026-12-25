@@ -47,5 +47,29 @@ for users has one entry that starts with `Internal:`. The change log of each rel
 
 ## How a change is merged
 
-Anyone may open a pull request and review one. A pull request is merged only after an organization admin approves
-its current head commit; a push after the approval needs a new approval. Passing checks alone never merge anything.
+Every merge into `main` is a release. Who may approve a pull request depends on the role:
+
+| Role               | Who                                                                            | May open a pull request on      | May approve                                                                            |
+| ------------------ | ------------------------------------------------------------------------------ | ------------------------------- | -------------------------------------------------------------------------------------- |
+| Owner or admin     | The organization's admins                                                      | Anything                        | Anything: their own work, internal work, and work from the public or an unknown source |
+| Release manager    | Some people, and a personal AI agent directed by an owner or a release manager | Anything                        | Their own work and internal work. Never work from the public or an unknown source      |
+| Internal developer | The organization's other engineers                                             | Private and public repositories | Nothing                                                                                |
+| Public developer   | Everyone else                                                                  | Public repositories             | Nothing                                                                                |
+
+- An approval is an approving review, or the label `release`. It counts for the current head commit only: a push after it
+  needs a new approval. Passing checks alone never merge anything.
+- Owners and release managers approve their own finished work with the label `release`, without asking anyone. GitHub does
+  not let an author review their own pull request.
+- A pull request from the public waits for an owner. A release manager or an AI agent reviews it and comments, and never
+  approves, labels or merges it.
+- A pull request from Dependabot is internal work. Whoever approves it first checks that only versions change, and that
+  each pinned commit is the one of its release.
+- The release queue accepts an approval only from an account that has the admin role in this repository. An AI agent works
+  through the account of the person who directs it.
+
+Nobody bypasses a test, in any role:
+
+- Nothing merges into `main` past a required test that failed, was skipped or did not run. Only an owner approves skipping
+  a test, or an exception to one, case by case, on the pull request.
+- The release tests that a merge to `main` starts are never disabled or bypassed, not even by an owner. The one exception
+  is a stuck release, or a circular dependency that cannot be solved with the test on. An owner approves that one case.
