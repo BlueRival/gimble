@@ -1,5 +1,9 @@
 # Change log
 
+## 0.0.173 - 2026-12-25
+
+- Internal: each CRM connector now has its own repository.
+
 ## 0.0.172 - 2026-12-25
 
 - Documentation: the website lists every package of gimble, and each connector links to its own repository.

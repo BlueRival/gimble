@@ -8,7 +8,8 @@ and meetings, including each customer's custom fields, through one set of types,
 - `@gimble/server` holds everything that is the same for every CRM. The package `gimble` holds no code: it passes on what
   `@gimble/server` exports, at the same version.
 - Each connector package (`@gimble/salesforce`, `@gimble/hubspot`, ...) is the only code that knows one
-  vendor's API. It translates between that vendor's language and the unified model.
+  vendor's API. It translates between that vendor's language and the unified model. Each is in a repository of its own,
+  listed in `.agents/connectors.md`. This repository holds the contract they implement and the testkit that checks them.
 - The packages ship ESM, CommonJS and type declarations, so TypeScript and plain JavaScript (`import` or
   `require`) projects use the same package.
 
@@ -18,8 +19,8 @@ of which spec file to read for which work.
 ## Status
 
 The scaffold (M0), the unified model (M1), the custom field checks (M2), the core runtime (M3) and the testkit with
-its fake connector (M4) are done. The HubSpot connector (M5) is released for every object whose specifics are settled,
-and waits for a sandbox. Work follows `.agents/roadmap.md` milestone by milestone, in order, except that a connector
+its fake connector (M4) are done. The connectors (M5 to M10) are released from their own repositories; what each still
+needs is in its issue here and in its own `.agents/decisions.md`. Work follows `.agents/roadmap.md` milestone by milestone, in order, except that a connector
 milestone may start while the one before it waits for a sandbox.
 
 ## Manifest: read before acting
@@ -29,8 +30,7 @@ milestone may start while the one before it waits for a sandbox.
 | `.agents/architecture.md`       | Before any work on `@gimble/server`, and before deciding where any piece of logic lives.                      |
 | `.agents/unified-model.md`      | Before writing or changing a unified schema, a type, a mapping to or from a vendor, or custom field handling. |
 | `.agents/connector-contract.md` | Before writing or changing a connector, the connector interface, or the testkit.                              |
-| `.agents/connectors.md`         | Before working on one specific connector: the decisions already made for that vendor.                         |
-| `.agents/vendors/<vendor>.md`   | Before writing code against a vendor's API: research notes with a source URL per fact.                        |
+| `.agents/connectors.md`         | Before working on a connector: where each one is, and the decisions that hold for all of them.                |
 | `.agents/build-and-test.md`     | Before changing packaging, build, lint, test setup, CI, dependencies, or the metrics.                         |
 | `.agents/roadmap.md`            | Choosing the next piece of work, or deciding whether a milestone is done.                                     |
 | `.agents/vendors/prior-art.md`  | Considering reuse of an existing open-source project or spec.                                                 |
@@ -51,9 +51,10 @@ milestone may start while the one before it waits for a sandbox.
 ### Read the vendor's manual
 
 - Never guess an API specific: endpoint, parameter, default, limit, format, status code, error shape, field.
-- `.agents/vendors/` holds research notes with a source URL per fact. They are a starting point. Before coding a
+- `.agents/vendor.md` in each connector's repository holds research notes with a source URL per fact. They are a starting point. Before coding a
   specific, open the vendor's official page named in the note and confirm it.
-- A specific marked "NOT STATED IN DOCS" or listed as unsettled in `.agents/connectors.md` is settled by a real
+- A specific marked "NOT STATED IN DOCS" or listed as unsettled in the connector's
+  `.agents/decisions.md` is settled by a real
   call against a sandbox, never by assumption. Until then the feature that depends on it is not done, and the
   milestone report names it.
 - Each mapping module names, in a comment at its top, the vendor pages it was written from.
@@ -179,12 +180,12 @@ time, and the client works 100% with whatever part of the interface the new one 
 
 ## Commands
 
-| Command                                    | What it does                                                                                                                                                                 |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run build`                            | Builds every package: ESM, CommonJS and declarations.                                                                                                                        |
-| `npm test`                                 | Unit and contract tests of every package.                                                                                                                                    |
-| `npm test -w <package name>`               | Tests of one package.                                                                                                                                                        |
-| `npm run test:live -w @gimble/<connector>` | Live tests against a vendor sandbox. Needs sandbox credentials in env vars. Never part of `npm test`.                                                                        |
-| `npm run lint`                             | oxlint and type check.                                                                                                                                                       |
-| `npm run check:package`                    | publint, Are The Types Wrong and the source map check on every built package, the packed tarballs installed into an empty project and loaded, then the `examples/` projects. |
-| `npm run metrics`                          | Measures the metrics and compares them with `metrics.json`.                                                                                                                  |
+| Command                                         | What it does                                                                                                                                                                 |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run build`                                 | Builds every package: ESM, CommonJS and declarations.                                                                                                                        |
+| `npm test`                                      | Unit and contract tests of every package.                                                                                                                                    |
+| `npm test -w <package name>`                    | Tests of one package.                                                                                                                                                        |
+| `npm run test:live -w @gimble/storage-postgres` | Live tests against a real PostgreSQL. Never part of `npm test`.                                                                                                              |
+| `npm run lint`                                  | oxlint and type check.                                                                                                                                                       |
+| `npm run check:package`                         | publint, Are The Types Wrong and the source map check on every built package, the packed tarballs installed into an empty project and loaded, then the `examples/` projects. |
+| `npm run metrics`                               | Measures the metrics and compares them with `metrics.json`.                                                                                                                  |

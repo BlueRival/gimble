@@ -2,18 +2,12 @@
 
 ## 1. Packages
 
-npm workspaces in one repo. Each package is versioned and published on its own.
+npm workspaces in one repo. Each connector is a package in a repository of its own (`connectors.md`).
 
 | Package                    | Folder                      | Contents                                                                                                                                                                                           |
 | -------------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@gimble/server`           | `packages/server`           | Unified model (schemas and types), runtime (setup, connections, auth coordination, HTTP, limits, retries, pagination), field metadata and custom field conversion. Runtime dependency: `zod` only. |
 | `gimble`                   | `packages/gimble`           | No code. Passes on everything `@gimble/server` exports, at the same version.                                                                                                                       |
-| `@gimble/salesforce`       | `packages/salesforce`       | Connector for Salesforce Sales Cloud (REST API).                                                                                                                                                   |
-| `@gimble/hubspot`          | `packages/hubspot`          | Connector for HubSpot CRM.                                                                                                                                                                         |
-| `@gimble/dynamics-365`     | `packages/dynamics-365`     | Connector for Microsoft Dynamics 365 Sales (Dataverse Web API).                                                                                                                                    |
-| `@gimble/pipedrive`        | `packages/pipedrive`        | Connector for Pipedrive.                                                                                                                                                                           |
-| `@gimble/zoho-crm`         | `packages/zoho-crm`         | Connector for Zoho CRM.                                                                                                                                                                            |
-| `@gimble/freshsales`       | `packages/freshsales`       | Connector for Freshsales (Freshworks CRM).                                                                                                                                                         |
 | `@gimble/express`          | `packages/express`          | Connects the routes of `createApp` (section 10) to Express.                                                                                                                                        |
 | `@gimble/storage-postgres` | `packages/storage-postgres` | Keeps the entries of `createApp` (section 10) in PostgreSQL.                                                                                                                                       |
 
@@ -177,7 +171,7 @@ type UpdateConnection = (work: (current: string) => Promise<string>) => Promise<
 ### 3.4 Token refresh
 
 Some vendors rotate refresh tokens: the old one dies when a new one is issued (which ones is recorded in
-`connectors.md`). Two processes refreshing one connection at the same time, or a new token that is not saved, can lose
+each connector's `.agents/decisions.md`). Two processes refreshing one connection at the same time, or a new token that is not saved, can lose
 the connection for good. Only the application can stop two processes, because only it owns the saved value. `update` is
 where it does: it reads the newest value, calls `work`, and saves the result, with no second `update` of the same
 connection in between.
@@ -415,7 +409,7 @@ windowMs }` or `{ scope, kind: 'concurrency', limit }`. Daily quotas are declare
   the connector, scope, scope id and rule, so a limiter only counts by key and knows nothing about connections. A host
   running many processes can supply a shared one (for example backed by its database or cache).
 - The operator can override a connection's limits (`change`), because some vendors' limits depend on the customer's
-  plan or edition (recorded per vendor in `connectors.md`).
+  plan or edition (recorded in each connector's `.agents/decisions.md`).
 - Where a vendor reports remaining quota in response headers, the connector's `classify` passes it on and core
   keeps the latest reading of each kind in the `Crm`, so a client can read `crm.limits()` before a large sync.
 - A request waiting for the limiter respects its abort signal and its timeout.
