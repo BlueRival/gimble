@@ -1,5 +1,10 @@
 # Change log
 
+## 0.0.145 - 2026-12-25
+
+- The README lists the connectors and links to how each is set up.
+- Internal: the HubSpot connector asks for the scope that emails need.
+
 ## 0.0.144 - 2026-12-25
 
 - Internal: the HubSpot connector changes the links of a record in an update.
