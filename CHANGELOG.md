@@ -1,5 +1,9 @@
 # Change log
 
+## 0.0.164 - 2026-12-25
+
+- Internal: Pipedrive: the list of deleted deals starts at the time asked for and gives the time of each delete.
+
 ## 0.0.163 - 2026-12-25
 
 - Internal: Pipedrive: every kind of email address and phone number is kept.
