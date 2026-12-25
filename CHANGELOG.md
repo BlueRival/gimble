@@ -1,5 +1,10 @@
 # Change log
 
+## 0.0.162 - 2026-12-25
+
+- Added: `textToHtml`, `htmlToText` and `bodyOf` for connectors whose CRM keeps text as HTML.
+- Internal: Pipedrive: the body of tasks, calls, meetings and notes is plain text, with the HTML in `bodyHtml`.
+
 ## 0.0.161 - 2026-12-25
 
 - Internal: HubSpot: a very long note or refused value no longer holds up the process.
