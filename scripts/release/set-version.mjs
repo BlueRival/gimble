@@ -24,7 +24,14 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { checkDescription } from '../description.mjs';
 import { baseRefOf, botOf, git, gitSucceeds, identity } from './git.mjs';
-import { diskSource, gitSource, publishedPackages, publishedVersion, workspaceDependents } from './packages.mjs';
+import {
+  diskSource,
+  gitSource,
+  manifestIn,
+  publishedPackages,
+  publishedVersion,
+  workspaceDependents,
+} from './packages.mjs';
 import { runCommand } from './cli.mjs';
 import { rebuildBranch } from './rebuild-branch.mjs';
 import { highestVersion, manifestWithVersion, nextVersion, parseScope, withRelease } from './rules.mjs';
@@ -61,7 +68,7 @@ const MAX_BODY_LENGTH = 100_000;
 // The files a new version changes: the package.json of each published package and of each
 // workspace package that depends on one, the lock file, and the two change logs.
 const filesOf = (packages, dependents) =>
-  [...new Set([...packages, ...dependents].map((item) => `${item.folder}/package.json`))].toSorted().concat(
+  [...new Set([...packages, ...dependents].map((item) => manifestIn(item.folder)))].toSorted().concat(
     'package-lock.json',
     CHANGE_LOGS.map((each) => each.file),
   );
@@ -99,7 +106,7 @@ function writeVersion(repo, packages, dependents, version) {
   const published = new Set(packages.map((item) => item.folder));
   const folders = new Set([...published, ...dependents.map((item) => item.folder)]);
   for (const folder of folders) {
-    const file = join(repo, folder, 'package.json');
+    const file = join(repo, manifestIn(folder));
     const dependencies = dependents.find((item) => item.folder === folder)?.dependencies ?? [];
     writeFileSync(
       file,

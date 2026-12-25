@@ -23,4 +23,9 @@ describe('publishedPackages', () => {
       ['packages/server', 'packages/crm'],
     );
   });
+
+  it('gives the package at the root when the repository has no workspaces', () => {
+    const root = { read: (file) => (file === 'package.json' ? JSON.stringify(manifests.server) : undefined) };
+    assert.deepEqual(publishedPackages(root), [{ name: '@sample/server', version: '1.0.0', folder: '' }]);
+  });
 });

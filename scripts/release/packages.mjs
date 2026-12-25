@@ -9,6 +9,12 @@ import { parseManifest, sharedVersion } from './rules.mjs';
 
 const MAX_VERSION_LENGTH = 100;
 
+// The package.json files are read here; no other file of a commit is.
+const MANIFEST = 'package.json';
+
+/** The package.json of the package in `folder`. */
+export const manifestIn = (folder) => join(folder, MANIFEST);
+
 /** The files in the working tree of `repo`. */
 export function diskSource(repo) {
   return {
@@ -30,9 +36,6 @@ export function diskSource(repo) {
     },
   };
 }
-
-// The package.json files are read here; no other file of a commit is.
-const MANIFEST = 'package.json';
 
 /**
  * The files of `ref`, a branch or commit of `repo`. Reads the list of files with one git
@@ -68,13 +71,17 @@ export function gitSource(repo, ref) {
 
 // The workspace folders, from the "workspaces" list of the root package.json. A pattern is a
 // folder, or a folder and /* for every folder in it. A folder that two patterns match counts once,
-// at its first place, as npm does.
+// at its first place, as npm does. A repository without workspaces is one package, at the root:
+// its folder is the empty text.
 function workspaceFolders(source) {
   const text = source.read('package.json');
   if (text === undefined) {
     throw new Error('package.json not found at the root of the repository');
   }
   const patterns = JSON.parse(text).workspaces;
+  if (patterns === undefined) {
+    return [''];
+  }
   if (!Array.isArray(patterns) || patterns.some((pattern) => typeof pattern !== 'string')) {
     throw new Error('package.json has no "workspaces" list of folders');
   }
@@ -92,7 +99,7 @@ function workspaceFolders(source) {
 /** The published packages: name, version and folder of each, in the order of their folders. */
 export function publishedPackages(source) {
   return workspaceFolders(source).flatMap((folder) => {
-    const text = source.read(`${folder}/package.json`);
+    const text = source.read(manifestIn(folder));
     if (text === undefined) {
       return [];
     }
@@ -110,7 +117,7 @@ const DEPENDENCY_FIELDS = ['dependencies', 'devDependencies', 'peerDependencies'
 export function workspaceDependents(source, published) {
   const names = new Set(published.map((item) => item.name));
   return workspaceFolders(source).flatMap((folder) => {
-    const text = source.read(`${folder}/package.json`);
+    const text = source.read(manifestIn(folder));
     if (text === undefined) {
       return [];
     }
