@@ -1,3 +1,7 @@
+## 0.0.160 - 2026-12-25
+
+- Internal: HubSpot: a contact's additional email addresses are read, written and searched.
+
 ## 0.0.159 - 2026-12-25
 
 - Internal: HubSpot: `listDeleted` gives merged contacts, companies and deals with `mergedInto`.
