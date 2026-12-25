@@ -569,9 +569,15 @@ ContactId, IsPrimary FROM OpportunityContactRoles)`, the primary contact first; 
   brings it back; a deleted lead is gone. Notes have no custom fields. A conversion took one second, and the deal takes
   the lead's title, owner, person, organization, value and close date. A get of a lead right after its conversion is
   `not_found`.
+- Custom field values, settled on 2026-12-24 with a field of each type: version 2 gives and takes them as documented, and
+  gives an amount without a currency the currency of the user. A lead (version 1) has plain values at its top. The
+  choices of a `set` field are one text, `47,48`, though a write takes a list. The amount and the currency of a money
+  field are taken only together, also to empty them, so the connector sends the currency of the user when none is given.
+  `annual_revenue` of an organization is a choice of ranges in US dollars, so it is a custom field and not
+  `annualRevenue`. The person field lists name the codes `emails` and `phones`; without contact sync they have no
+  `job_title`, `birthday` or `postal_address`.
 - Unsettled: how a daily budget `429` differs from a burst `429`; PKCE; the mailbox API for email; that the type keys
-  `task`, `call` and `meeting` exist in every account; the shape of lead custom field values in version 1 (top-level
-  keys, money with `<key>_currency`, inferred from the deal fields); whether a lead's title should follow a name change.
+  `task`, `call` and `meeting` exist in every account; whether a lead's title should follow a name change.
 
 - Changes: proof `watch`, with version 2 webhooks and basic auth, whose password is the secret of the watch. One webhook
   for each entity: tasks, calls and meetings share `activity`, and pipelines need `pipeline` and `stage`. A stage that

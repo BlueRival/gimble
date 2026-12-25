@@ -1,3 +1,7 @@
+## 0.0.165 - 2026-12-25
+
+- Internal: Pipedrive: custom fields of leads keep multiple choices and money, and contacts list their email and phone fields as unified ones.
+
 ## 0.0.164 - 2026-12-25
 
 - Internal: Pipedrive: the list of deleted deals starts at the time asked for and gives the time of each delete.
