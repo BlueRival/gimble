@@ -8,7 +8,7 @@ package adds one CRM.
 
 ## How to get it
 
-```shell
+```shell Install the package
 npm install @gimble/server
 ```
 
