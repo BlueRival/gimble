@@ -1,3 +1,7 @@
+## 0.0.147 - 2026-12-25
+
+- Internal: the Pipedrive connector passes the live suite against a sandbox.
+
 ## 0.0.146 - 2026-12-25
 
 - Changed: the live suite of the testkit compares the records that create and update return, and writes only what the connection allows.
