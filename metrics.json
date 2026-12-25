@@ -60,7 +60,7 @@
     "testMs": 592,
     "lintProblems": 0,
     "strayFiles": 0,
-    "unpackedBytes": 3265851
+    "unpackedBytes": 3265889
   },
   "@gimble/storage-postgres": {
     "linesPct": 100,

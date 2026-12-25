@@ -8,9 +8,10 @@ and companies, contacts and leads can be searched.
 
 ## Where it stands
 
-It is not on npm yet. It is published once it passes the connector checks against a HubSpot test account.
+It is on npm as an early preview, at version 0.0.x, and its interface will change. It is tested against a HubSpot test
+account.
 
 ## Read more
 
-[The connector's README](https://github.com/BlueRival/gimble/blob/main/packages/hubspot/README.md) lists every object
+[The connector's README](https://github.com/BlueRival/gimble-hubspot-connector#readme) lists every object
 and field, the scopes the app needs, the request limits, and how to run the live test.
