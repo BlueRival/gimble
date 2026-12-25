@@ -2,14 +2,14 @@
 
 ## 1. Packages
 
-npm workspaces in one repo. Each connector is a package in a repository of its own (`connectors.md`), and so are the
+One package, `@gimble/server`, at the root of this repository. Each connector is a package in a repository of its own (`connectors.md`), and so are the
 packages around `createApp` (section 10): `@gimble/express` in https://github.com/BlueRival/gimble-express and
 `@gimble/storage-postgres` in https://github.com/BlueRival/gimble-storage-postgres.
 
-| Package          | Folder            | Contents                                                                                                                                                                                           |
-| ---------------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@gimble/server` | `packages/server` | Unified model (schemas and types), runtime (setup, connections, auth coordination, HTTP, limits, retries, pagination), field metadata and custom field conversion. Runtime dependency: `zod` only. |
-| `gimble`         | `packages/gimble` | No code. Passes on everything `@gimble/server` exports, at the same version.                                                                                                                       |
+| Package          | Folder     | Contents                                                                                                                                                                                           |
+| ---------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@gimble/server` | `src/`     | Unified model (schemas and types), runtime (setup, connections, auth coordination, HTTP, limits, retries, pagination), field metadata and custom field conversion. Runtime dependency: `zod` only. |
+| `gimble`         | `pointer/` | No code. Passes on everything `@gimble/server` exports, at the same version. `scripts/make-pointer.mjs` makes its `package.json` from the root one.                                                |
 
 Connectors depend on `@gimble/server` as a peer dependency, so a host has one copy of core and of zod.
 

@@ -7,11 +7,11 @@
   26 on 2026-12-19. `engines` is `^22.12.0 || ^24.0.0 || >=26.0.0`: 22.12.0 is the oldest release of 22 that
   vitest supports, so every release `engines` allows can be tested. CI runs the build, the tests and the examples
   on the oldest allowed release and the latest release of each line, on Linux x64 only: no code depends on the
-  operating system or processor (checklist F6; the reason is beside the matrix in `ci.yml`). A line is added when
+  operating system or processor (checklist F6; the versions are in `.github/pipeline.json`). A line is added when
   it is released and dropped at its end of life.
 - `@types/node` follows the major version of the oldest supported line, so the compiler flags any Node feature
   newer than that line.
-- npm workspaces. One `package-lock.json` at the root.
+- One package at the root, without workspaces, and one `package-lock.json`.
 - TypeScript, compiled by `tsc` only. No bundler.
 
 ## 2. Dependencies
@@ -42,19 +42,18 @@ need the owner's approval first. No mock HTTP library: tests use the testkit's m
 
 ## 3. Package layout and output
 
-Each package:
+The package:
 
 ```
-packages/<name>/
-  package.json
-  tsconfig.json          extends ../../tsconfig.base.json; type checks src and test, writes nothing
-  tsconfig.esm.json      builds src into dist/esm
-  tsconfig.cjs.json      extends tsconfig.esm.json: module CommonJS, outDir dist/cjs
-  src/
-  test/
-  dist/                  build output, not committed
-    esm/                 ES modules and .d.ts
-    cjs/                 CommonJS and .d.ts, plus package.json {"type":"commonjs"}
+package.json
+tsconfig.json          extends tsconfig.base.json; type checks src and test, writes nothing
+tsconfig.esm.json      builds src into dist/esm
+tsconfig.cjs.json      extends tsconfig.esm.json: module CommonJS, outDir dist/cjs
+src/
+test/
+dist/                  build output, not committed
+  esm/                 ES modules and .d.ts
+  cjs/                 CommonJS and .d.ts, plus package.json {"type":"commonjs"}
 ```
 
 `package.json` of a published package:
@@ -71,7 +70,7 @@ packages/<name>/
     }
   },
   "homepage": "https://bluerival.com/oss/gimble",
-  "repository": { "type": "git", "url": "git+https://github.com/BlueRival/gimble.git", "directory": "packages/<name>" },
+  "repository": { "type": "git", "url": "git+https://github.com/BlueRival/gimble.git" },
   "bugs": { "url": "https://github.com/BlueRival/gimble/issues" },
   "license": "MIT",
   "files": ["dist", "src", "README.md", "LICENSE"],
@@ -86,7 +85,7 @@ scope (`@gimble/hubspot` has `https://bluerival.com/oss/gimble/hubspot`).
 Core has a second entry `./connector` for the connector contract, so hosts do not see connector-only exports in
 autocomplete.
 
-The build is two `tsc` runs per package plus writing `dist/cjs/package.json`. A small Node script in `scripts/` does
+The build is two `tsc` runs plus writing `dist/cjs/package.json`. A small Node script in `scripts/` does
 the last step; no extra dependency.
 
 ## 4. TypeScript configuration
@@ -101,7 +100,7 @@ import with `.js` extensions.
 ## 5. Lint rules
 
 `npm run lint` runs the Prettier check, oxlint with no warnings allowed, a check that no comment switches a lint rule
-off (`scripts/check-suppressions.mjs`), the type check of every package, and the ASCII check. `npm run format` rewrites
+off (`scripts/check-suppressions.mjs`), the type check, and the ASCII check. `npm run format` rewrites
 every file to the Prettier style (`.prettierrc.json`: single quotes, 120 columns); recorded fixtures and `site/` are
 left as they are (`.prettierignore`). An exception to a rule is an entry in `.oxlintrc.json`, with its reason beside it.
 Tests alone may use `@ts-expect-error` with its reason, for the examples of wrong use that E9 asks for.
@@ -129,7 +128,6 @@ when one is approved (#14).
   in the same file, directly, through `this.<name>`, or through a cycle of other functions. Names are resolved by
   scope. A callback passed to `then`, `catch`, `finally`, `addEventListener` or a timer runs later from the event loop
   and does not count; neither does a function that is returned or stored. Recursion across files is an import cycle.
-- A local rule `gimble/package-boundary`: a relative import may not leave the package of the importing file.
 - A local rule `gimble/no-vendor-name`: a string or template in the source of core or a connector may not contain a
   vendor's name, because such text can reach the client. Comments and identifiers may. `manifest.ts` and `setup.ts`
   name the CRM on purpose and are left out. A message says "this CRM" instead.
@@ -160,8 +158,8 @@ Layers:
    `npm run check:maps` (every source a packed source map names is a file in the same package, so debuggers and
    editors that follow a map find the TypeScript source), then `npm run check:packed`: each published package is
    packed as npm would publish it, the tarballs are installed into a new empty project, and every entry point in
-   `exports` must load with `import` and with `require` and give the same export names both ways. Which files a
-   tarball holds is checked by the `strayFiles` metric. Then `npm run check:examples`: the three `examples/`
+   `exports` must load with `import` and with `require` and give the same export names both ways. The example
+   of the website's overview page runs in that project too, with the connector from npm. Then `npm run check:examples`: the three `examples/`
    projects import the built packages through their published entry
    points (strict TypeScript compile with library checks on, `node` ESM run, `node` CommonJS run).
 4. Live tests (`test/live/`, `npm run test:live`): none are in this repository. Those of `@gimble/storage-postgres` run
@@ -219,87 +217,41 @@ Connectors start at 85 percent.
 
 ## 7. Metrics
 
-`metrics.json` at the root holds, per package: line and branch coverage of its `src`, the number of its tests, the sum
-of their run times in milliseconds, its lint problems (target zero), its stray files, and its unpacked size (`npm pack --dry-run`). A stray file is
-a packed file that is not `package.json`, `README.md`, `LICENSE`, `dist/cjs/package.json`, or the code, declarations
-or source maps built from a file in `src`, or that `src` file itself.
-`npm run metrics` (`scripts/metrics.mjs`) measures and prints each metric next to its recorded bar, plus tests per
-second per layer against the floors of the coding standard: at least 100 for unit tests, and at least 10 for contract
-tests (`test/contract/`), which wire real pieces together. It exits 1 when any metric is worse than recorded, or a package is missing on either
-side. Coverage, lint problems and stray files may not get worse at all. The unpacked size is reported and never fails,
-because it grows with every feature; the stray file count catches a package that ships what it should not. Test run time is reported per package and
-fails only when the run times of all packages together pass 2 minutes; below that it is not a concern. It fails only
-on a developer's machine: CI runs `npm run metrics -- --other-machine`, which reports the total without failing on
-it, because a runner's speed depends on GitHub and not on the code. Tests per second still fails below either floor there. The test count is reported and never fails on its own: fewer, better tests
-are allowed, and coverage guards against losing what they covered.
+`.github/metrics.json` holds the coverage, the number of tests, their run time, the lint problems, the known
+vulnerabilities, and the unpacked size of the package with its ceiling. `npm run metrics` measures them and writes the
+file; it is committed with the change that moved a number.
 
-How long CI takes is ratcheted on its own, in `.github/test-time.json` (`limitMinutes`, at most 10). The `time`
-job reads the run's jobs from the GitHub API and reports, from the first job created to the last job completed,
-the time against the limit: a warning when over it, and a notice saying how far the limit can come down when the
-median of the last 5 successful runs on main is a whole minute under it. One fast run never lowers the limit: most of
-a run's time is the wait for runners, which varies from one run to the next. It never fails the run, because waiting for runners depends on GitHub, not on the code.
-Lowering the limit is a change to that file (`scripts/test-time.mjs`).
-
-The repository has metrics of its own, in the `repository` block of `metrics.json`, measured by
-`npm run metrics:repository` (`scripts/metrics-repository.mjs`): open vulnerabilities (`npm audit --package-lock-only`,
-target zero), the score OpenSSF Scorecard publishes for the repository, and the minutes from the last release's merge
-(the commit time of its tag) to its published GitHub release. The release time fails only past twice the recorded value,
-because most of it is the wait for runners. `notMeasured` names each metric that has no number yet and why. When Scorecard's service does not answer (a 404, a 5xx or no
-connection), the score is reported as not measured, with a warning on the run, and the run does not fail. This command needs the network, so it is apart from the
-offline `npm run metrics`. It runs in `scorecard.yml` after each analysis, on push to main and weekly, not on pull
-requests: an advisory published against an existing dependency, or a lower score, is a change outside the pull
-request. The `audit` job in `security.yml` gates pull requests on vulnerabilities: it runs
-`npm audit --package-lock-only --audit-level=moderate` on every pull request and push to main, and is a required check.
-`npm run metrics:repository -- --update` records every repository value that improved.
-
-`npm run metrics -- --update` moves each recorded value to the measured one where it improved, and records a new
-package as measured. Improving a metric updates the file in the same commit.
+- `npm test` fails when coverage is below the file.
+- CI fails when the file no longer holds the coverage the run measured, or the package is above its size ceiling
+  (`.github/scripts/metrics.mts check`). It reports the test count, the test time and the size.
+- The size ceiling comes from the comparable packages that the file names.
 
 ## 8. CI
 
-GitHub Actions workflow (`.github/workflows/ci.yml`), on pull request and push to main:
+`.github/workflows/release.yml` calls the shared workflow of the organization, `BlueRival/.github-oss`, pinned to a
+commit. `.github/pipeline.json` holds what is different here: the commands of the checks, the Node.js releases the tests
+run on, how the packages are built, and the real run that installs both into an empty project. A change to the shared
+workflow is made in its own repository.
 
-- `check`: on the Node version `.nvmrc` names, `npm ci`, `npm run lint`, `npm run build`, `npm test`,
-  `npm run check:package`, `npm run metrics -- --other-machine`.
-- `test`: `npm ci`, `npm run build`, `npm test`, `npm run check:examples` on the Node.js releases and systems
-  section 1 names.
-- `matrix` ("Test matrix"): passes only when every `test` job passed.
-- `time`: after the others, how long the run took (section 7).
-
-The rule set of `main` requires, by name: `check`, `Test matrix`, `Version`, `Pull request description`,
-`Known vulnerabilities (npm audit)`, `Dependency review`, `Static analysis (CodeQL, actions)` and
-`Static analysis (CodeQL, javascript-typescript)`. A new required job is added there in the same change.
-
-Third-party actions pinned to a commit SHA. No secrets in CI; live tests do not run there.
+Every action is pinned to a commit SHA. Pull request checks get no secrets; live tests do not run there.
 
 ## 9. Release
 
-Every published package (each workspace package that is not private) holds one version, the version of the
-project. A workspace package that depends on a published package, private or not, depends on `^<version>`. Below
-0.1.0 every change scope raises the patch number; from 0.1.0 on, `revision` raises the patch, `minor` the minor and
-`major` the major. A major release needs the owner's explicit approval on its pull request.
+`@gimble/server` and `gimble` hold one version. Below 0.1.0 every change scope raises the patch number; from 0.1.0 on,
+`revision` raises the patch, `minor` the minor and `major` the major. A major release needs the owner's explicit approval
+on its pull request.
 
-Every merge into `main` is a release, made by the release queue, one pull request at a time:
+Every merge into `main` is a release, made by the release queue of the shared workflow, one pull request at a time:
 
-- `.github/workflows/description.yml` checks the change scope and the change log of each pull request and shows
-  the version a merge now would get.
-- Someone who may do so (`CONTRIBUTING.md`, "How a change is merged") approves the pull request's head commit with a review,
-  adds the label `release` to their own pull request, or runs the queue by hand for it
-  (`gh workflow run release-queue.yml -f pull_request=<number>`). The queue takes it only from an account with the admin role.
-  `.github/workflows/approval.yml` and `.github/workflows/release-label.yml` ring the queue through `workflow_run`;
-  they hold no token. `pull_request_target` is not used: GitHub blocks it on public repositories by default.
-- `.github/workflows/release-queue.yml` runs from `main`, and takes its scripts from the commit it comes from itself,
-  so a merge during a turn changes neither. At the pull request's turn it puts the branch on top of
-  `main`, adds one commit by the release bot that sets the version (`scripts/release/set-version.mjs`) and writes
-  the change log entries into `CHANGELOG.md` and `site/pages/overview/history.md`, sets the check `Version`, waits
-  for the required checks and merges. Only then does the next pull request get its turn. A required check that
-  failed in this turn ends the turn. One that failed before the turn began, which GitHub still shows when the turn
-  pushed no new commit, is run again once (`scripts/release/check-rules.mjs`).
-- `.github/workflows/main.yml` tags the merge `v<version>`.
-- `.github/workflows/release.yml` runs on the tag, in one queue: it checks the release order and that the tag is
-  the merge of a pull request into `main`, runs lint, tests and package checks, publishes with npm trusted
-  publishing, npm provenance and a GitHub build attestation, `gimble` only once npm shows core, creates the GitHub
-  release from the change log entries, and asks bluerival.com to deploy.
+- Someone who may do so (`CONTRIBUTING.md`, "How a change is merged") approves the pull request's head commit with a
+  review, adds the label `release`, or runs the queue by hand for it
+  (`gh workflow run release.yml -f pull_request=<number>`). `.github/workflows/approval.yml` rings the queue and holds no
+  token.
+- The queue puts the branch on top of `main`, adds one commit by the release bot with the version and the change log
+  entries, waits for the required checks and merges.
+- The merge gets the tag `v<version>`. The run on that tag builds both packages, runs them for real, publishes
+  `@gimble/server` and then `gimble` with npm trusted publishing and provenance, creates the GitHub release, and asks
+  bluerival.com to deploy.
 
 The steps to check a release are in `.agents/procedures.md`, section 4.
 
