@@ -1,5 +1,9 @@
 # Change log
 
+## 0.0.158 - 2026-12-25
+
+- Internal: the maintainers team is the code owner.
+
 ## 0.0.157 - 2026-12-25
 
 - Internal: HubSpot: contacts can be searched by phone.
