@@ -1,5 +1,9 @@
 # Change log
 
+## 0.0.167 - 2026-12-25
+
+- Internal: the documents say who may approve a pull request, and that nobody bypasses a test.
+
 ## 0.0.166 - 2026-12-25
 
 - Internal: HubSpot: the recipients of emails are read.

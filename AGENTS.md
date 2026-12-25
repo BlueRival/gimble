@@ -167,7 +167,12 @@ time, and the client works 100% with whatever part of the interface the new one 
 
 - Small commits, one per working step, each with passing tests.
 - Work on a branch; changes reach `main` through a pull request with green checks.
-- Publishing to npm and pushing tags are the owner's decisions.
+- Every merge into `main` is released by the release workflow. Nobody publishes to npm or pushes a tag by hand.
+- An AI agent directed by an owner or a release manager approves its own finished work and internal work with the label
+  `release`, without asking anyone. It never approves, labels or merges a pull request from the public: that waits for an
+  owner. `CONTRIBUTING.md`, "How a change is merged", has every role.
+- Nobody merges past a required test that failed, was skipped or did not run. Only an owner approves an exception, case
+  by case.
 - npm names: `@gimble/server` for core and `@gimble/<name>` for every other package. All code and documentation uses
   these names. `gimble` is only a short name that points to `@gimble/server`.
 - The npm organization `gimble` owns the `@gimble` scope.
