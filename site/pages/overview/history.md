@@ -1,3 +1,7 @@
+## 0.0.139 - 2026-12-25
+
+- Added: `app.watch`, `app.unwatch` and `onChanges` in `@gimble/server/app`, which receive the changes that CRMs report.
+
 ## 0.0.138 - 2026-12-24
 
 - Added: `app.options` in `@gimble/server/app`, for customers that bring a client id of their own.
