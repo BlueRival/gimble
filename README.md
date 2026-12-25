@@ -242,6 +242,7 @@ const opened = await app.open({ owner: 'customer-1', connectionId });
 - `target` gives the connector and options for a name, or `undefined` when that customer may not use it.
 - `handle` takes a web `Request` and the person who is signed in to your application, or `undefined` for nobody. The
   person's `owner` is the customer that the connections belong to.
+  With Express, [`@gimble/express`](https://github.com/BlueRival/gimble/blob/main/packages/express/README.md) calls it.
 
 | Request                   | What it does                                                            |
 | ------------------------- | ----------------------------------------------------------------------- |

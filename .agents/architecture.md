@@ -14,6 +14,7 @@ npm workspaces in one repo. Each package is versioned and published on its own.
 | `@gimble/pipedrive`    | `packages/pipedrive`    | Connector for Pipedrive.                                                                                                                                                                           |
 | `@gimble/zoho-crm`     | `packages/zoho-crm`     | Connector for Zoho CRM.                                                                                                                                                                            |
 | `@gimble/freshsales`   | `packages/freshsales`   | Connector for Freshsales (Freshworks CRM).                                                                                                                                                         |
+| `@gimble/express`      | `packages/express`      | Connects the routes of `createApp` (section 10) to Express.                                                                                                                                        |
 
 Connectors depend on `@gimble/server` as a peer dependency, so a host has one copy of core and of zod.
 
@@ -594,6 +595,9 @@ There are three parts, and the outer two do not know each other:
 
 - A package for a web framework turns the framework's request into a `Request`, says who the caller is, and sends the
   `Response`. It decides nothing.
+  `@gimble/express` has one function, `routes(app, findCaller)`, for Express 5. It streams the body on unread, because a
+  CRM signs its bytes. When a body parser has read it already, the request fails with a `UsageError` that says to add the
+  routes first; bytes that `express.raw()` read are taken.
 - `createApp` holds every rule: who may do what, what is encrypted, when something ends.
 - A package for a database implements `Storage`: `insert`, `read`, `change`, `list` and `due`. It sees a collection, an
   id, an owner, encrypted text and a time, and never what they mean. `change` runs its work alone on one key in every

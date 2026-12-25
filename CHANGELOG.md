@@ -1,5 +1,9 @@
 # Change log
 
+## 0.0.152 - 2026-12-25
+
+- Internal: new package `@gimble/express` (not published).
+
 ## 0.0.151 - 2026-12-25
 
 - Fixed: a deal keeps its stage when an update names the pipeline it is already in.
