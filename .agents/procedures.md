@@ -44,7 +44,7 @@ Every procedure starts and ends the same way:
 Gimble is a published library, so it supports every Node.js line that the Node.js project still maintains
 (https://github.com/nodejs/Release), from one code base:
 
-- `engines.node` in every published `package.json` names the oldest maintained line.
+- `engines.node` in `package.json` names the oldest maintained line.
 - CI tests every maintained line.
 - Development uses the newest line: `.nvmrc` names it.
 - Exception: when Node.js makes a breaking change to an API Gimble uses, Gimble keeps at most one line from before
@@ -52,14 +52,14 @@ Gimble is a published library, so it supports every Node.js line that the Node.j
 
 To add a line, when Node.js releases it:
 
-1. Add it to the CI matrix. Fix what fails, in code that runs on every supported line.
+1. Add it to `.github/pipeline.json`. Fix what fails, in code that runs on every supported line.
 2. When it becomes the newest line, set `.nvmrc` to it and move `@types/node` to its major version.
 3. Change scope: `minor`. Change log: "Supports Node.js <line>."
 
 To drop a line, when it reaches its end of life:
 
-1. Remove it from the CI matrix.
-2. Raise `engines.node` in every published `package.json` to the next oldest maintained line.
+1. Remove it from `.github/pipeline.json`.
+2. Raise `engines.node` in `package.json` to the next oldest maintained line.
 3. Remove code that existed only for that line.
 4. Change scope: `major`, because installs on that line stop working. Change log: "Drops Node.js <line>, which
    reached its end of life on <date>."
@@ -68,8 +68,8 @@ To drop a line, when it reaches its end of life:
 
 Every merge into `main` is a release (`.agents/build-and-test.md`, section 9). Nobody raises a version by hand.
 
-1. Open the pull request with its change scope and change log filled in. The check `Pull request description`
-   shows the version a merge now would get.
+1. Open the pull request with its change scope and change log filled in. The checks fail when
+   one of them is missing.
 2. Someone who may do so approves the head commit; `CONTRIBUTING.md`, "How a change is merged", says who. An AI agent
    directed by an owner or a release manager approves its own finished work and internal work with the label `release`,
    without asking anyone. It never approves, labels or merges a pull request from the public: it reviews and comments,

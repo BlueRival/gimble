@@ -126,8 +126,8 @@ time, and the client works 100% with whatever part of the interface the new one 
 
 ### Metrics ratchet
 
-- `metrics.json` records coverage, test count, test run time, lint warnings, stray packed files, and packed size
-  per package, measured by `npm run metrics`.
+- `.github/metrics.json` records coverage, test count, test run time, lint problems, known vulnerabilities and package
+  size, measured by `npm run metrics`.
 - A change may hold or improve every metric. A change that makes one worse is reported (metric, before, after,
   why) and needs the owner's explicit approval before merge.
 
@@ -180,11 +180,10 @@ time, and the client works 100% with whatever part of the interface the new one 
 
 ## Commands
 
-| Command                      | What it does                                                                                                                                                                 |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run build`              | Builds every package: ESM, CommonJS and declarations.                                                                                                                        |
-| `npm test`                   | Unit and contract tests of every package.                                                                                                                                    |
-| `npm test -w <package name>` | Tests of one package.                                                                                                                                                        |
-| `npm run lint`               | oxlint and type check.                                                                                                                                                       |
-| `npm run check:package`      | publint, Are The Types Wrong and the source map check on every built package, the packed tarballs installed into an empty project and loaded, then the `examples/` projects. |
-| `npm run metrics`            | Measures the metrics and compares them with `metrics.json`.                                                                                                                  |
+| Command                 | What it does                                                                                                                                           |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm run build`         | Builds the package: ESM, CommonJS and declarations.                                                                                                    |
+| `npm test`              | Unit and contract tests. Fails when coverage drops below `.github/metrics.json`.                                                                       |
+| `npm run lint`          | oxlint and type check.                                                                                                                                 |
+| `npm run check:package` | publint, Are The Types Wrong and the source map check, both packed packages installed into an empty project and loaded, then the `examples/` projects. |
+| `npm run metrics`       | Runs the tests and records the metrics in `.github/metrics.json`.                                                                                      |
