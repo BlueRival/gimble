@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitest/config';
 
 // The live tests: each connector's test/live/ files, run against a vendor sandbox by `npm run test:live`. Never part
-// of `npm test` or CI.
+// of `npm test`. CI runs only those of the storage packages, which need a database and no account.
 export default defineConfig({
   cacheDir: '.cache/vite',
   resolve: { tsconfigPaths: true },

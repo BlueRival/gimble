@@ -1,0 +1,8 @@
+schema: 2
+type: content
+label: PostgreSQL
+title: gimble connections in PostgreSQL - BlueRival
+description: Keeps the CRM connections of gimble in a PostgreSQL database.
+hero:
+  title: gimble connections in PostgreSQL
+  lead: Keeps the CRM connections of gimble in a PostgreSQL database.

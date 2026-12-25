@@ -282,7 +282,7 @@
     },
     {
       // The packages around `createApp` use its entry point. They are no connectors.
-      "files": ["packages/express/**/*.ts"],
+      "files": ["packages/express/**/*.ts", "packages/storage-*/**/*.ts"],
       "rules": {
         "no-restricted-imports": [
           "error",
