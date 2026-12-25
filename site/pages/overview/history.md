@@ -1,3 +1,7 @@
+## 0.0.176 - 2026-12-25
+
+- Internal: the release scripts can read a package at the root of the repository.
+
 ## 0.0.175 - 2026-12-25
 
 - Documentation: the README shows the SonarQube Cloud quality gate.

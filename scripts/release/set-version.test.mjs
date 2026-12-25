@@ -186,6 +186,14 @@ describe('set-version command line', () => {
     assert.equal(git(repo, ['log', '--format=%s', 'main..change']), 'Set version to 1.3.0\nAdd a');
   });
 
+  it('sets the version of a branch that moves the package from its workspace folder to the root', () => {
+    git(repo, ['rm', '-q', '-r', 'packages']);
+    write(repo, 'package.json', `${JSON.stringify({ name: 'sample-core', version: '1.2.3' }, null, 2)}\n`);
+    commitAll(repo, 'Move the package to the root');
+    assert.equal(run(['minor']), 'version: 1.3.0 (committed)');
+    assert.equal(json(repo, 'package.json').version, '1.3.0');
+  });
+
   it('puts the branch on a moved target without its old version commit', () => {
     run(['minor']);
     git(repo, ['checkout', '-q', 'main']);
