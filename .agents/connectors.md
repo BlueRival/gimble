@@ -237,8 +237,11 @@ ContactId, IsPrimary FROM OpportunityContactRoles)`, the primary contact first; 
     properties); a write with more is `validation_failed`, an empty list empties them, and a written address replaces
     all seven properties. `status` is always `active`; archived companies are not listed. Revenue in a currency other
     than the account's is `validation_failed`.
-  - contact: `contacts`. `name` is the first and last name, else the email, else the id; it is read only. One email
-    (`email`, kind `other`); `hs_additional_emails` is not read, because its format is not documented. Phones: `phone`
+  - contact: `contacts`. `name` is the first and last name, else the email, else the id; it is read only. Emails:
+    `email` is the primary one and `hs_additional_emails` the others, all of kind `other`. A written list always sets
+    both, because HubSpot can keep the old primary address as an additional one when only `email` changes (settled
+    2026-12-24); an address with a semicolon is `validation_failed`. An empty list takes two writes, because HubSpot
+    refuses to empty `email` while there are others. Phones: `phone`
     is `work` and primary, `mobilephone` is `mobile`, `fax` is `fax`; a written list sets all three and empties the
     kinds it leaves out, and a second number of one kind, or another kind, is `validation_failed`. One address
     (`address`, `city`, `state`, `zip`, `country`), as for companies. `companyId` is the primary company association
@@ -373,8 +376,8 @@ ContactId, IsPrimary FROM OpportunityContactRoles)`, the primary contact first; 
 - Search: vendor filters narrow the results, then the connector keeps only exact matches. The vendor's string filters
   ignore case, so its result can hold more than an exact match. Company `domain`: `IN` on the normalized domain with
   and without `www.`, then the normalized domains compared. Names: `EQ` on the trimmed name, then the trimmed names
-  compared, case included. Contact email: `EQ` on the normalized address, then the normalized `email` property compared,
-  so a contact found only through an additional email is left out. Contact phone: `EQ` on four
+  compared, case included. Contact email: `EQ` on the normalized address, then the normalized addresses compared, the
+  additional ones too, because the vendor's filter on `email` finds a contact by them (settled 2026-12-24). Contact phone: `EQ` on four
   properties that HubSpot fills from `phone` and `mobilephone` (`hs_searchable_calculated_` and then `phone_number`,
   `mobile_number`, `international_phone_number` or `international_mobile_number`; the first two are without the country
   code), with the digits less the zeros at the start, then core's exact filter. A number with an extension is not
