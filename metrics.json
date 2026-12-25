@@ -29,11 +29,11 @@
   "@gimble/hubspot": {
     "linesPct": 100,
     "branchesPct": 96.86,
-    "tests": 332,
+    "tests": 334,
     "testMs": 273,
     "lintProblems": 0,
     "strayFiles": 0,
-    "unpackedBytes": 1075441
+    "unpackedBytes": 1075540
   },
   "@gimble/pipedrive": {
     "linesPct": 100,
