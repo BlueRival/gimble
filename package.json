@@ -1,31 +1,117 @@
 {
-  "name": "gimble-workspace",
-  "private": true,
+  "name": "@gimble/server",
+  "version": "0.0.177",
   "type": "module",
-  "workspaces": [
-    "packages/server",
-    "packages/*"
+  "description": "One TypeScript interface for many CRM systems. Early preview.",
+  "keywords": [
+    "crm",
+    "typescript",
+    "integration",
+    "unified-api",
+    "contacts",
+    "deals"
   ],
+  "homepage": "https://bluerival.com/oss/gimble/server",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/BlueRival/gimble.git"
+  },
+  "bugs": {
+    "url": "https://github.com/BlueRival/gimble/issues"
+  },
+  "license": "MIT",
+  "author": "BlueRival Software",
+  "main": "./dist/cjs/index.js",
+  "types": "./dist/cjs/index.d.ts",
+  "typesVersions": {
+    "*": {
+      "app": [
+        "./dist/cjs/app.d.ts"
+      ],
+      "connector": [
+        "./dist/cjs/connector.d.ts"
+      ],
+      "testkit": [
+        "./dist/cjs/testkit.d.ts"
+      ]
+    }
+  },
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/esm/index.d.ts",
+        "default": "./dist/esm/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      }
+    },
+    "./app": {
+      "import": {
+        "types": "./dist/esm/app.d.ts",
+        "default": "./dist/esm/app.js"
+      },
+      "require": {
+        "types": "./dist/cjs/app.d.ts",
+        "default": "./dist/cjs/app.js"
+      }
+    },
+    "./connector": {
+      "import": {
+        "types": "./dist/esm/connector.d.ts",
+        "default": "./dist/esm/connector.js"
+      },
+      "require": {
+        "types": "./dist/cjs/connector.d.ts",
+        "default": "./dist/cjs/connector.js"
+      }
+    },
+    "./testkit": {
+      "import": {
+        "types": "./dist/esm/testkit.d.ts",
+        "default": "./dist/esm/testkit.js"
+      },
+      "require": {
+        "types": "./dist/cjs/testkit.d.ts",
+        "default": "./dist/cjs/testkit.js"
+      }
+    }
+  },
+  "files": [
+    "dist",
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "sideEffects": false,
   "engines": {
     "node": "^22.12.0 || ^24.0.0 || >=26.0.0"
   },
   "scripts": {
-    "build": "npm run build --workspaces --if-present",
-    "test": "vitest run",
-    "test:coverage": "vitest run --coverage",
+    "build": "tsc -p tsconfig.esm.json && tsc -p tsconfig.cjs.json && node scripts/mark-commonjs.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --coverage",
     "format": "prettier --write .",
-    "lint": "prettier --check . && oxlint && node scripts/check-suppressions.mjs && npm run typecheck --workspaces --if-present && node scripts/check-ascii.mjs",
-    "metrics": "node scripts/metrics.mjs",
-    "metrics:repository": "node scripts/metrics-repository.mjs",
-    "check:package": "npm run build && npm exec --workspaces -- publint && npm exec --workspaces -- attw --pack . && npm run check:maps && npm run check:packed && npm run check:examples",
-    "check:examples": "node examples/esm/index.mjs && node examples/cjs/index.cjs && tsc -p examples/typescript",
-    "check:maps": "node scripts/check-maps.mjs",
+    "files": "git ls-files -z --cached --others --exclude-standard",
+    "lint": "prettier --check . && oxlint && npm run -s files | node scripts/check-suppressions.mjs && npm run typecheck && npm run -s files | node scripts/check-ascii.mjs",
+    "check:package": "npm run build && publint && attw --pack . && npm run -s check:maps && npm run pointer && publint pointer && attw --pack pointer && npm run check:packed && npm run check:examples",
+    "check:maps": "npm pack --dry-run --json --ignore-scripts | node scripts/check-maps.mjs",
+    "metrics": "npm test && npm pack --dry-run --json > coverage/pack.json && (oxlint -f json > coverage/lint.json || true) && (npm audit --json > coverage/audit.json || true) && node .github/scripts/metrics.mts write",
+    "prepack": "npm run build",
+    "prepare": "git config core.hooksPath .githooks || true",
     "check:packed": "node scripts/check-packed.mjs",
-    "prepare": "git config core.hooksPath .githooks || true"
+    "check:examples": "node examples/esm/index.mjs && node examples/cjs/index.cjs && tsc -p examples/typescript",
+    "pointer": "node scripts/make-pointer.mjs"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.6",
-    "@gimble/hubspot": "0.0.2",
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
     "fast-check": "^5.0.1",
@@ -35,7 +121,6 @@
     "publint": "^0.3.25",
     "typescript": "~7.1.2",
     "vitest": "^5.1.2",
-    "yaml": "^2.9.1",
-    "zod": "^4.6.7"
+    "yaml": "^2.9.1"
   }
 }

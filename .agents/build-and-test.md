@@ -34,7 +34,6 @@ Development (root `devDependencies`):
 | `@types/node`                   | Node types.                                                                                                                             |
 | `publint`                       | Checks package.json and exports of each built package.                                                                                  |
 | `@arethetypeswrong/cli`         | Checks types resolve for ESM and CommonJS consumers.                                                                                    |
-| `@gimble/hubspot`               | The test of the website's example runs the example with the published connector.                                                        |
 | `yaml`, `zod`                   | `scripts/site.mjs` checks `site/` against the website's folder format, with the YAML parser and schema library the website itself uses. |
 
 A dependency that a requirement of the project needs may be added in the change that needs it, as a row in this

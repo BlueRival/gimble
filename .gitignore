@@ -1,5 +1,6 @@
-# The README of the gimble package is the root README, copied when the package is packed
-packages/server/README.md
+# Made from package.json by scripts/make-pointer.mjs
+pointer/package.json
+pointer/LICENSE
 
 # Logs
 logs

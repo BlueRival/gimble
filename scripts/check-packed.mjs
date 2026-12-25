@@ -1,12 +1,16 @@
-// Packs every published workspace package exactly as npm would publish it, installs the
+// Packs both packages exactly as npm would publish them, installs the
 // tarballs into a new empty project, and loads every entry point with import and with require.
-// Fails when an entry point does not load, or when import and require export different names.
-// Run after `npm run build`.
+// Fails when an entry point does not load, or when import and require export different names. It also runs the example
+// of the website's overview page there, with the connector from npm, and compares what it prints with its comment.
+// Run after `npm run build` and `npm run pointer`.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { entryPoints, exportDifference } from './packed.mjs';
+import { entryPoints, exampleOf, exportDifference } from './packed.mjs';
+
+// The connector that the example uses. It needs this package, so it is no dependency of it.
+const CONNECTOR = '@gimble/hubspot@0.0.2';
 
 const run = (command, args, cwd, stderr = 'inherit') =>
   execFileSync(command, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', stderr] });
@@ -55,26 +59,24 @@ for (const entry of ['', '/app', '/connector', '/testkit']) {
 let failures = 0;
 try {
   const root = process.cwd();
-  const workspaces = JSON.parse(run('npm', ['query', '.workspace'], root)).filter(
-    (workspace) => workspace.private !== true,
-  );
+  const folders = [root, path.join(root, 'pointer')];
   const tarballs = path.join(scratch, 'tarballs');
   const project = path.join(scratch, 'project');
   mkdirSync(tarballs);
   mkdirSync(project);
-  const packed = workspaces.map((workspace) => {
-    const [result] = JSON.parse(run('npm', ['pack', '--json', '--pack-destination', tarballs], workspace.path));
-    return path.join(tarballs, result.filename);
+  const packed = folders.map((folder) => {
+    const args = ['pack', '--json', '--ignore-scripts', '--pack-destination', tarballs];
+    const [result] = JSON.parse(run('npm', args, folder));
+    return { name: result.name, file: path.join(tarballs, result.filename) };
   });
   writeFileSync(path.join(project, 'package.json'), JSON.stringify({ name: 'packed-check', private: true }));
   writeFileSync(path.join(project, 'load.mjs'), LOADER);
   writeFileSync(path.join(project, 'same.mjs'), SAME);
-  run('npm', ['install', '--no-audit', '--no-fund', '--no-package-lock', ...packed], project);
+  const install = ['install', '--ignore-scripts', '--no-audit', '--no-fund', '--no-package-lock', CONNECTOR];
+  run('npm', [...install, ...packed.map(({ file }) => file)], project);
 
-  for (const workspace of workspaces) {
-    const manifest = JSON.parse(
-      readFileSync(path.join(project, 'node_modules', workspace.name, 'package.json'), 'utf8'),
-    );
+  for (const { name } of packed) {
+    const manifest = JSON.parse(readFileSync(path.join(project, 'node_modules', name, 'package.json'), 'utf8'));
     const entries = entryPoints(manifest.name, manifest.exports);
     const failuresBefore = failures;
     for (const entry of entries) {
@@ -100,6 +102,16 @@ try {
     console.log('gimble and @gimble/server give the same functions.');
   } catch (caught) {
     console.error(firstErrorLine(caught));
+    failures += 1;
+  }
+  const example = exampleOf(readFileSync(path.join(root, 'site/pages/overview/examples/contacts.md'), 'utf8'));
+  writeFileSync(path.join(project, 'example.mjs'), example.code);
+  copyFileSync(path.join(root, 'test/real/site-example-mock.mjs'), path.join(project, 'mock.mjs'));
+  const printed = run('node', ['--import', './mock.mjs', 'example.mjs'], project).trim();
+  if (printed === example.prints) {
+    console.log('The example of the website prints what it says.');
+  } else {
+    console.error(`The example of the website says it prints ${example.prints}, and prints ${printed}.`);
     failures += 1;
   }
 } finally {

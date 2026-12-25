@@ -1,220 +1,53 @@
 name: Release
 
-# A version tag publishes that version to npm and creates the GitHub release. main.yml makes
-# the tag when the release queue merges a pull request. npm trusts this workflow file in this
-# repository (npm trusted publishing), so no npm token exists anywhere: the job proves who it
-# is with a GitHub OIDC token.
+# Everything from a pull request to a published version. The steps are in the shared workflow;
+# what is different in this project is in .github/pipeline.json.
 #
-# It can also be started by hand for a version tag that has no release yet, for example one
-# whose run failed:
-#   gh workflow run release.yml -f tag=v0.0.3
-
+# By hand, for a pull request that should enter the release queue, or for a version tag that
+# has no release yet:
+#   gh workflow run release.yml -f pull_request=12
+#   gh workflow run release.yml -f tag=v1.2.3
 on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+  # An approval, or the label "release": see approval.yml.
+  workflow_run:
+    workflows: [Approval]
+    types: [completed]
   push:
+    branches: [main, 'main_v[0-9]+']
     tags: ['v*']
+  schedule:
+    - cron: '17 6 * * 1'
   workflow_dispatch:
     inputs:
+      pull_request:
+        description: The number of a pull request for the release queue
+        type: string
       tag:
-        description: The version tag to release, for example v0.0.3
-        required: true
+        description: A version tag to release, for example v1.2.3
+        type: string
+      retry:
+        description: The id of a run whose failed jobs run again
         type: string
 
 permissions:
   contents: read
 
-# One release at a time, in the order the tags were made: each release waits in line until
-# the one before it has finished, and a release finishes only once npm shows its version.
-# So versions reach npm in order, and npm's latest tag only moves up.
-concurrency:
-  group: release
-  cancel-in-progress: false
-  queue: max
-
 jobs:
-  # npm refuses to publish a version below its latest tag without another tag. Such a version,
-  # released after a higher one, gets the tag previous, and latest stays. This job runs on the
-  # commit of the workflow, so a tag made before a rule existed is decided by the rule too.
-  npm-tag:
-    name: Release order and npm tag
-    runs-on: ubuntu-latest
-    outputs:
-      tag: ${{ steps.tag.outputs.tag }}
-    env:
-      TAG: ${{ inputs.tag || github.ref_name }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-          package-manager-cache: false
-      # GitHub does not guarantee the order of the line, so this checks it: the version below
-      # this one must be on npm already.
-      # One command a line, so that a failing one fails the step.
-      - name: The version below is published
-        run: |
-          TAGS="$(git ls-remote --tags --refs origin 'v*')"
-          PUBLISHED="$(npm view gimble versions --json --prefer-online)"
-          export PUBLISHED
-          VERSION="${TAG#v}" TAGS="$(printf '%s\n' "$TAGS" | sed 's|.*refs/tags/||')" \
-            node scripts/release/release-order.mjs
-      - name: Decide the tag
-        id: tag
-        # One command a line, so that a failing one fails the step.
-        run: |
-          latest="$(npm view gimble@latest version --prefer-online)"
-          tag="$(VERSION="${TAG#v}" LATEST="$latest" node scripts/release/publish-tag.mjs)"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-
-  publish:
-    name: Publish to npm
-    needs: npm-tag
-    runs-on: ubuntu-latest
+  oss:
+    name: OSS
+    # The most that a stage may have. Each job inside takes only what it needs.
     permissions:
-      contents: write # creates the GitHub release
-      id-token: write # proves to npm and to Sigstore which workflow is publishing
-      attestations: write # stores the build provenance of the package
-      pull-requests: read # the pull request that the tag merged
-    env:
-      TAG: ${{ inputs.tag || github.ref_name }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.tag }}
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-          registry-url: https://registry.npmjs.org
-          package-manager-cache: false
-      # Only the release queue's merges are released. A tag that got past the tag rule set any
-      # other way names a commit that is not the merge commit of a pull request into main, and
-      # nothing is published.
-      - name: The tag is a merge of the release queue into main
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: |
-          sha="$(git rev-parse HEAD)"
-          merged="$(gh api "repos/$REPO/commits/$sha/pulls" \
-            --jq ".[] | select(.merge_commit_sha == \"$sha\" and .base.ref == \"main\") | .number" | head -n 1)"
-          if [ -z "$merged" ]; then
-            echo "::error::$TAG is not the merge commit of a pull request into main. Nothing is published."
-            exit 1
-          fi
-          if ! git merge-base --is-ancestor "$sha" origin/main; then
-            echo "::error::$TAG is not in the history of main. Nothing is published."
-            exit 1
-          fi
-          echo "$TAG is the merge of pull request #$merged into main."
-      - name: The tag is the package version
-        run: |
-          version="v$(node -p "require('./packages/server/package.json').version")"
-          if [ "$TAG" != "$version" ]; then
-            echo "::error::Tag $TAG does not match the package version $version."
-            exit 1
-          fi
-      - run: npm ci
-      - run: npm run lint
-      # The test of the website's example loads the packages as a user does.
-      - run: npm run build
-      - run: npm test
-      - run: npm run check:package
-      - name: Pack the packages
-        run: npm pack --workspace @gimble/server --workspace gimble
-      # Signs, with Sigstore, a statement of which workflow built the package from which
-      # commit (SLSA build provenance), and stores it with GitHub. Anyone can check it with
-      #   gh attestation verify gimble-<version>.tgz --repo BlueRival/gimble
-      - name: Build provenance
-        id: provenance
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-path: gimble-*.tgz
-      # The GitHub release gets the Sigstore bundle as it is, and the signed in-toto statement of
-      # the provenance on its own (the DSSE envelope of the bundle), as an .intoto.jsonl file.
-      # One command a line, so that a failing one fails the step.
-      - name: Provenance files for the release
-        env:
-          BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
-        run: |
-          package="gimble-${TAG#v}.tgz"
-          cp "$BUNDLE" "$package.sigstore.json"
-          jq -ec 'select(.dsseEnvelope.payloadType == "application/vnd.in-toto+json") | .dsseEnvelope' \
-            "$BUNDLE" > "$package.intoto.jsonl"
-      # npm adds its own provenance statement, because this is trusted publishing from a public
-      # repository.
-      # gimble depends on this version of @gimble/server. npm takes minutes before it shows a new
-      # version, and does not keep the order of the uploads, so gimble is published only once npm
-      # shows core: nobody can install a gimble whose core is missing. A run that is started again
-      # leaves out what the first one published. The next release checks that this one is on npm,
-      # so the step ends only once npm shows both: up to 30 minutes, then it fails.
-      - name: Publish those packages, each once npm shows the one before
-        timeout-minutes: 30
-        env:
-          NPM_TAG: ${{ needs.npm-tag.outputs.tag }}
-        run: |
-          version="${TAG#v}"
-          shown() { npm view "$1@$version" version --prefer-online >/dev/null 2>&1; }
-          publish() {
-            if shown "$1"; then
-              echo "$1@$version is on npm already."
-              return
-            fi
-            npm publish --tag "$NPM_TAG" "$2"
-            until shown "$1"; do
-              sleep 15
-            done
-            echo "npm shows $1@$version."
-          }
-          publish @gimble/server "./gimble-server-$version.tgz"
-          publish gimble "./gimble-$version.tgz"
-      # The release notes are the entries of this version in CHANGELOG.md, which the release
-      # queue wrote.
-      - name: GitHub release, with the package and its provenance
-        env:
-          GH_TOKEN: ${{ github.token }}
-          LATEST: ${{ needs.npm-tag.outputs.tag == 'latest' }}
-        run: |
-          awk -v heading="## ${TAG#v} - " '
-            index($0, heading) == 1 { found = 1; next }
-            found && /^## / { exit }
-            found { print }
-          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
-          if [ ! -s "$RUNNER_TEMP/notes.md" ]; then
-            echo "::error::CHANGELOG.md has no entries for ${TAG#v}."
-            exit 1
-          fi
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" --latest="$LATEST" \
-            gimble-*.tgz gimble-*.tgz.sigstore.json gimble-*.tgz.intoto.jsonl
-
-  # The release is on npm. Ask bluerival.com to deploy, so its pages show this version now and
-  # not at the next daily deploy. Only a signal is sent: the website reads site/ itself.
-  deploy-website:
-    name: Ask bluerival.com to deploy
-    needs: publish
-    # Only once publish succeeded. Without this condition the job is skipped whenever any
-    # earlier job was skipped.
-    if: ${{ !cancelled() && needs.publish.result == 'success' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
-    # The release is done. A signal that fails must not fail it: the daily deploy catches up.
-    continue-on-error: true
-    permissions: {}
-    steps:
-      - name: Get the release bot's token for the website only
-        id: bot
-        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
-        with:
-          client-id: ${{ vars.RELEASE_BOT_CLIENT_ID }}
-          private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
-          owner: ${{ github.repository_owner }}
-          repositories: website
-          permission-contents: write
-      - name: Send the signal
-        env:
-          GH_TOKEN: ${{ steps.bot.outputs.token }}
-          WEBSITE: ${{ github.repository_owner }}/website
-        run: gh api --method POST "repos/$WEBSITE/dispatches" -f event_type=deploy
+      contents: write
+      pull-requests: write
+      issues: write
+      statuses: write
+      checks: read
+      actions: write
+      id-token: write
+      attestations: write
+      security-events: write
+    uses: BlueRival/.github-oss/.github/workflows/oss.yml@c5e937b294f174887c5f8b1da8296407039bf7c8 # main
+    secrets:
+      RELEASE_BOT_PRIVATE_KEY: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}

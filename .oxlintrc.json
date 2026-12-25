@@ -10,7 +10,7 @@
   "overrides": [
     { "files": ["**/*.mjs"], "rules": { "gimble/no-recursion": "error" } },
     {
-      "files": ["packages/*/src/**/*.ts", "packages/*/test/**/*.ts"],
+      "files": ["src/**/*.ts", "test/**/*.ts"],
       "rules": {
         // The strict and stylistic rules of typescript-eslint, by name.
         "no-array-constructor": "error",
@@ -134,7 +134,6 @@
         "gimble/no-recursion": "error",
         "gimble/no-unknown": "error",
         "gimble/injected-only": "error",
-        "gimble/package-boundary": "error",
         "no-restricted-globals": [
           "error",
           { "name": "process", "message": "The library reads no environment. Take the value as an argument." },
@@ -160,7 +159,7 @@
       }
     },
     {
-      "files": ["packages/server/src/**/*.ts"],
+      "files": ["src/**/*.ts"],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -186,7 +185,7 @@
     },
     {
       // The testkit uses core the way a connector's test does: only through what the package publishes.
-      "files": ["packages/server/src/testkit/**/*.ts", "packages/server/src/testkit.ts"],
+      "files": ["src/testkit/**/*.ts", "src/testkit.ts"],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -204,7 +203,7 @@
     },
     {
       // Text in core may reach the client, which never learns which CRM it has.
-      "files": ["packages/*/src/**/*.ts"],
+      "files": ["src/**/*.ts"],
       "rules": {
         "gimble/no-vendor-name": [
           "error",
@@ -227,17 +226,17 @@
     {
       // The only source files that may name the unknown type: where vendor bytes become a typed value, and the function
       // that describes a caught error.
-      "files": ["packages/server/src/runtime/parse.ts", "packages/server/src/runtime/describe.ts"],
+      "files": ["src/runtime/parse.ts", "src/runtime/describe.ts"],
       "rules": { "gimble/no-unknown": "off" }
     },
     {
       // The only source file that may reach the clock, timers, randomness and the global fetch. Everything else
       // receives them from it.
-      "files": ["packages/server/src/runtime/environment.ts"],
+      "files": ["src/runtime/environment.ts"],
       "rules": { "gimble/injected-only": "off", "no-restricted-globals": "off" }
     },
     {
-      "files": ["packages/*/test/**/*.ts"],
+      "files": ["test/**/*.ts"],
       "rules": {
         "typescript/ban-ts-comment": [
           "error",
@@ -255,7 +254,7 @@
     },
     {
       // Type tests are compiled, never run. Their lines are written to fail the type check, or to compare types.
-      "files": ["packages/*/test/types/**/*.ts"],
+      "files": ["test/types/**/*.ts"],
       "rules": {
         "typescript/no-unnecessary-type-parameters": "off",
         "typescript/no-unsafe-call": "off",
