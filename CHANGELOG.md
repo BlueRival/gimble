@@ -1,5 +1,9 @@
 # Change log
 
+## 0.0.159 - 2026-12-25
+
+- Internal: HubSpot: `listDeleted` gives merged contacts, companies and deals with `mergedInto`.
+
 ## 0.0.158 - 2026-12-25
 
 - Internal: the maintainers team is the code owner.
