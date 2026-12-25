@@ -1,5 +1,9 @@
 # Change log
 
+## 0.0.169 - 2026-12-25
+
+- Fixed: `npm install gimble` no longer fails in the minutes after a release.
+
 ## 0.0.168 - 2026-12-25
 
 - Internal: newer versions of the GitHub actions that check and release the packages.
