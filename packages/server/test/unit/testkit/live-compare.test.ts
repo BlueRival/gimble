@@ -27,9 +27,14 @@ describe('differences', () => {
   });
 
   test('compares decimals by value and instants by time', () => {
-    const expected = { amount: '12.50', at: '2026-01-01T10:00:00Z', count: '7', neg: '-0.0' };
-    const actual = { amount: '12.5', at: '2026-01-01T10:00:00.000Z', count: 7, neg: '0' };
+    const expected = { amount: '12.50', at: '2026-01-01T10:00:00Z', count: '007', neg: '-0.0', whole: '10.' };
+    const actual = { amount: '12.5', at: '2026-01-01T10:00:00.000Z', count: 7, neg: '0', whole: '10' };
     expect(differences(expected, actual)).toEqual([]);
+  });
+
+  test('takes no longer for a text that starts as a very long number', () => {
+    const [zeros, fraction] = [`${'0'.repeat(300_000)}x`, `1.${'0'.repeat(300_000)}x`];
+    expect(differences({ zeros, fraction }, { zeros, fraction })).toEqual([]);
   });
 
   test('compares text and dates exactly', () => {
