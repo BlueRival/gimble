@@ -45,7 +45,7 @@
     "test:live": "vitest run --root ../.. --config vitest.live.config.mts packages/storage-postgres/test/live"
   },
   "dependencies": {
-    "@gimble/server": "^0.0.160"
+    "@gimble/server": "^0.0.161"
   },
   "peerDependencies": {
     "pg": "^8.0.0"

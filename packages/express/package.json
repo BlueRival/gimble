@@ -44,7 +44,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@gimble/server": "^0.0.160"
+    "@gimble/server": "^0.0.161"
   },
   "peerDependencies": {
     "@types/express": "^5.0.0",
