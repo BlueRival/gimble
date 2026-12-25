@@ -17,7 +17,7 @@ Every procedure starts and ends the same way:
    error code, a contract change, text a user reads), stop. Write the question on the issue with a recommendation
    and the evidence, and wait for the owner's answer. The answer goes into the spec first, then into code.
 3. If the feature calls a vendor's API, read the vendor's own documentation for every specific first. Record each
-   fact with its source URL in `.agents/vendors/<vendor>.md`. A specific the documentation does not state is settled
+   fact with its source URL in `.agents/vendor.md` of the connector's repository. A specific the documentation does not state is settled
    by a live test against a sandbox before the feature counts as done.
 4. Branch from `main`. For each small step: write the test, see it fail, make it pass, commit. Unit tests first,
    then contract tests, then the testkit's generic client where the connector contract is involved.
@@ -35,7 +35,7 @@ Every procedure starts and ends the same way:
 3. Write a test that fails because of the bug, at the lowest layer that shows it. See it fail.
 4. Make it pass. Commit the test and the fix together.
 5. If the bug came from a vendor behaving differently from its documentation, record the observed behavior and
-   how it was observed in `.agents/vendors/<vendor>.md`.
+   how it was observed in `.agents/vendor.md` of the connector's repository.
 6. Run the checks of step 6 of "Add a feature" and open the pull request. Change scope: `revision`. The change log
    says what a user saw go wrong and that it is fixed.
 

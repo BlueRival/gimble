@@ -365,7 +365,7 @@ export type Classifier = (response: HttpResponse) => Classification;
 - Each connector has one `classify.ts` that knows the vendor's error shapes. Status codes alone are not enough for
   several vendors (errors inside 200 responses, several error codes under 400, partial success in batch calls).
   Classification reads the body when needed, with `parseJson(bodyText, schema)` from `@gimble/server/connector` and a schema of
-  the vendor's error shape. The vendor notes in `vendors/` say which shapes exist.
+  the vendor's error shape. The vendor notes in the connector's repository say which shapes exist.
 - `classify.ts` writes the unified `message` itself and never copies the vendor's text into it. When the vendor names a
   field, `classify` reports it in `issues` under the unified field or field key.
 - A classification of `auth_required` on a request with the grant makes core refresh the grant and send the request once
@@ -681,7 +681,7 @@ connector's `test/live/` file calls.
 - `scrubOf(secrets)` replaces each secret where it stands alone, not inside a longer word or number: the n-th by
   `secret-<n>`, or by a number of the same length when it is all digits, so the JSON still parses.
 - The `test/live/` file reads the token from an environment variable named in the connector's README, and fails at once
-  without sending a request when it is not set. `npm run test:live -w @gimble/<connector>` runs it; `npm test` and CI
+  without sending a request when it is not set. `npm run test:live` in the connector's repository runs it; `npm test` and CI
   never do.
 
 ## 11. Changes

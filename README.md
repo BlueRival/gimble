@@ -53,8 +53,7 @@ async function firstContactNames(crm: Crm): Promise<string[]> {
 
 ## Connectors
 
-Each connector's README says how to set it up: what to register with the vendor, the scopes, the options and the code. None is
-on npm yet.
+Each connector's README says how to set it up: what to register with the vendor, the scopes, the options and the code.
 
 | CRM                | Setup                                                                                      | How accounts are linked             |
 | ------------------ | ------------------------------------------------------------------------------------------ | ----------------------------------- |

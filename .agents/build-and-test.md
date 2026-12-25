@@ -155,8 +155,8 @@ Layers:
    encoding, retry delay computation, limiter window math, refresh coordination with a mock `update`, each mapper with
    each fixture.
 2. Contract tests in `test/contract/`: core runtime with the testkit's fake connector; the testkit's checks, setup
-   loop and live suite on the real core runtime; the generator's 1000-seed sweep against the unified write schemas;
-   each real connector with `runConnectorContract` and its fixtures. A test that runs real pieces together, with no
+   loop and live suite on the real core runtime; the generator's 1000-seed sweep against the unified write schemas. Each real connector runs
+   `runConnectorContract` with its fixtures in its own repository. A test that runs real pieces together, with no
    mock between them, is a contract test.
    Type tests in `test/types/` are compiled by `npm run lint`, never run: `model.ts` checks the inferred types of the
    model, and `api.ts` holds wrong uses of the public API. Each line of wrong use follows `@ts-expect-error <why>`, so
@@ -169,8 +169,9 @@ Layers:
    tarball holds is checked by the `strayFiles` metric. Then `npm run check:examples`: the three `examples/`
    projects import the built packages through their published entry
    points (strict TypeScript compile with library checks on, `node` ESM run, `node` CommonJS run).
-4. Live tests (`test/live/`, `npm run test:live`): opt-in, against vendor sandboxes, need env vars named in each
-   connector's README. Each calls the testkit's `runLiveSuite` (`connector-contract.md` section 10). They settle
+4. Live tests (`test/live/`, `npm run test:live`): `@gimble/storage-postgres` runs them here against a real
+   PostgreSQL. Those of a connector are in its own repository, opt-in, against vendor sandboxes, and need the env vars its
+   README names. Each calls the testkit's `runLiveSuite` (`connector-contract.md` section 10). They settle
    unsettled specifics and record new fixtures (scrubbed). Never run in `npm test` or
    in CI by default.
 
