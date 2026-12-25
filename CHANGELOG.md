@@ -1,5 +1,9 @@
 # Change log
 
+## 0.0.142 - 2026-12-25
+
+- Internal: the HubSpot connector reads and writes deals, and reads pipelines.
+
 ## 0.0.141 - 2026-12-25
 
 - Internal: HubSpot notes, tasks, calls and meetings link to leads, on accounts that have leads.
