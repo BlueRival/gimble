@@ -1,5 +1,9 @@
 # Change log
 
+## 0.0.175 - 2026-12-25
+
+- Documentation: the README shows the SonarQube Cloud quality gate.
+
 ## 0.0.174 - 2026-12-25
 
 - Internal: the working rules name the place of the issues about each connector.

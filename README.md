@@ -4,6 +4,7 @@
 
 [![CI](https://github.com/BlueRival/gimble/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/BlueRival/gimble/actions/workflows/ci.yml)
 [![Security](https://github.com/BlueRival/gimble/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/BlueRival/gimble/actions/workflows/security.yml)
+[![Quality Gate Status](https://sonarqube.us/api/project_badges/measure?project=BlueRival_gimble2&metric=alert_status)](https://sonarqube.us/summary/new_code?id=BlueRival_gimble2)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/BlueRival/gimble/badge)](https://scorecard.dev/viewer/?uri=github.com/BlueRival/gimble)
 [![Socket Badge](https://badge.socket.dev/npm/package/@gimble/server)](https://badge.socket.dev/npm/package/@gimble/server)
 
