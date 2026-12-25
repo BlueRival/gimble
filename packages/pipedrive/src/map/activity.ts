@@ -2,14 +2,25 @@
 // https://developers.pipedrive.com/docs/api/v2/openapi.yaml (GET, POST, PATCH /activities/{id}: type "the key_string
 // of an active activity type", for example call or meeting; person_id is set through participants, "a primary
 // participant (primary: true) sets person_id"; due_time "in H:MM or HH:MM format (24-hour)"; duration "in H:MM
-// format"; note)
+// format"; note, which an account gave back as HTML on 2026-12-24: "a < b" as "a &lt; b")
 // https://developers.pipedrive.com/docs/api/v1/openapi.yaml (GET /activities: due_time "The due time of the activity in
 // UTC")
 import { type CustomFieldWrite, Instant, type JsonObject, LocalDate, type RecordRef, RemoteId } from '@gimble/server';
-import type { Outcome } from '@gimble/server/connector';
+import { bodyOf, type Outcome } from '@gimble/server/connector';
 import type { VendorActivity } from '../vendor/activity.js';
 import type { UnifiedFields } from './fields.js';
-import { customSent, entry, filled, idPart, invalid, joinParts, type Part, readCustom, remoteIdOf } from './record.js';
+import {
+  bodySent,
+  customSent,
+  entry,
+  filled,
+  idPart,
+  invalid,
+  joinParts,
+  type Part,
+  readCustom,
+  remoteIdOf,
+} from './record.js';
 import type { View } from './record.js';
 import { v2Instant } from './time.js';
 import { idSent } from './values.js';
@@ -29,12 +40,13 @@ export function kindOf(type: string | null | undefined): ActivityKind {
 }
 
 /** The activity fields a clear empties on every kind, by field code. */
-export const activityCleared: UnifiedFields = { subject: 'subject', note: 'body' };
+export const activityCleared: UnifiedFields = { note: 'body' };
 
 /** The activity fields that back unified fields on every kind, by field code. */
 export const activityUnified: UnifiedFields = {
   ...activityCleared,
   id: 'id',
+  subject: 'subject',
   owner_id: 'ownerId',
   add_time: 'createdAt',
   update_time: 'updatedAt',
@@ -69,7 +81,7 @@ export function baseOf(activity: VendorActivity, view: View) {
     ...entry('updatedAt', v2Instant(activity.update_time)),
     customFields: readCustom(activity, view),
     ...entry('subject', filled(activity.subject)),
-    ...entry('body', filled(activity.note)),
+    ...bodyOf(filled(activity.note)),
     ...entry('ownerId', remoteIdOf(activity.owner_id)),
     links: linksOf(activity),
   };
@@ -111,10 +123,14 @@ export function momentSent(ms: number): Part {
   return { ok: true, value: { due_date: new Date(ms).toISOString().slice(0, 10), due_time: time } };
 }
 
+/** The longest duration a sandbox took, 9999:59, on 2026-12-24. It refused 10000:00. */
+const longestMs = (10_000 * 60 - 1) * minuteMs;
+
 /** The duration to send for a length of time, or why Pipedrive cannot keep it. */
 export function durationSent(path: string, ms: number): Part {
   if (ms < 0) return invalid(path, 'The end is before the start. Send an end at or after the start.');
   if (ms % minuteMs !== 0) return invalid(path, 'This CRM keeps durations in whole minutes. Send whole minutes.');
+  if (ms > longestMs) return invalid(path, 'This CRM keeps at most 9999 hours and 59 minutes. Send less.');
   return { ok: true, value: { duration: hoursAndMinutes(ms / minuteMs) } };
 }
 
@@ -158,7 +174,7 @@ interface BaseChanges {
 /** The body of a write of an activity: the shared fields, then the parts of its kind. */
 export function activitySent(base: JsonObject, changes: BaseChanges, parts: readonly Part[]): Outcome<JsonObject> {
   return joinParts(base, [
-    { ok: true, value: { ...entry('subject', changes.subject), ...entry('note', changes.body) } },
+    { ok: true, value: { ...entry('subject', changes.subject), ...bodySent('note', changes.body) } },
     idPart('ownerId', 'owner_id', changes.ownerId),
     ...linksSent(changes.links),
     ...parts,

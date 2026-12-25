@@ -4,16 +4,18 @@
 
 npm workspaces in one repo. Each package is versioned and published on its own.
 
-| Package                | Folder                  | Contents                                                                                                                                                                                           |
-| ---------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@gimble/server`       | `packages/server`       | Unified model (schemas and types), runtime (setup, connections, auth coordination, HTTP, limits, retries, pagination), field metadata and custom field conversion. Runtime dependency: `zod` only. |
-| `gimble`               | `packages/gimble`       | No code. Passes on everything `@gimble/server` exports, at the same version.                                                                                                                       |
-| `@gimble/salesforce`   | `packages/salesforce`   | Connector for Salesforce Sales Cloud (REST API).                                                                                                                                                   |
-| `@gimble/hubspot`      | `packages/hubspot`      | Connector for HubSpot CRM.                                                                                                                                                                         |
-| `@gimble/dynamics-365` | `packages/dynamics-365` | Connector for Microsoft Dynamics 365 Sales (Dataverse Web API).                                                                                                                                    |
-| `@gimble/pipedrive`    | `packages/pipedrive`    | Connector for Pipedrive.                                                                                                                                                                           |
-| `@gimble/zoho-crm`     | `packages/zoho-crm`     | Connector for Zoho CRM.                                                                                                                                                                            |
-| `@gimble/freshsales`   | `packages/freshsales`   | Connector for Freshsales (Freshworks CRM).                                                                                                                                                         |
+| Package                    | Folder                      | Contents                                                                                                                                                                                           |
+| -------------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@gimble/server`           | `packages/server`           | Unified model (schemas and types), runtime (setup, connections, auth coordination, HTTP, limits, retries, pagination), field metadata and custom field conversion. Runtime dependency: `zod` only. |
+| `gimble`                   | `packages/gimble`           | No code. Passes on everything `@gimble/server` exports, at the same version.                                                                                                                       |
+| `@gimble/salesforce`       | `packages/salesforce`       | Connector for Salesforce Sales Cloud (REST API).                                                                                                                                                   |
+| `@gimble/hubspot`          | `packages/hubspot`          | Connector for HubSpot CRM.                                                                                                                                                                         |
+| `@gimble/dynamics-365`     | `packages/dynamics-365`     | Connector for Microsoft Dynamics 365 Sales (Dataverse Web API).                                                                                                                                    |
+| `@gimble/pipedrive`        | `packages/pipedrive`        | Connector for Pipedrive.                                                                                                                                                                           |
+| `@gimble/zoho-crm`         | `packages/zoho-crm`         | Connector for Zoho CRM.                                                                                                                                                                            |
+| `@gimble/freshsales`       | `packages/freshsales`       | Connector for Freshsales (Freshworks CRM).                                                                                                                                                         |
+| `@gimble/express`          | `packages/express`          | Connects the routes of `createApp` (section 10) to Express.                                                                                                                                        |
+| `@gimble/storage-postgres` | `packages/storage-postgres` | Keeps the entries of `createApp` (section 10) in PostgreSQL.                                                                                                                                       |
 
 Connectors depend on `@gimble/server` as a peer dependency, so a host has one copy of core and of zod.
 
@@ -387,7 +389,8 @@ other limits, and leaves the one passed in as it was. A version the connector do
 - A vendor delay (`Retry-After` or equivalent) wins over the computed delay. If it is longer than 120 s, core does not
   sleep; it returns `rate_limited` or `quota_exhausted` with `retryAfterMs`, and the host decides.
 - Requests are retried only when the connector marks them safe: reads always; writes only when the connector sent
-  an idempotency key the vendor honors.
+  an idempotency key the vendor honors. One case needs no mark: a request that `classify` calls `rate_limited` was
+  refused before it did anything, so every request is retried then, a create too.
 - A response that `classify` calls `auth_required`, on a request with an OAuth grant, triggers one forced refresh of the
   grant and one retry of the request, through the coordination in 3.4. When the new token is refused too, the call
   returns `auth_required`, and the next call tries again. With an API key grant, `auth_required` is returned at once,
@@ -593,10 +596,16 @@ There are three parts, and the outer two do not know each other:
 
 - A package for a web framework turns the framework's request into a `Request`, says who the caller is, and sends the
   `Response`. It decides nothing.
+  `@gimble/express` has one function, `routes(app, findCaller)`, for Express 5. It streams the body on unread, because a
+  CRM signs its bytes. When a body parser has read it already, the request fails with a `UsageError` that says to add the
+  routes first; bytes that `express.raw()` read are taken.
 - `createApp` holds every rule: who may do what, what is encrypted, when something ends.
 - A package for a database implements `Storage`: `insert`, `read`, `change`, `list` and `due`. It sees a collection, an
   id, an owner, encrypted text and a time, and never what they mean. `change` runs its work alone on one key in every
   process and at most once. `storageChecks` of the testkit has one check for each rule.
+  `@gimble/storage-postgres` runs `change` in a transaction that locks the row (`SELECT ... FOR UPDATE`) and closes the
+  connection when anything fails, which undoes the transaction. The application makes the table, from `createTable()`, and
+  passes its own `pg` pool. Each `change` holds one connection of the pool while a CRM answers.
 
 Routes, under `publicUrl`:
 
@@ -618,6 +627,8 @@ Rules:
 - A setup belongs to the person who started it, and ends after 30 minutes. For anyone else it does not exist, and
   neither does a connection of another customer.
 - The answers to a step are taken under the lock of the setup, so a sign-in code is sent to the CRM once.
+- A body of more than 1 MiB is answered with 413, without reading the rest of it. `/changes` is open to anyone, so a
+  sender must not decide how much memory a request takes.
 - A request that changes something must have the `Origin` of `publicUrl`. No address is taken from a header.
 - The refresh of a connection is saved inside `change` (section 3.4).
 - `disconnect` ends the sign-in at the CRM first. When the CRM cannot be reached, the connection stays and the error is

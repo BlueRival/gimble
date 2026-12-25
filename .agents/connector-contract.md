@@ -280,6 +280,8 @@ Rules for handlers:
   `optimisticConcurrency` is false, core rejects the call with `unsupported` before calling the handler.
 - `search` returns only exact matches by the rules in architecture 5.1. Core's `fields/` exports the normalizers
   (`normalizeEmail`, `phoneDigits`, `normalizeDomain`, `normalizeName`) so every connector filters the same way.
+- A connector whose vendor keeps a body as HTML uses core's `textToHtml` to send `body`, and `bodyOf` to read `body` and
+  `bodyHtml`, so a plain body is the same text in every CRM.
 
 ## 5. Call context
 
@@ -311,7 +313,7 @@ export interface HttpRequest {
     | { readonly kind: 'form'; readonly value: Readonly<Record<string, string>> }
     | { readonly kind: 'text'; readonly value: string; readonly contentType: string };
   readonly operation: string; // "deal.list", used in logs, metrics and errors
-  readonly retrySafe: boolean; // true for reads, and for writes with a vendor-honored idempotency key
+  readonly retrySafe: boolean; // true for reads, and for writes with a vendor-honored idempotency key; any request is retried after rate_limited
   readonly auth: 'grant' | 'none' | { readonly kind: 'basic'; readonly user: string; readonly password: string };
   readonly timeoutMs?: number;
 }
@@ -581,7 +583,7 @@ The generator:
 - Makes readable values from built-in word lists (ASCII source, invented and common words): first and last names,
   company names, deal titles, task subjects, sentences for notes. No dependency for this.
 - Keeps every value fictional: email addresses at `example.com`, `example.org` and `example.net` (reserved by
-  RFC 2606), phone numbers in the fictional range 555-0100 to 555-0199, web sites under `example.com`, invented
+  RFC 2606), with the time of the run in it, because a CRM may refuse an address it already has, phone numbers in the range 555-0100 to 555-0199, web sites under `example.com`, invented
   street names.
 - Makes values per field type: text and textarea of several lengths up to the definition's `maxLength` (255 when it
   has none); number, percent and money as decimal strings with at most the definition's `decimals` (2 when it has
@@ -594,12 +596,19 @@ The generator:
 - Has two profiles. `plain` makes typical values. `hard` adds names with apostrophes and quotes (O'Brien), letters
   outside ASCII written in source as `\u` escapes, the largest and smallest numbers the field's decimals allow, and
   clearing every optional field on update.
+- Writes what any connection can take: a pipeline and its stage together, the start and the end of a meeting together,
+  links only to the types that `maxLinks` allows, a field the schema requires and the connection cannot write at its
+  empty value, `done` or `taskStatus` of a task but never both, because only the CRM knows which statuses are done, a
+  lost reason only with a lost stage, and a call of at most a day.
 
 What the live suite does, for each listed object and operation, in order:
 
 1. Create a record with every writable listed field, then `get` it and compare field by field: text exactly, decimals
-   by value, enums by option key, dates by date.
-2. Update a part of the fields, `get`, and compare again.
+   by value, enums by option key, dates by date. The kind of an email address, a phone number or an address may come
+   back as `other`, for a CRM that does not keep it. A deal written to a won or lost stage is compared by its `outcome`,
+   because a CRM may keep the real stage beside it, and not by its close date, which is then the day it was closed. Links
+   nobody wrote are ignored: a CRM may add the contact and company of a linked deal. The record that the create returned is compared in the same way.
+2. Update a part of the fields, and compare the record it returned and what `get` gives.
 3. Find it by `search` on each listed search field. Where `searchConsistency` is `eventual`, it asks again until the
    record appears or a deadline passes; it waits for the record, not for a fixed time.
 4. Find it by `list`, walking pages.

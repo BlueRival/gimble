@@ -32,9 +32,20 @@ export const wordingFaults = (text) => [
   ...found(text, CAPITAL_Q).map((name) => `writes "${name}" with a capital Q`),
 ];
 
+/** The words after the fence of each code block: the language, then the label. */
+const codeInfos = (text) => [...text.matchAll(CODE_BLOCK)].map((match) => (match[1] ?? '').trim().split(/\s+/));
+
+const labelFaults = (text) =>
+  codeInfos(text)
+    .filter(([language = '', ...label]) => COLORED.includes(language) && label.length === 0)
+    .map(
+      ([language]) =>
+        `a code block in "${language}" has no label; write one after the language, as in "shell Install the package"`,
+    );
+
 const languageFaults = (text) =>
-  [...text.matchAll(CODE_BLOCK)]
-    .map((match) => (match[1] ?? '').trim().split(/\s+/)[0] ?? '')
+  codeInfos(text)
+    .map(([language = '']) => language)
     .filter((language) => !COLORED.includes(language) && !PARTS.includes(language))
     .map(
       (language) =>
@@ -47,6 +58,7 @@ export const markupFaults = (text) => {
   return [
     ...found(outsideCode, /^# .*$/gm).map((heading) => `has the main heading "${heading}"; use ## and smaller`),
     ...languageFaults(text),
+    ...labelFaults(text),
     ...found(outsideCode, /<a\b[^>]*\btarget=/gi).map(
       () => 'a link sets target itself; the website marks links to other websites',
     ),

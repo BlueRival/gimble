@@ -394,9 +394,13 @@ export const DealCreate = z
   that is not in the pipeline is `validation_failed`; core checks it against the cached pipelines before the
   vendor call. An archived pipeline the CRM still lists counts as known; whether a deal may go there is the CRM's
   answer.
+- An update that names a `pipelineId` and no `stageId`: a deal that is in that pipeline already keeps its stage, and one
+  in another pipeline goes to the first open stage of the one named. Core reads the deal to find out, and sends the
+  connector either no place or both the pipeline and the stage. A pipeline without an open stage is `validation_failed`.
 - Moving a deal to won or lost is an update of `stageId` to a stage with that outcome. Vendors that keep won and lost
   as a status separate from the stage get both written by the connector.
 - `outcome` is computed, never written by the host.
+- A CRM may set the close date and the probability of a won or lost deal itself, whatever was written.
 
 ## 6. Activities
 

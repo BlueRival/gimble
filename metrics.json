@@ -1,12 +1,21 @@
 {
   "@gimble/dynamics-365": {
-    "linesPct": 99.4,
-    "branchesPct": 92.09,
-    "tests": 135,
+    "linesPct": 99.41,
+    "branchesPct": 92.18,
+    "tests": 138,
     "testMs": 876,
     "lintProblems": 0,
     "strayFiles": 0,
-    "unpackedBytes": 1136618
+    "unpackedBytes": 1147439
+  },
+  "@gimble/express": {
+    "linesPct": 100,
+    "branchesPct": 100,
+    "tests": 7,
+    "testMs": 39,
+    "lintProblems": 0,
+    "strayFiles": 0,
+    "unpackedBytes": 14800
   },
   "@gimble/freshsales": {
     "linesPct": 99.56,
@@ -15,52 +24,61 @@
     "testMs": 441,
     "lintProblems": 0,
     "strayFiles": 0,
-    "unpackedBytes": 843501
+    "unpackedBytes": 845864
   },
   "@gimble/hubspot": {
     "linesPct": 100,
-    "branchesPct": 95.99,
-    "tests": 219,
+    "branchesPct": 97.22,
+    "tests": 328,
     "testMs": 273,
     "lintProblems": 0,
     "strayFiles": 0,
-    "unpackedBytes": 831078
+    "unpackedBytes": 1065572
   },
   "@gimble/pipedrive": {
     "linesPct": 100,
-    "branchesPct": 99.17,
-    "tests": 315,
+    "branchesPct": 99.23,
+    "tests": 351,
     "testMs": 60,
     "lintProblems": 0,
     "strayFiles": 0,
-    "unpackedBytes": 1025476
+    "unpackedBytes": 1081516
   },
   "@gimble/salesforce": {
     "linesPct": 100,
-    "branchesPct": 99,
-    "tests": 310,
+    "branchesPct": 99.01,
+    "tests": 317,
     "testMs": 36,
     "lintProblems": 0,
     "strayFiles": 0,
-    "unpackedBytes": 933926
+    "unpackedBytes": 952391
   },
   "@gimble/server": {
-    "linesPct": 99.81,
-    "branchesPct": 98.3,
-    "tests": 688,
+    "linesPct": 99.82,
+    "branchesPct": 98.39,
+    "tests": 724,
     "testMs": 592,
     "lintProblems": 0,
     "strayFiles": 0,
-    "unpackedBytes": 3190282
+    "unpackedBytes": 3265851
+  },
+  "@gimble/storage-postgres": {
+    "linesPct": 100,
+    "branchesPct": 100,
+    "tests": 8,
+    "testMs": 3,
+    "lintProblems": 0,
+    "strayFiles": 0,
+    "unpackedBytes": 29174
   },
   "@gimble/zoho-crm": {
     "linesPct": 99.78,
-    "branchesPct": 90.36,
-    "tests": 153,
+    "branchesPct": 90.48,
+    "tests": 160,
     "testMs": 444,
     "lintProblems": 0,
     "strayFiles": 0,
-    "unpackedBytes": 985228
+    "unpackedBytes": 997350
   },
   "repository": {
     "vulnerabilities": 0,

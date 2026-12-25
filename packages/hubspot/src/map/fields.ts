@@ -26,8 +26,9 @@ function stringType(property: Property): FieldType {
 function enumType(property: Property): FieldType {
   if (property.fieldType === 'booleancheckbox') return 'boolean';
   if (property.referencedObjectType === 'OWNER') return 'user';
-  // Options kept outside the property (such as pipelines) cannot be listed, so the values cannot be checked.
-  if (property.externalOptions === true) return 'unsupported';
+  // Options kept outside the property (such as pipelines) cannot be listed, so the values cannot be checked. The same
+  // holds for a list without options, such as hs_all_contact_vids, which holds record ids (seen on 2026-12-23).
+  if (property.externalOptions === true || property.options.length === 0) return 'unsupported';
   return property.fieldType === 'checkbox' ? 'multi_enum' : 'enum';
 }
 
@@ -66,11 +67,19 @@ function optionsOf(property: Property, type: FieldType) {
   return { options };
 }
 
+/**
+ * The properties HubSpot works out from what the connector writes elsewhere: the parent of a company from an
+ * association, and the recipients of an email from its headers.
+ */
+const workedOut: ReadonlySet<string> = new Set(['hs_parent_company_id', 'hs_email_to_email', 'hs_email_cc_email']);
+
+const isReadOnly = ({ name, modificationMetadata, calculated }: Property) =>
+  !workedOut.has(name) && (modificationMetadata?.readOnlyValue === true || calculated === true);
+
 /** The field definition of one property. */
 export function definitionOf(objectType: ObjectType, property: Property, unified: UnifiedProperties): FieldDefinition {
   const type = fieldType(property);
   const unifiedField = unified[property.name];
-  const readOnly = property.modificationMetadata?.readOnlyValue === true || property.calculated === true;
   return FieldDefinition.parse({
     objectType,
     key: property.name,
@@ -78,7 +87,7 @@ export function definitionOf(objectType: ObjectType, property: Property, unified
     type,
     custom: property.hubspotDefined !== true,
     required: false,
-    readOnly,
+    readOnly: isReadOnly(property),
     ...optionsOf(property, type),
     ...(unifiedField === undefined ? {} : { unifiedField }),
     ...(property.description === '' ? {} : { description: property.description }),

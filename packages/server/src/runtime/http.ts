@@ -177,7 +177,7 @@ async function recover(
   { refusal, request: { retrySafe }, attempt, renewable }: Refused,
 ): Promise<Failure | undefined> {
   if (refusal.kind === 'retry') {
-    const waitMs = retryDelay({ attempt, retrySafe, afterMs: refusal.afterMs }, env.random.fraction);
+    const waitMs = retryDelay({ ...refusal, attempt, retrySafe }, env.random.fraction);
     if (waitMs === undefined) return gaveUp(refusal, retrySafe);
     await env.clock.sleep(waitMs, signal);
     return undefined;

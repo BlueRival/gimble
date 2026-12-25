@@ -11,18 +11,19 @@ import type { CallContext, HttpBody, HttpRequest, ObjectHandler, Outcome } from 
 import { objectsUrl } from './api.js';
 import { queueKey, queueOwned } from './map/queue.js';
 import { classify } from './classify.js';
-import { deletedPage } from './deleted.js';
+import { type Deleted, deletedPage } from './deleted.js';
 import type { Linked, Links } from './links.js';
 import type { Created, Sent, View } from './map/record.js';
+import { relinked, type Relinks } from './relink.js';
 import { maxSearchPage, search, syncPage, type Filter } from './search.js';
 import { RecordPage, VendorRecord } from './vendor/record.js';
 
 /** The most records HubSpot returns on one page of a list. */
 const maxPage = 100;
 
-/** A HubSpot filter for a search, and the test each record it returns must pass to be an exact match. */
+/** The HubSpot filters for a search, of which a record passes one, and the test each record must pass to be exact. */
 export interface Matcher {
-  readonly filter: Filter;
+  readonly anyOf: readonly Filter[];
   readonly matches: (record: VendorRecord) => boolean;
 }
 
@@ -41,6 +42,10 @@ export interface ObjectSpec<R, U, L = Linked> {
   readonly properties: (changes: U, view: View, clear: readonly string[]) => Outcome<Sent>;
   /** What a create sends besides the properties of the fields, at the time `now`. Absent when it sends nothing more. */
   readonly created?: (changes: U, now: number) => Outcome<Created<L>>;
+  /** The changes to its links an update asks for. Absent for an object whose links an update does not change. */
+  readonly relinks?: Relinks<U>;
+  /** Whether HubSpot can merge two records of this object. */
+  readonly merges?: boolean;
   /** The search for a query. Absent for an object that cannot be searched. */
   readonly matcherOf?: (query: SearchQuery) => Matcher;
 }
@@ -128,6 +133,8 @@ interface Write<U, L> {
   readonly changes: U;
   readonly clear: readonly string[];
   readonly created?: Created<L>;
+  /** What to send instead when there is no property to write. */
+  readonly whenEmpty?: HttpRequest;
 }
 
 /** The body of a create or an update: the properties, and on a create the records to associate the new one with. */
@@ -137,18 +144,21 @@ function bodyOf<L>(properties: Sent, created: Created<L> | undefined): HttpBody 
     to: { id },
     types: [{ associationCategory: 'HUBSPOT_DEFINED', associationTypeId: typeId }],
   }));
-  return { kind: 'json', value: { properties: { ...properties, ...created.properties }, associations } };
+  const value = { properties: { ...properties, ...created.properties } };
+  return { kind: 'json', value: associations.length === 0 ? value : { ...value, associations } };
 }
 
 /** Sends a create or an update, and returns the record HubSpot returns. */
 async function write<R, U, L>(
   at: At<R, U, L>,
-  { sent, changes, clear, created }: Write<U, L>,
+  { sent, changes, clear, created, whenEmpty }: Write<U, L>,
 ): Promise<Outcome<Fetched>> {
   const view = await viewOf(at);
   if (!view.ok) return view;
   const properties = at.target.properties(changes, view.value, clear);
   if (!properties.ok) return properties;
+  if (whenEmpty !== undefined && Object.keys(properties.value).length === 0)
+    return fetchRecord(at, whenEmpty, view.value);
   return fetchRecord(at, { ...sent, body: bodyOf(properties.value, created) }, view.value);
 }
 
@@ -190,12 +200,12 @@ async function find<R, U, L>(at: At<R, U, L>, matcher: Matcher, query: SearchQue
   const view = await viewOf(at);
   if (!view.ok) return view;
   const { target } = at;
-  const { filter, matches } = matcher;
+  const { anyOf, matches } = matcher;
   const { cursor } = query;
   const found = await search(at.ctx, {
     url: target.searchUrl,
     operation: operation(target, 'search'),
-    filter,
+    groups: anyOf.map((filter) => [filter]),
     properties: propertyNames(view.value, undefined),
     limit: Math.min(query.pageSize ?? maxSearchPage, maxSearchPage),
     ...(cursor === undefined ? {} : { after: cursor }),
@@ -231,14 +241,29 @@ async function create<R, U, L>(at: At<R, U, L>, changes: U): Promise<Outcome<R>>
 }
 
 async function update<R, U, L>(at: At<R, U, L>, id: string, edit: Omit<Write<U, L>, 'sent'>): Promise<Outcome<R>> {
-  const sent: HttpRequest = { ...request(at.target, 'update', recordUrl(at.target, id)), method: 'PATCH' };
-  const got = await write(at, { sent, ...edit });
-  return got.ok ? readOne(at, got.value.record, got.value.view) : got;
+  const relinks = at.target.relinks?.(edit.changes, edit.clear) ?? { ok: true, value: [] };
+  if (!relinks.ok) return relinks;
+  const read = request(at.target, 'get', recordUrl(at.target, id));
+  // The fields go first: that call says whether the record exists. With no field to write, a read says it.
+  const sent: HttpRequest = { ...read, operation: operation(at.target, 'update'), method: 'PATCH' };
+  const got = await write(at, { sent, ...edit, whenEmpty: read });
+  if (!got.ok) return got;
+  const done = await relinked(at.ctx, id, relinks.value);
+  // The answer to an update holds only the properties that changed (seen on 2026-12-23), so the record is read.
+  return done.ok ? get(at, id, undefined) : done;
 }
 
 async function remove<R, U, L>({ ctx, target }: At<R, U, L>, id: string): Promise<Outcome<void>> {
   const done = await ctx.http.text({ ...request(target, 'delete', recordUrl(target, id)), method: 'DELETE' }, classify);
   return done.ok ? { ok: true, value: undefined } : done;
+}
+
+/** Where the deleted records of an object are read, and the merged ones when it has them. */
+function deletedOf<R, U, L>(target: Target<R, U, L>): Deleted {
+  const { url, searchUrl, modifiedProperty } = target;
+  const archived = { url, operation: operation(target, 'list_deleted') };
+  if (target.merges !== true) return archived;
+  return { ...archived, merged: { url: searchUrl, operation: operation(target, 'search'), modifiedProperty } };
 }
 
 /** The search handler of an object that can be searched. */
@@ -264,6 +289,6 @@ export function objectHandler<R, C extends U, U, L = Linked>(spec: ObjectSpec<R,
     create: (ctx, changes) => create(at(ctx), changes),
     update: (ctx, id, { changes, options }) => update(at(ctx), id, { changes, clear: options.clear ?? [] }),
     delete: (ctx, id) => remove(at(ctx), id),
-    listDeleted: (ctx, query) => deletedPage(ctx, { url, operation: operation(target, 'list_deleted') }, query),
+    listDeleted: (ctx, query) => deletedPage(ctx, deletedOf(target), query),
   };
 }

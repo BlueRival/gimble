@@ -14,6 +14,8 @@ import type { Session } from './session.js';
 export interface Row {
   readonly id: RemoteId;
   readonly customFields?: CustomFields;
+  /** Only a deal is in a pipeline. */
+  readonly pipelineId?: RemoteId;
 }
 
 /** A call that the connector has answered. */

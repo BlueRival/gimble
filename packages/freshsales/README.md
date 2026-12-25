@@ -8,6 +8,67 @@ code that knows the API of Freshsales, the CRM of Freshworks.
 In development and not published. It is built from the vendor's documentation, and will be published once it passes the
 connector checks against a Freshsales test account.
 
+## Setup
+
+There is no app to register. Each account is linked with the API key of one of its users.
+
+### 1. Install
+
+```sh
+npm install @gimble/server @gimble/freshsales
+```
+
+The package is not on npm yet (see Status).
+
+### 2. Find the API key and the bundle alias
+
+From Freshworks: [Authentication](https://developers.freshworks.com/crm/api/#authentication).
+
+1. In Freshsales, click your profile picture and select **Profile Settings**.
+2. Open the **API Settings** tab. It shows the API key, and below it the bundle alias, such as `example.myfreshworks.com`.
+
+### 3. Options
+
+No option is required, so `{}` is enough.
+
+| Option           | Required | What it is                                                                                      |
+| ---------------- | -------- | ----------------------------------------------------------------------------------------------- |
+| `defaultVersion` | no       | The version of the vendor's API for new connections. There is one so far, which is the default. |
+| `timeoutMs`      | no       | How long a request may take, in milliseconds. The default is 30,000.                            |
+
+### 4. Link an account
+
+The code of a link is the same for every CRM. The [functions of `@gimble/server`](https://github.com/BlueRival/gimble#functions)
+say what `setup`, `connection` and `update` are. [`createApp`](https://github.com/BlueRival/gimble#createapp) does these
+steps for you; its return address is `<publicUrl>/callback`.
+
+Setup shows a form with two fields:
+
+```js
+import { connect, continueSetup, startSetup } from '@gimble/server';
+import { freshsales } from '@gimble/freshsales';
+
+const options = {};
+const step = await startSetup({ connector: freshsales, options, returnUrl: 'https://app.example.com/crm/callback' });
+// { ok: true, value: { kind: 'form', setup: '...', fields: [...] } }: show the fields to the user
+
+const ready = await continueSetup({
+  connector: freshsales,
+  options,
+  setup,
+  input: { bundleAlias: 'example.myfreshworks.com', apiKey: '...' },
+});
+// { ok: true, value: { kind: 'ready', connection: '...' } }: store `connection` as a secret
+
+const opened = await connect({ connector: freshsales, options, connection, update });
+```
+
+### 5. What your customer does
+
+They copy the two values into your form. The link has the rights of the user whose key it is.
+
+To receive changes, an administrator makes workflows by hand: see [Changes](#changes).
+
 ## Live test
 
 `npm run test:live -w @gimble/freshsales` runs the connector checks against a real Freshsales account. It is never part of
@@ -18,6 +79,7 @@ connector checks against a Freshsales test account.
 | `GIMBLE_FRESHSALES_BUNDLE_ALIAS` | Required: the bundle alias, such as `example.myfreshworks.com`.                                                                                                                                                     |
 | `GIMBLE_FRESHSALES_API_KEY`      | Required: the API key of a user of the test account.                                                                                                                                                                |
 | `GIMBLE_LIVE_SEED`               | Optional: the number that picks the test data. Each run logs the seed it used, so a failing run can be repeated.                                                                                                    |
+| `GIMBLE_LIVE_PROFILE`            | Optional: `hard` writes names with quotes and accents and empties every field that can be emptied.                                                                                                                  |
 | `GIMBLE_LIVE_RECORD`             | Optional: `1` saves every call of the run under `test/fixtures/`, with the key and the address of the account replaced, for `npm test` to replay.                                                                   |
 | `GIMBLE_LIVE_ADDRESS`            | Optional: a public https address that forwards to `http://localhost:8766` on your machine, such as that of a tunnel. With it, the run also checks that the CRM reports the records it creates, updates and deletes. |
 
@@ -25,12 +87,6 @@ With `GIMBLE_LIVE_ADDRESS`, the run prints the workflows to make in Freshsales, 
 once you open `http://localhost:8766/done`. Delete the workflows afterwards.
 
 The run creates records and deletes them at the end. Use an account that holds nothing else.
-
-## Sign-in
-
-- Each user has one API key. In Freshsales, click your profile picture, then Profile Settings, then the API Settings tab.
-- Setup asks for the key and for the bundle alias shown below it, such as `example.myfreshworks.com`.
-- There is no application to register, and the connector takes no required option.
 
 ## Request limits
 

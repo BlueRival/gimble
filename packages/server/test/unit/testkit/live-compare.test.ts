@@ -1,5 +1,13 @@
+import { RemoteId } from '@gimble/server';
 import { describe, expect, test } from 'vitest';
-import { afterUpdate, comparable, differences, stillHeld } from '../../../src/testkit/live-compare.js';
+import {
+  afterUpdate,
+  closedDeal,
+  comparable,
+  differences,
+  emptyOf,
+  stillHeld,
+} from '../../../src/testkit/live-compare.js';
 
 describe('differences', () => {
   test('passes equal values and ignores what only the record has', () => {
@@ -8,10 +16,25 @@ describe('differences', () => {
     expect(differences(expected, actual)).toEqual([]);
   });
 
+  test('takes the kind "other" for a kind the CRM cannot keep, and no other kind', () => {
+    const written = { emails: [{ address: 'a@example.com', kind: 'work' }], due: { kind: 'date' } };
+    expect(differences(written, { ...written, emails: [{ address: 'a@example.com', kind: 'other' }] })).toEqual([]);
+    const wrong = { emails: [{ address: 'a@example.com', kind: 'personal' }], due: { kind: 'other' } };
+    expect(differences(written, wrong)).toEqual([
+      'due.kind is "other", expected "date".',
+      'emails[0].kind is "personal", expected "work".',
+    ]);
+  });
+
   test('compares decimals by value and instants by time', () => {
-    const expected = { amount: '12.50', at: '2026-01-01T10:00:00Z', count: '7', neg: '-0.0' };
-    const actual = { amount: '12.5', at: '2026-01-01T10:00:00.000Z', count: 7, neg: '0' };
+    const expected = { amount: '12.50', at: '2026-01-01T10:00:00Z', count: '007', neg: '-0.0', whole: '10.' };
+    const actual = { amount: '12.5', at: '2026-01-01T10:00:00.000Z', count: 7, neg: '0', whole: '10' };
     expect(differences(expected, actual)).toEqual([]);
+  });
+
+  test('takes no longer for a text that starts as a very long number', () => {
+    const [zeros, fraction] = [`${'0'.repeat(300_000)}x`, `1.${'0'.repeat(300_000)}x`];
+    expect(differences({ zeros, fraction }, { zeros, fraction })).toEqual([]);
   });
 
   test('compares text and dates exactly', () => {
@@ -60,7 +83,64 @@ describe('comparable', () => {
   });
 });
 
+describe('links', () => {
+  const [contact, deal] = [
+    { objectType: 'contact', id: '1' },
+    { objectType: 'deal', id: '1' },
+  ] as const;
+
+  test('may come back in another order, and with ones the CRM added', () => {
+    const company = { objectType: 'company', id: '9' };
+    expect(differences({ links: [contact, deal] }, { links: [company, deal, contact] })).toEqual([]);
+  });
+
+  test('must hold every one that was written', () => {
+    expect(differences({ links: [contact, deal] }, { links: [contact] })).toHaveLength(1);
+    expect(differences({ links: [deal] }, { links: [contact, 'x'] })).toHaveLength(1);
+    expect(differences({ links: [deal] }, { name: 'A' })).toEqual(['links is missing.']);
+  });
+});
+
+describe('closedDeal', () => {
+  const stage = { name: 'A', order: 0, status: 'active' } as const;
+  const stages = [
+    { ...stage, id: RemoteId.parse('o'), outcome: 'open' as const },
+    { ...stage, id: RemoteId.parse('w'), outcome: 'won' as const },
+  ];
+  const refs = { users: [], records: [], pipelines: [{ id: RemoteId.parse('p'), stages }] };
+
+  test('gives back its outcome, and not the stage or the close date it was given', () => {
+    const won = { name: 'A', stageId: 'w', closeDate: '2027-01-01', probability: '30' };
+    expect(closedDeal(won, refs)).toEqual({ name: 'A', outcome: 'won' });
+  });
+
+  test('has a close date even when the update cleared it, unlike an open deal', () => {
+    expect(emptyOf({ outcome: 'won' }, ['closeDate', 'amount'])).toEqual(['amount']);
+    expect(emptyOf({ stageId: 'o' }, ['closeDate'])).toEqual(['closeDate']);
+  });
+
+  test('changes nothing of an open deal or another record', () => {
+    for (const written of [{ stageId: 'o', closeDate: '2027-01-01' }, { name: 'A' }]) {
+      expect(closedDeal(written, refs)).toBe(written);
+    }
+  });
+});
+
 describe('afterUpdate', () => {
+  test('expects nothing of done after a write of the task status, which decides it', () => {
+    const { expected } = afterUpdate({ subject: 'A', done: false }, { changes: { taskStatus: 'closed' }, clear: [] });
+    expect(expected).toEqual({ subject: 'A', taskStatus: 'closed' });
+    const both = afterUpdate({ subject: 'A', done: false }, { changes: { done: true }, clear: [] });
+    expect(both.expected).toEqual({ subject: 'A', done: true });
+  });
+
+  test('expects no lost reason after a change of stage without one', () => {
+    const lost = { stageId: '1', lostReason: 'Price' };
+    expect(afterUpdate(lost, { changes: { stageId: '2' }, clear: [] }).expected).toEqual({ stageId: '2' });
+    const again = { stageId: '1', lostReason: 'Other' };
+    expect(afterUpdate(lost, { changes: again, clear: [] }).expected).toEqual(again);
+  });
+
   test('applies the changes and leaves out what the update empties', () => {
     const custom = { f: { type: 'text', value: 'x' }, g: { type: 'boolean', value: true } };
     const created = { name: 'A', website: 'w', customFields: custom };

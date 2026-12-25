@@ -162,7 +162,8 @@ ContactId, IsPrimary FROM OpportunityContactRoles)`, the primary contact first; 
 - Search: email by SOQL equality (`immediate`); phone by SOSL in phone fields, then filtered exactly by core's
   normalizer (`eventual`, so contact and lead declare `eventual`); company domain by SOQL `LIKE` on `Website`, with the
   normalized domain anywhere in it and `%` and `_` escaped, filtered by the domain normalizer; names by SOQL equality,
-  filtered by the name normalizer, because SOQL compares text without case. Company search is `immediate`.
+  filtered by the name normalizer, because SOQL compares text without case. Built so far: companies by name and domain, contacts, leads and users by
+  email, deals by name, all `immediate`; phone is not built, and contact and lead become `eventual` with it.
 - Concurrency: `optimisticConcurrency: false` until `If-Match` on record updates is settled.
 - Custom fields: describe per object. The key is the field's API name (custom names end in `__c`). Picklist values
   come from describe and become `FieldOption`s.
@@ -203,10 +204,11 @@ ContactId, IsPrimary FROM OpportunityContactRoles)`, the primary contact first; 
     Revoke endpoint exists.
   - `api_key` for a private app's static token or a service key: the host connecting its own account.
     `verifyApiKey` calls the account details endpoint.
-  - Default scopes: `oauth`, `crm.objects.companies.read`, `crm.objects.companies.write`, `crm.objects.owners.read`.
-    Each endpoint's reference lists the scopes it accepts, any one of them enough. The companies scopes are accepted by
-    the company, contact, note, task, call, meeting, email and association endpoints; the owners endpoints accept only
-    the owners scope among those an app would hold. A new object adds its scope here only when none of these is
+  - Default scopes: `oauth`, `crm.objects.companies.read`, `crm.objects.companies.write`, `crm.objects.owners.read`,
+    `sales-email-read`. Each endpoint's reference lists the scopes it accepts, any one of them enough. The companies scopes are accepted by
+    the company, contact, deal, lead, note, task, call, meeting and association endpoints; the owners endpoints accept
+    only the owners scope among those an app would hold. Emails, their properties included, need `sales-email-read`: a
+    key without it got 403 for both, and 200 for every other object (settled 2026-12-23). A new object adds its scope here only when none of these is
     accepted.
 - Tenancy: `one_per_grant`. `tenant.tenantId` is `portalId` from account details, read after every sign-in, so both
   grant kinds take it from the same place. `TenantSettings` from account details: `companyCurrency`,
@@ -229,20 +231,26 @@ ContactId, IsPrimary FROM OpportunityContactRoles)`, the primary contact first; 
     field, and its queues show as `ownerId`. A queue made after the definitions were loaded shows as `ownerId` until
     they are loaded again.
   - company: `companies`. `name` falls back to the domain, then the id, when the record has none.
-    `parentCompanyId` (`hs_parent_company_id`) is read only; setting it is an association, left for later. `emails`
+    `parentCompanyId` (`hs_parent_company_id`) is written as the association
+    "Child to parent company" (type id 14); an update gives it back as written, because the property can lag behind. `emails`
     is not readable: a company has no email property. One phone (`phone`) and one address (the seven address
     properties); a write with more is `validation_failed`, an empty list empties them, and a written address replaces
     all seven properties. `status` is always `active`; archived companies are not listed. Revenue in a currency other
     than the account's is `validation_failed`.
-  - contact: `contacts`. `name` is the first and last name, else the email, else the id; it is read only. One email
-    (`email`, kind `other`); `hs_additional_emails` is not read, because its format is not documented. Phones: `phone`
+  - contact: `contacts`. `name` is the first and last name, else the email, else the id; it is read only. Emails:
+    `email` is the primary one and `hs_additional_emails` the others, all of kind `other`. A written list always sets
+    both, because HubSpot can keep the old primary address as an additional one when only `email` changes (settled
+    2026-12-24); an address with a semicolon is `validation_failed`. An empty list takes two writes, because HubSpot
+    refuses to empty `email` while there are others. Phones: `phone`
     is `work` and primary, `mobilephone` is `mobile`, `fax` is `fax`; a written list sets all three and empties the
     kinds it leaves out, and a second number of one kind, or another kind, is `validation_failed`. One address
     (`address`, `city`, `state`, `zip`, `country`), as for companies. `companyId` is the primary company association
-    (category `HUBSPOT_DEFINED`, type 1), read only, from one batch association read per page (v4 `batch/read`,
-    `contacts` to `companies`); a contact with no primary company has none. Create does not read it, so a create that
-    worked is never reported as failed. `birthday` is not readable until the
-    property that holds it is confirmed (unsettled, below).
+    (category `HUBSPOT_DEFINED`, type 1), from one batch association read per page (v4 `batch/read`,
+    `contacts` to `companies`); a contact with no primary company has none. Clearing it
+    takes that type away; when the company is the only one linked, the link itself is removed, because HubSpot marks the
+    only company as primary again within a second (settled 2026-12-24, the same for deals). Create does not read it, so a create that
+    worked is never reported as failed. `birthday` is `date_of_birth`, which is
+    free text in HubSpot: it is read only when it holds a date such as `1990-05-17`.
   - lead: `leads`, a separate object that HubSpot creates only with an association to an existing contact. `name` is
     `hs_lead_name`, read only, else the contact's name, else the id; `leadStatus` is `hs_lead_label`. The person
     fields (`firstName`, `lastName`, `title`, `emails`, `phones`, `addresses`) live on the lead's primary contact
@@ -251,13 +259,44 @@ ContactId, IsPrimary FROM OpportunityContactRoles)`, the primary contact first; 
     `hs_lead_name` set to the contact's name and associated to it as primary contact; if the lead is refused, the
     failure's `partial` names the contact. Update writes the person fields to the primary contact, then the lead's
     own fields to the lead, or reads the lead back when none changed; a lead with no primary contact is
-    `not_found`. Search is by name, `hs_lead_name` `EQ`. `ownerId`, `companyName`, `website`, `source` and the
+    `not_found`. Search is by name, `hs_lead_name` `EQ`. `ownerId` is
+    `hubspot_owner_id`, written on create only: HubSpot takes a later change and drops it within seconds, unless the
+    lead's contact has that owner (settled 2026-12-24). A lead made without an owner gets that of its contact some
+    seconds later. `source` is `hs_lead_source`, set by HubSpot. `companyName`, `website` and the
     conversion fields are not readable; `converted` reads as false. `convert` is not declared (no documented
     conversion). The companies scopes cover leads: the lead reference pages list them as alternatives to the leads
     scopes.
-  - deal: `deals`. `contactIds` and `companyId` from associations (primary company association for `companyId`).
-  - pipeline: the Pipelines API for deals. Stage probability from `metadata.probability`; how won and lost are read is
-    unsettled (below), and `outcome` depends on it.
+  - deal: `deals`. `dealname` is `name`, `amount` is `amount`, `pipeline` and `dealstage` are `pipelineId` and `stageId`,
+    `hubspot_owner_id` is `ownerId`. `companyId` is the primary company (type id 5) and `contactIds` every contact (type
+    id 3), read from associations. `closedate` is a moment:
+    `closeDate` is its day in the time zone of the account, and a write sends noon of that day there. `closedAt` is the
+    same moment on a won or lost deal. `outcome` is that of the deal's stage, so each page of deals also reads the
+    pipelines; a stage the account no longer has reads as `open`, and a deal without a stage has the stage id `none`. A
+    create without a stage goes to the first open stage of its pipeline, and a write that moves a deal sends both the
+    pipeline and the stage. `deal_currency_code` is not in the vendor's reference, so it is used only when it is among
+    the account's field definitions; without it, an account with several currencies reads amounts without a currency,
+    and a write in another currency than the account's is `validation_failed`. `lostReason` is
+    `closed_lost_reason`, which HubSpot keeps on a deal in any stage. `probability` is `hs_deal_stage_probability`, from 0
+    to 1, times 100: HubSpot sets it to that of the stage when a deal moves and the write does not give it, and puts it
+    back to that when it is emptied, so it is not clearable. HubSpot does this a moment after
+    the write, over a value written in between, so a write that puts a deal in a stage and gives no probability sends
+    that of the stage; an update reads the deal first, and leaves it out when the deal is in the stage already. A won or lost deal always
+    has the probability of its stage, whatever is written (16 of 16), so that is what is sent. HubSpot also
+    replaces a probability of 0 that comes with the move of a lost deal, when the deal had another one before, so that 0
+    is sent in a second write. `source`
+    is not declared. Search is by name, `dealname` `EQ`. The deal pages
+    list the companies scopes as alternatives to the deals scopes.
+  - Links in an update (`relink.ts`): the fields are written first, or the record is read when there are none, so a
+    missing record is `not_found` before any link changes. Then the associations of the record are read and changed, and
+    the record is read again. For links to many (a deal's contacts, an activity's `links`) the missing ones are made
+    with `batch/create` and the others removed with `batch/archive`; those that stay keep their labels. For one primary
+    record (a contact's or deal's company, a company's parent) the mark is taken from the old one with
+    `batch/labels/archive`, which leaves it linked, and given to the new one together with the labels it has, because
+    `batch/create` replaces the labels of an existing association. A `207` with errors is `validation_failed`. A failure
+    part way has no `partial`, which names created records only; the same update sent again finishes the change.
+  - pipeline: the Pipelines API for deals (`0-3`), one answer without pages. A stage's `probability` is
+    `metadata.probability` times 100. `1.0` is won and `0.0` is lost, as the pipelines guide says; a stage whose
+    `metadata.isClosed` is `false` is open. The default pipeline is the one with the id `default`, else the first.
   - task, call, meeting, note, email: the five engagement objects, one to one. Links to records are associations created
     with the record (the documented default association type ids per pair). A create sets the time of the activity
     (`hs_timestamp`) to the handle's clock, except for a task, where it is the due time, a call, where it is the call's
@@ -265,29 +304,36 @@ ContactId, IsPrimary FROM OpportunityContactRoles)`, the primary contact first; 
     without reading them back. Links are read with one batch association read per linked object, all pages, in paths
     that use object type ids (`0-1` contacts, `0-2` companies, `0-3` deals, `0-136` leads). Leads exist only on some
     plans, so `narrow` asks for one lead: when HubSpot refuses, `maxLinks.lead` is 0 on notes, tasks, calls and
-    meetings. A read of the links to leads that is refused for a missing permission counts as no links. No engagement
+    meetings. A read of the links to leads that is refused for a missing permission counts as no links. `narrow` also asks for one email: a key without
+    `sales-email-read` gets 403, and the connection then has no emails. No engagement
     has a search field, so none has `search`.
-  - note: `hs_note_body` is `body`; `subject` and `bodyHtml` are not declared, because whether the body comes back as
-    HTML is unsettled. Links to contacts, companies, deals and leads (type ids 202, 190, 214, 855).
+  - Bodies of notes, tasks, calls and meetings (core's `fields/html.ts`): HubSpot keeps HTML (settled 2026-12-24: `a < b` came back
+    as `a &lt; b`). `body` is sent with `&`, `<` and `>` escaped and new lines as `<br>`. It is read with the tags taken
+    out, a new line where a block, a list item or a `<br>` ends, and the characters decoded. `bodyHtml` is the property as
+    HubSpot gives it, read only.
+  - note: `hs_note_body` is `body`; `subject` is not declared. Links to contacts, companies, deals and leads (type ids 202, 190, 214, 855).
   - task: `tasks` (`0-27`). `hs_task_subject` is `subject`, `hs_task_body` is `body`, `hubspot_owner_id` is
     `ownerId`. `hs_timestamp` is `due`, always an `instant`: HubSpot keeps a moment, so `dueKinds` is `instant`
-    and core refuses a `date` due, and `due` is required on create because `hs_timestamp` is. `hs_task_status` is
+    and core refuses a `date` due, and `due` is required on create because `hs_timestamp` is. `subject` is not clearable: HubSpot refuses a
+    task without one. `hs_task_status` is
     `taskStatus`, its options read from the property; `done` is true when the status is `COMPLETED`. A write that
     names `taskStatus` sends it, and is `validation_failed` when `done` disagrees with it; one that names only `done`
     sends `COMPLETED` or `NOT_STARTED`. `hs_task_priority` `LOW`, `MEDIUM`, `HIGH` are `low`, `normal`, `high`; any
     other value is left out. `hs_task_type` and the other task properties are custom fields of the account.
-    `completedAt` and `bodyHtml` are not declared: the docs name no completion time property, and whether the body
-    is HTML is unsettled. Links to contacts, companies, deals and leads (type ids 204, 192, 216, 647).
+    `completedAt` is `hs_task_completion_date`, set by HubSpot. Links to contacts, companies, deals and leads (type ids 204, 192, 216, 647).
   - call: `calls` (`0-48`). `hs_call_title` is `subject`, `hs_call_body` is `body`, `hubspot_owner_id` is `ownerId`,
     `hs_timestamp` is `at` (required on create, not clearable), `hs_call_direction` `INBOUND`, `OUTBOUND` is
     `direction`, `hs_call_duration` (milliseconds) is `durationSeconds`, rounded, and `hs_call_disposition` is
     `outcome`, the key of one of the account's outcomes, which the field definition lists. `phone` is the other
     party's number: `hs_call_to_number` on an outbound call, `hs_call_from_number` on an inbound one, and not read when
-    the direction is unknown. A write with `phone` and no `direction` is `validation_failed`, because the direction
-    says which property to send. `phone` is not clearable: HubSpot keeps both numbers. `hs_call_status` and the other
-    call properties are custom fields of the account. `bodyHtml` is not declared, as for tasks. Links to contacts,
+    the direction is unknown. The direction says which property to send, so an update with only one of `phone`
+    and `direction` reads the call for the other. A create with `phone` and no `direction`, or an update of a call that
+    has none, is `validation_failed`. `phone` is not clearable: HubSpot keeps both numbers. `direction` is not either:
+    HubSpot takes the empty value and keeps the old one. `hs_call_status` and the other
+    call properties are custom fields of the account. Links to contacts,
     companies, deals and leads (type ids 194, 182, 206, 597).
-  - meeting: `meetings` (`0-47`). `hs_meeting_title` is `subject`, `hs_meeting_body` is `body`, `hubspot_owner_id` is
+  - meeting: `meetings` (`0-47`). It has no `listDeleted`: HubSpot answers 400, "Paging through deleted objects is
+    not yet supported for object type 0-47" (settled 2026-12-23). `hs_meeting_title` is `subject`, `hs_meeting_body` is `body`, `hubspot_owner_id` is
     `ownerId`, `hs_meeting_location` is `location`. `hs_meeting_start_time` is `startAt`, and a write sends it as
     `hs_timestamp` too, because the docs ask for the two to match; a read with no start time uses `hs_timestamp`, then
     the creation time. `hs_meeting_end_time` is `endAt`; a read with no end time uses the start. `subject`, `ownerId`
@@ -295,18 +341,18 @@ ContactId, IsPrimary FROM OpportunityContactRoles)`, the primary contact first; 
     unified model requires it; none of the four is clearable. HubSpot has no attendees and no all-day property, so
     `attendees` and `allDay` are listed unreadable and never writable: reads give an empty list and `false`, and core
     lets a write through only with those empty values. `hs_meeting_outcome` and the other meeting properties are custom
-    fields of the account. `bodyHtml` is not declared, as for tasks. Links to contacts, companies, deals and leads (type
+    fields of the account. Links to contacts, companies, deals and leads (type
     ids 200, 188, 212, 601).
   - email: `emails` (`0-49`). `hs_email_subject` is `subject`, `hs_email_text` is `body`, `hs_email_html` is
     `bodyHtml`, `hubspot_owner_id` is `ownerId`, `hs_timestamp` is `at` (required on create, not clearable).
     `hs_email_direction` `EMAIL` is `outbound` and `INCOMING_EMAIL` is `inbound`; `FORWARDED_EMAIL` and any other value
-    are not read. `from`, `to` and `cc` are `create_only` and not clearable: the docs set them through the one
+    are not read. `direction` is not clearable: HubSpot refuses an email without one. `from`, `to` and `cc` are `create_only` and not clearable: the docs set them through the one
     `hs_email_headers` value (`from`, `to`, `cc`, `bcc`, each address an object with `email`), which a write sends whole
-    when any of the three is given. `from` is read from `hs_email_from_email`. `to` and `cc` are unreadable: the docs do
-    not say how `hs_email_to_email` lists several recipients, and no property holds the copied recipients. The field
-    definitions name `hs_email_headers` as backing `from`, because core makes a field whose backing properties are all
-    read-only unwritable, and `from` is also read from the read-only `hs_email_from_email`; `hs_email_to_email` backs
-    no field and is a read-only custom field. `hs_email_status` and the other email properties are custom fields of
+    when any of the three is given. `from` is read from `hs_email_from_email`. `to` and `cc` are read from
+    `hs_email_to_email` and `hs_email_cc_email`, which join the addresses with semicolons, in lower case and each once
+    (settled 2026-12-24). The field definitions name `hs_email_headers` as backing `from`, and the two recipient
+    properties as writable although HubSpot marks them read-only, because it works them out from the headers and core
+    makes a field whose backing properties are all read-only unwritable. `hs_email_status` and the other email properties are custom fields of
     the account. Links to contacts, companies and deals (type ids 198, 186, 210), not to leads: the
     vendor's list of association types has none from an email to a lead.
   - Requests ask for every property key of the object from the field cache, because the vendor returns only a default
@@ -322,13 +368,21 @@ ContactId, IsPrimary FROM OpportunityContactRoles)`, the primary contact first; 
 - Deletes: `archived=true` lists, filtered by `archivedAt` at or after `since`. The vendor has no filter on that time
   and does not state the order, so `listDeleted` reads every archived record, 100 per page, and a page can be empty
   with a next one. A record without a readable `archivedAt` is kept, without `deletedAt`. How long archived records
-  stay listed is unsettled, so `deletedWindowDays` is absent. `mergedInto` is unsettled.
+  stay listed is unsettled, so `deletedWindowDays` is absent. After the archived records come the merged ones, for
+  contacts, companies and deals, the objects HubSpot merges: a search for records that have `hs_merged_object_ids` and
+  changed at or after `since`, each id in it a deletion with `mergedInto` and without `deletedAt`. The archived list
+  does not hold those ids. HubSpot gives no time of a merge, so an earlier merge comes again when the record that is
+  left changes; the host's delete of an id that is gone changes nothing.
 - Search: vendor filters narrow the results, then the connector keeps only exact matches. The vendor's string filters
   ignore case, so its result can hold more than an exact match. Company `domain`: `IN` on the normalized domain with
   and without `www.`, then the normalized domains compared. Names: `EQ` on the trimmed name, then the trimmed names
-  compared, case included. Contact email: `EQ` on the normalized address, then the normalized `email` property compared,
-  so a contact found only through an additional email is left out. Phone search uses the vendor's searchable phone
-  property, which drops the country code, then core's exact filter. 200 per page, the vendor's maximum.
+  compared, case included. Contact email: `EQ` on the normalized address, then the normalized addresses compared, the
+  additional ones too, because the vendor's filter on `email` finds a contact by them (settled 2026-12-24). Contact phone: `EQ` on four
+  properties that HubSpot fills from `phone` and `mobilephone` (`hs_searchable_calculated_` and then `phone_number`,
+  `mobile_number`, `international_phone_number` or `international_mobile_number`; the first two are without the country
+  code), with the digits less the zeros at the start, then core's exact filter. A number with an extension is not
+  found, because HubSpot leaves the extension out, and neither is a fax number. Measured on an account on 2026-12-24.
+  Leads have no phone property, so they are searched by name only. 200 per page, the vendor's maximum.
   `searchConsistency: eventual` everywhere.
 - Concurrency: `optimisticConcurrency: false`. Clearing a field sends an empty string.
 - Custom fields: Properties API. The key is the property's internal name. Enum values are written by internal value;
@@ -336,7 +390,21 @@ ContactId, IsPrimary FROM OpportunityContactRoles)`, the primary contact first; 
   Types: `html` is `textarea`; an enumeration shown as `booleancheckbox` is `boolean`; a number with a currency hint is
   `money`, in the account's currency; a percentage is a `number`, because how it is stored is unsettled. `file`,
   `json`, `object_coordinates` and an enumeration whose options live outside the property (`externalOptions`) are
-  `unsupported`.
+  `unsupported`. So is an enumeration without options: `hs_all_contact_vids` and `hs_all_attendee_emails` hold ids and
+  addresses (settled 2026-12-23).
+- Settled on 2026-12-23 against a test account: the answer to an update holds only the properties that changed, so every
+  update reads the record afterwards. A record without links comes back in the `errors` of a `207` association read.
+  `hs_email_headers` is accepted without names.
+- Settled on 2026-12-24 against a test account: a contact with an email another one has is refused: a
+  create with 409 and "Contact already exists. Existing ID: ...", an update with 400 and "... already has that value."
+  Both are `duplicate`, and `duplicateOf` holds the id in the text. A create of a deal without a pipeline or a stage is
+  refused. A merge makes a new record: a get of either old id answers with the new record and its id, and
+  `hs_merged_object_ids` of the new one lists the old ids, joined with semicolons. The other email address goes to
+  `hs_additional_emails`. The owners `email` filter ignores case, and its list takes a `limit` of at most 500. `IN` on
+  `domain` ignores case. A new company was found by search after 5 seconds and not after 2. A meeting without an owner is
+  refused. `hs_additional_emails` joins addresses with semicolons, and so do `hs_email_to_email` and
+  `hs_email_cc_email`. The batch association read gives `toObjectId` as a number (text is accepted too). An email's
+  association to a lead has type id 599. Leads and tasks cannot be merged.
 - Limits: the manifest carries the limits of a marketplace app, `rate` 110 per 10 seconds per tenant, and `rate` 5 per
   second per tenant for the `<object>.search` operations only. A private app has lower limits by plan (100 per 10
   seconds on Free and Starter, and a daily quota of 250,000); the README tells its operator to set `limitsOverride`.
@@ -345,19 +413,10 @@ ContactId, IsPrimary FROM OpportunityContactRoles)`, the primary contact first; 
 - Errors: `{ status, message, category, errors[] }`. `429` with `policyName` `DAILY` is `quota_exhausted`, otherwise
   `rate_limited`. `423 Locked` retries after 2 seconds. `477` (account moving data centers) is `unavailable` with its
   `Retry-After`. `403` with missing scopes is `permission_denied`.
-- Unsettled: refresh token lifetime and rotation; PKCE; the won and lost markers of deal stages; deal currency property;
-  how long archived records are listed; how merged ids are reported for `mergedInto`; the error for a duplicate email on
-  create; the search delay in practice; the scopes of calls, meetings and emails; the URL length limit when every
-  property is requested (fall back to batch read if it is too short); the private app tier limits by plan; whether `IN`
-  on `domain` matches regardless of case, as the docs say string filters do; the format of `hs_additional_emails`; which
-  contact property holds a birthday, if any; whether the owners `email` filter ignores case; the largest `limit` the
-  owners list accepts; whether the batch association read gives `toObjectId` as text or as a number (the reference and
-  the guide differ; both are accepted); whether a contact with no companies comes back in `results` or in the `errors`
-  of a `207`; whether a note, task, call or meeting body comes back as HTML; whether `hs_email_headers` without names is
-  accepted; how `hs_email_to_email` lists several recipients; which property, if any, holds the time a task was
-  completed; whether an account without leads refuses the list of leads and an activity's links to leads, and with which
-  status; the type id of an email's association to a lead; which owner fields hold a queue's name; which
-  lead property holds the lead owner (the docs name only "Lead Owner"); how a converted lead can be told apart; whether the companies scopes are enough for every lead endpoint in practice.
+- Unsettled: refresh token lifetime and rotation; PKCE; which pipeline is the default one when none has the id
+  `default`; how long archived records are listed; the URL length limit when every
+  property is requested (fall back to batch read if it is too short); the private app tier limits by plan; whether an account without leads refuses the list of leads and an activity's links to leads, and with which
+  status; which owner fields hold a queue's name; how a converted lead can be told apart; whether the companies scopes are enough for every lead endpoint in practice.
 
 - Changes: proof `app`, with version 3 of the request signature and `clientSecret`; without it the connector reports no
   changes. The operator subscribes once in the app's webhook settings, so `watch` sends nothing. Both the classic events
@@ -394,8 +453,9 @@ ContactId, IsPrimary FROM OpportunityContactRoles)`, the primary contact first; 
   - company: `organizations`. contact: `persons`; `companyId` from `org_id` (one organization per person).
     `title`, `birthday` and `addresses` (`job_title`, `birthday`, `postal_address`) are read only: the vendor takes them
     only with contact sync. A create sends both name parts, `''` for the one not given; an update sends only the parts
-    given. Email and phone labels: only `work` and `home` are documented, so other kinds are written without a label
-    and other labels read as `other`.
+    given. Email and phone labels: only `work` and `home` are documented, but any label is
+    kept as sent (settled 2026-12-24), so each kind is written with its own label (`personal` as `home`), and a label
+    that is no kind reads as `other`.
   - lead: `leads` (v1, UUID ids). A vendor lead holds a title and links to a person and an organization, not its own
     name and contact details. Read: `name` from the title; `emails`, `phones` and names from the linked person;
     `companyName` from the linked organization (fetched in one batch per page with the `ids` filter); a title that is
@@ -423,6 +483,10 @@ ContactId, IsPrimary FROM OpportunityContactRoles)`, the primary contact first; 
   - deal: `deals`. `amount` from `value` and `currency`. `contactIds` is `[person_id]`; deal participants are not
     read in version 1. `outcome` from the deal `status` (`open`, `won`, `lost`). `closeDate` is
     `expected_close_date` while open and the local close date once closed; it is written to `expected_close_date`.
+    `lostReason` exists only on a lost deal: the vendor refuses it on another one and drops it when the deal is
+    reopened. A write of it with another stage, or on a create without a lost stage, is `validation_failed`; clearing it
+    on a deal that is not lost changes nothing. `probability` can be written only when a pipeline has deal probability
+    turned on (`narrow` reads the pipelines).
     Archived deals come from `deals/archived`; with `includeArchived` they follow the others through a cursor that
     starts with `archived:`.
   - pipeline: `pipelines` with their `stages`, `probability` from `deal_probability` when the pipeline has deal
@@ -436,10 +500,12 @@ ContactId, IsPrimary FROM OpportunityContactRoles)`, the primary contact first; 
     other type (task, deadline, email, lunch, custom types) is task. The vendor has no filter by type, so each list
     reads every activity and keeps those of its own kind; a page may come back short. A get or write of an id of
     another kind, or of a deleted activity, is `not_found`, so an update or delete reads the activity first. A create
-    sends the type key `task`, `call` or `meeting`. `note` is `body`; `participants` (else `person_id`), `org_id`,
+    sends the type key `task`, `call` or `meeting`. `note` is HTML (settled 2026-12-24), so it is `body` and `bodyHtml` as
+    for notes; `participants` (else `person_id`), `org_id`,
     `deal_id` and `lead_id` are `links`, at most one company, deal and lead. `due_date` and `due_time` are read as UTC
     and written in whole minutes: task, call and meeting declare `timePrecision: 'minute'`, so core refuses another
-    moment; the connector refuses a `duration` that is not whole minutes, as `validation_failed`. Task: `due`
+    moment; the connector refuses a `duration` that is not whole minutes or is
+    longer than 9999:59, as `validation_failed`. Task: `due`
     is an instant with a time, a date without; `completedAt` from `marked_as_done_time`. Call: `at` from the due date
     and time, `durationSeconds` from `duration`. Meeting: `endAt` is the start plus `duration`; with no due time the
     meeting is all day and lasts one day, so a longer all-day meeting is `validation_failed`. A change to only one of
@@ -450,7 +516,8 @@ ContactId, IsPrimary FROM OpportunityContactRoles)`, the primary contact first; 
   - note: `notes` (version 1 only), offset pages: the cursor is `next_start`, sorted by `id` (or by `update_time` with
     `updated_since` in whole seconds, so `modifiedSince` is `best_effort`: a note changed during the scan moves to the
     end and can push another past the offset). Inactive notes (`active_flag` false) are left out of lists and a get of
-    one is `not_found`. `content` is `bodyHtml`, `user_id` is `ownerId`; there is no subject and no plain body.
+    one is `not_found`. `content` is HTML: `body` is sent and read as for HubSpot, and
+    `bodyHtml` is read only. `user_id` is `ownerId`; there is no subject.
     `person_id`, `org_id`, `deal_id` and `lead_id` are `links`, at most one of each, written only on create because
     clearing one with `null` is undocumented. An update is a `PUT` of the given fields, without a read first. No custom
     fields; `fields.list` is empty. A delete is `permanent`.
@@ -461,14 +528,22 @@ ContactId, IsPrimary FROM OpportunityContactRoles)`, the primary contact first; 
   `modifiedSince` is `best_effort` as for notes. Notes have no documented filter: `modifiedSince: none`.
 - Deletes: deleted records are kept 30 days. Only deals can be listed deleted (`status=deleted`), so only deal
   declares `listDeleted`; the others learn of deletes from webhooks (M11). `mergedInto` is not available from lists
-  (webhooks carry it). The docs do not say whether a delete changes `update_time`, so every deleted deal is listed,
-  without `deletedAt`, from `deals` and then `deals/archived`.
+  (webhooks carry it). A delete sets `update_time`, for archived deals too (settled 2026-12-24), so the list takes
+  `updated_since` and gives `update_time` as `deletedAt`, from `deals` and then `deals/archived`.
 - Search: the vendor search endpoints with `exact_match`: persons by email, phone and name; organizations by name; leads
-  by title, the unified `name`. Name matches keep only exact ones, case included. Phone matches are then filtered by
+  and deals by title, the unified `name`; users by email with `GET /users/find` (version 1), active ones only. Name matches keep only exact ones, case included. Phone matches are then filtered by
   core's normalizer. A lead hit carries only the id and title, and leads have no list by ids, so each hit is read with
   its own call; a lead search page holds at most 20 hits, and a hit whose lead is gone is left out. Company domain
   search is not declared (the website field is not searchable). Search is index-served: `searchConsistency: eventual`.
-- Concurrency: `optimisticConcurrency: false`. Clearing a field sends `null`.
+- Concurrency: `optimisticConcurrency: false`.
+- Clearing (seen on 2026-12-24): `null` empties custom fields, links, `probability`, `note`, `duration` and `location`.
+  It is refused for `expected_close_date`, `lost_reason` and `website`, which `''` empties, for `industry`, which `0`
+  empties (no option has the id 0), and for `address`, which `{}` empties. The owner, `value` and `employee_count`
+  cannot be emptied, and an activity without a subject is named after its type, so these are not clearable.
+- Hosts: an API token uses `https://api.pipedrive.com`, where version 1 is under `/v1`: leads are not found under
+  `/api/v1` there. An OAuth grant uses the company's host, where both versions are under `/api`.
+- Deleted records: a get of a company, contact or deal still returns it for 30 days, with `is_deleted: true`; the
+  connector answers `not_found`. A write to one is a `400` whose text says it is deleted, also `not_found`.
 - Custom fields: the version 2 field endpoints, read in pages of 500 (`limit`, `cursor`). The key is the vendor's
   40-character field hash; leads use the deal fields. Values are in the record's `custom_fields` object. Type mapping:
   `varchar`, `varchar_auto` text; `text` textarea; `double` number; `monetary` money; `enum` enum and `set` multi_enum,
@@ -476,32 +551,40 @@ ContactId, IsPrimary FROM OpportunityContactRoles)`, the primary contact first; 
   contact; `time`, `timerange`, `daterange`, `address` unknown.
 - Limits: the daily budget is counted in cost units per call, which the limiter does not count, so there is no
   `daily_quota` rule; the budget shows up as `quota_exhausted` errors. Burst rules per grant, the lowest plan's values
-  by default (hosts on higher plans override): `rate` 80 per 2 seconds for OAuth, 20 per 2 seconds for an API key;
-  always `rate` 10 per 2 seconds for the `<object>.search` operations. Quota readings from the rate limit headers.
+  by default (hosts on higher plans override): 80 requests for OAuth, 20 for an API key, and always 10 for the
+  `<object>.search` operations. The docs count them over 2 seconds; a sandbox refused 20 every 2 seconds and took 20
+  every 2.5, so the rules use 2.5 seconds. The API key rule is 18, because a sign-in with the key makes requests that
+  core does not count. A burst `429` has `retry-after: 2`. Quota readings from the rate limit headers.
 - Errors: `{ success: false, error, error_info }`. `402` (account not paid) and `415` (feature not enabled) are
   `plan_restricted`. `410` is `not_found`. `429` is `rate_limited`, or `quota_exhausted` when the window header still
   shows requests left. A `403` with an HTML body after repeated `429`s is `rate_limited`. A `403` for an entity limit
   is `rejected`.
-- Unsettled: how a daily budget `429` differs from a burst `429`; Retry-After; PKCE; the fields of the current-user
-  endpoint (company id, currency, time zone); duplicate detection and its error; the error for a write to a
-  contact-sync-only person field; whether `pipelines` and `stages` list deleted ones;
-  whether `null` clears every field type; listing deleted persons, organizations and activities; the mailbox API for
-  email; deal participants; the field codes in `activityFields`; whether an activity `note` is HTML; attendee status
-  values besides `accepted` and `noreply`, and which ones a write takes; that `due_time` is UTC in version 2 (stated
-  for version 1 only); that the type keys `task`, `call` and `meeting` exist in every account; the most notes per page;
-  whether a note link can be cleared with `null`; whether a deleted note can be recovered; what `noteFields` returns,
-  and whether a note can have custom fields; the shape of lead custom field values in version 1 (top-level keys, money
-  with `<key>_currency`, inferred from the deal fields); the most leads per page; whether a deleted lead can be
-  recovered; whether a lead's `update_time` changes when it is converted; whether a lead's title should follow a name
-  change; whether a converted deal takes the lead's title, owner, person and organization (the docs state it only for
-  `expected_close_date`); how long a conversion takes.
+- Settled on 2026-12-24 against a sandbox: the current-user endpoint gives `company_id`, `default_currency` and
+  `timezone_name` of the user. Two persons can have the same email address: nothing is refused as a duplicate. A write of
+  `job_title` is a `403` ("Contact sync fields are not allowed") without contact sync. The lists of pipelines and stages
+  leave deleted ones out. `status=deleted` is refused for persons, organizations and activities. An attendee's status
+  can be `accepted`, `declined`, `tentative`, `noreply` or `needsAction`, in a write too. Version 1 and version 2 give the
+  same `due_time`, so it is UTC. A page of notes or leads holds 500 at most; a larger `limit` gives 500. `null` takes a
+  link off a note. A deleted note is still given by a get, with `active_flag` false, and a `PUT` of `active_flag` true
+  brings it back; a deleted lead is gone. Notes have no custom fields. A conversion took one second, and the deal takes
+  the lead's title, owner, person, organization, value and close date. A get of a lead right after its conversion is
+  `not_found`.
+- Custom field values, settled on 2026-12-24 with a field of each type: version 2 gives and takes them as documented, and
+  gives an amount without a currency the currency of the user. A lead (version 1) has plain values at its top. The
+  choices of a `set` field are one text, `47,48`, though a write takes a list. The amount and the currency of a money
+  field are taken only together, also to empty them, so the connector sends the currency of the user when none is given.
+  `annual_revenue` of an organization is a choice of ranges in US dollars, so it is a custom field and not
+  `annualRevenue`. The person field lists name the codes `emails` and `phones`; without contact sync they have no
+  `job_title`, `birthday` or `postal_address`.
+- Unsettled: how a daily budget `429` differs from a burst `429`; PKCE; the mailbox API for email; that the type keys
+  `task`, `call` and `meeting` exist in every account; whether a lead's title should follow a name change.
 
 - Changes: proof `watch`, with version 2 webhooks and basic auth, whose password is the secret of the watch. One webhook
   for each entity: tasks, calls and meetings share `activity`, and pipelines need `pipeline` and `stage`. A stage that
   changes is an update of its pipeline. An activity whose type becomes another kind is `deleted` as the old kind and
   `created` as the new one. A delete with `merged_to_id` is `merged`.
-- Unsettled for changes: whether the address keeps its query, which holds the id of the watch; the scope that
-  managing webhooks needs (the API definition names `admin`); whether a delete of a merged record always carries
+- The address of a webhook keeps its query, which holds the id of the watch (settled 2026-12-24).
+- Unsettled for changes: the scope that managing webhooks needs (the API definition names `admin`); whether a delete of a merged record always carries
   `merged_to_id`; what a restore sends; whether converting a lead sends a delete; the format of `meta.timestamp` (the
   guide says 10 characters, its samples hold RFC 3339; anything else gives no `at`).
 
@@ -553,7 +636,9 @@ ContactId, IsPrimary FROM OpportunityContactRoles)`, the primary contact first; 
   (`modifiedSince: reliable`). `get` uses the record endpoint.
 - Deletes: the deleted-records endpoint with `If-Modified-Since`; entries stay 60 days (recycle bin) or 120 days
   (permanent). `mergedInto` is unsettled.
-- Search: names, `Email` and `Website` with COQL, which sees a record as soon as it is written. Phone numbers with the
+- Search: names (companies and deals), `Email` and `Website` with COQL, which sees a record as soon as it is written.
+  The vendor has no search of users, so a search page of users is one page of the user list with only the exact email
+  addresses kept. Phone numbers with the
   search endpoint's `phone` parameter, which finds a number in any phone field however it is written, but misses
   records written a moment ago and needs the vendor's search scope as well. The exact value is always checked again.
   `searchConsistency: eventual`, for the phone search.
@@ -650,8 +735,8 @@ ContactId, IsPrimary FROM OpportunityContactRoles)`, the primary contact first; 
   contract change for later (roadmap). Merged accounts, contacts and leads are deactivated with `masterid` set, so
   they arrive through `list` as updates; `masterid` goes into `customFields`.
 - Search: `$filter` equality on `emailaddress1`, `emailaddress2` and `emailaddress3`; on `telephone1`, `telephone2` and
-  `mobilephone`; on `name`; and `contains` on `websiteurl`, from which only companies of exactly the domain are kept. `searchConsistency: immediate`
-  (inferred: the filter reads the record store).
+  `mobilephone`; on `name` of companies and deals; on `internalemailaddress` of users; and `contains` on `websiteurl`, from which
+  only companies of exactly the domain are kept. `searchConsistency: immediate` (inferred: the filter reads the record store).
 - Concurrency: `optimisticConcurrency: true`. `version` is the record's `@odata.etag`; `expectedVersion` is sent as
   `If-Match`, and `412` with `ConcurrencyVersionMismatch` is `conflict`. Clearing a field sends `null`.
 - Duplicates: the vendor suppresses duplicate detection on API writes by default. The connector keeps that default,

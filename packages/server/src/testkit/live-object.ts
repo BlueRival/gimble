@@ -1,7 +1,16 @@
 import { type ObjectCapabilities, RemoteId, type SearchField } from '../index.js';
 import type { JsonObject, JsonValue } from '../connector.js';
 import { generate, type Generated } from './generate.js';
-import { afterUpdate, comparable, differences, isList, isObject, stillHeld } from './live-compare.js';
+import {
+  afterUpdate,
+  closedDeal,
+  comparable,
+  differences,
+  emptyOf,
+  isList,
+  isObject,
+  stillHeld,
+} from './live-compare.js';
 import {
   apiOf,
   at,
@@ -23,6 +32,7 @@ import type { Refs } from './values.js';
 interface Target {
   readonly objectType: WritableType;
   readonly capabilities: ObjectCapabilities;
+  readonly refs: Refs;
 }
 
 /** The record the run created. */
@@ -40,20 +50,30 @@ interface Check {
 const maxPages = 200;
 const minuteMs = 60_000;
 
-/** The written fields the record should give back: those the connection lists as readable. */
-function readable(written: JsonObject, { fields }: ObjectCapabilities): JsonObject {
-  return Object.fromEntries(Object.entries(written).filter(([name]) => fields[name]?.readable !== false));
+/** Where a record differs from what was written, in the fields the connection lists as readable. */
+function wrong({ capabilities: { fields }, refs }: Target, { written, cleared }: Check, value: JsonValue) {
+  const expected = closedDeal(written, refs);
+  const readable = Object.entries(expected).filter(([name]) => fields[name]?.readable !== false);
+  return [
+    ...differences(comparable(Object.fromEntries(readable)), value),
+    ...stillHeld(value, emptyOf(expected, cleared)),
+  ];
 }
 
 /** Reads the record and compares it with what was written. */
-async function readBack(run: Run, held: Held, { step, written, cleared }: Check): Promise<LiveProblem[]> {
+async function readBack(run: Run, held: Held, check: Check): Promise<LiveProblem[]> {
+  const { step } = check;
   const { objectType, capabilities, id } = held;
   if (!capabilities.operations.includes('get')) return [];
   const got = checked(await runCall(run.crm, { objectType, operation: 'get', input: { id } }));
   if (!got.ok) return [problem(objectType, step, `get: ${got.message}`)];
-  const expected = comparable(readable(written, capabilities));
-  const found = [...differences(expected, got.value), ...stillHeld(got.value, cleared)];
-  return found.map((message) => problem(objectType, step, message));
+  return wrong(held, check, got.value).map((message) => problem(objectType, step, message));
+}
+
+/** Compares the record a create or an update returned with what was written. */
+function returned(target: Target, check: Check, value: JsonValue) {
+  const found = wrong(target, check, value);
+  return found.map((message) => problem(target.objectType, check.step, `The record it returned: ${message}`));
 }
 
 /** Updates the record and reads it back. Gives what the record holds after the update. */
@@ -64,7 +84,9 @@ async function updated(run: Run, held: Held, { create, update }: Generated) {
   const input = { id, changes: update.changes, ...options };
   const result = checked(await runCall(run.crm, { objectType, operation: 'update', input }));
   if (!result.ok) return { written: create, problems: [problem(objectType, 'update', result.message)] };
-  return { written: expected, problems: await readBack(run, held, { step: 'update', written: expected, cleared }) };
+  const check: Check = { step: 'update', written: expected, cleared };
+  const problems = [...returned(held, check, result.value), ...(await readBack(run, held, check))];
+  return { written: expected, problems };
 }
 
 function first(list: JsonValue | undefined, key: string): JsonValue | undefined {
@@ -107,8 +129,8 @@ async function listed(run: Run, { objectType, capabilities, id }: Held): Promise
 }
 
 /** Creates one record with generated values. */
-async function created(run: Run, target: Target, refs: Refs) {
-  const { objectType, capabilities } = target;
+async function created(run: Run, target: Target) {
+  const { objectType, capabilities, refs } = target;
   const fields = await run.crm.fields.list(objectType);
   if (!fields.ok) return `The field definitions could not be read: ${fields.error.message}`;
   const input = { objectType, capabilities, fields: fields.value, refs, seed: run.seed, tag: run.tag };
@@ -117,15 +139,17 @@ async function created(run: Run, target: Target, refs: Refs) {
   if (!result.ok) return result.message;
   if (result.id === undefined) return 'Create did not return a record.';
   run.created.push({ objectType, id: RemoteId.parse(result.id) });
-  return { held: { ...target, id: result.id }, generated };
+  const check: Check = { step: 'create', written: generated.create, cleared: [] };
+  return { held: { ...target, id: result.id }, generated, problems: returned(target, check, result.value) };
 }
 
 /** Creates one record and checks it through every listed operation but delete. */
-export async function exercise(run: Run, target: Target, refs: Refs): Promise<LiveProblem[]> {
-  const made = await created(run, target, refs);
+export async function exercise(run: Run, target: Target): Promise<LiveProblem[]> {
+  const made = await created(run, target);
   if (typeof made === 'string') return [problem(target.objectType, 'create', made)];
   const { held, generated } = made;
-  const problems = await readBack(run, held, { step: 'create', written: generated.create, cleared: [] });
+  const read = await readBack(run, held, { step: 'create', written: generated.create, cleared: [] });
+  const problems = [...made.problems, ...read];
   const after = target.capabilities.operations.includes('update')
     ? await updated(run, held, generated)
     : { written: generated.create, problems: [] };

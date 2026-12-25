@@ -51,6 +51,20 @@ async function firstContactNames(crm: Crm): Promise<string[]> {
 }
 ```
 
+## Connectors
+
+Each connector's README says how to set it up: what to register with the vendor, the scopes, the options and the code. None is
+on npm yet.
+
+| CRM                | Setup                                                                                                         | How accounts are linked             |
+| ------------------ | ------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| Salesforce         | [`@gimble/salesforce`](https://github.com/BlueRival/gimble/blob/main/packages/salesforce/README.md#setup)     | An external client app, OAuth       |
+| HubSpot            | [`@gimble/hubspot`](https://github.com/BlueRival/gimble/blob/main/packages/hubspot/README.md#setup)           | An app with OAuth, or a service key |
+| Pipedrive          | [`@gimble/pipedrive`](https://github.com/BlueRival/gimble/blob/main/packages/pipedrive/README.md#setup)       | An app with OAuth, or an API token  |
+| Zoho CRM           | [`@gimble/zoho-crm`](https://github.com/BlueRival/gimble/blob/main/packages/zoho-crm/README.md#setup)         | A server-based client, OAuth        |
+| Dynamics 365 Sales | [`@gimble/dynamics-365`](https://github.com/BlueRival/gimble/blob/main/packages/dynamics-365/README.md#setup) | A Microsoft Entra ID app, OAuth     |
+| Freshsales         | [`@gimble/freshsales`](https://github.com/BlueRival/gimble/blob/main/packages/freshsales/README.md#setup)     | An API key                          |
+
 ## Functions
 
 | Function                            | What it does                                                         |
@@ -221,13 +235,16 @@ const opened = await app.open({ owner: 'customer-1', connectionId });
 
 - `publicUrl` is the address your server passes to `handle`. Register `<publicUrl>/callback` with the CRM as the redirect
   address. After a sign-in the browser goes to `returnTo` with `connection`, `setup` or `error` in its query.
-- `storage` keeps text in your database. Write one with the `Storage` type, and test it with `storageChecks` from
+- `storage` keeps text in your database.
+  [`@gimble/storage-postgres`](https://github.com/BlueRival/gimble/blob/main/packages/storage-postgres/README.md) does so
+  in PostgreSQL. For another database, write one with the `Storage` type, and test it with `storageChecks` from
   `@gimble/server/testkit`.
 - `keys` are `Uint8Array`s of 32 random bytes. The first encrypts and all of them decrypt. To change the key, put the new
   one first and keep the old one. Without its key a stored connection is lost, so keep the keys outside the database.
 - `target` gives the connector and options for a name, or `undefined` when that customer may not use it.
 - `handle` takes a web `Request` and the person who is signed in to your application, or `undefined` for nobody. The
   person's `owner` is the customer that the connections belong to.
+  With Express, [`@gimble/express`](https://github.com/BlueRival/gimble/blob/main/packages/express/README.md) calls it.
 
 | Request                   | What it does                                                            |
 | ------------------------- | ----------------------------------------------------------------------- |

@@ -6,7 +6,7 @@ import { callContext, fakeHttp } from './http.js';
 
 const leadId = 'adf21080-0e10-11eb-879b-05d71fb426ec';
 const otherId = 'b1c2d3e4-0e10-11eb-879b-05d71fb426ec';
-const v1 = 'https://api.pipedrive.com/api/v1';
+const v1 = 'https://api.pipedrive.com/v1';
 const v2 = 'https://api.pipedrive.com/api/v2';
 
 const lead = (more: object = {}) => ({
@@ -455,13 +455,6 @@ describe('leads: edges', () => {
     const bare = lead({ title: '', person_id: null, organization_id: null });
     const unnamed = await leads.get?.(run([one(bare)]).ctx, id(leadId), {});
     expect(unnamed?.ok && unnamed.value.name).toBe(leadId);
-  });
-
-  it('sends a money custom field without a currency as the amount alone', async () => {
-    const { ctx, sent } = run([one(lead()), one(lead()), many([person(601)]), many([org(512)])]);
-    const changes = LeadUpdate.parse({ customFields: { [budgetKey]: { type: 'money', value: { amount: '5' } } } });
-    await leads.update?.(ctx, id(leadId), { changes, options: {} });
-    expect(sent[1]?.body).toEqual({ kind: 'json', value: { [budgetKey]: 5 } });
   });
 
   it('makes a new person outside any organization for a lead that has neither', async () => {

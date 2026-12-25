@@ -90,12 +90,19 @@ describe('deals: listing', () => {
 describe('deals: listing deleted deals', () => {
   const since = Instant.parse('2026-01-01T00:00:00Z');
 
-  it('lists the deleted deals by id, every one of the last 30 days, then moves on to the archived ones', async () => {
-    const { ctx, sent } = context([page([deal(5, { status: 'deleted' })])]);
-    const got = await deals.listDeleted?.(ctx, { since });
+  it('lists the deals deleted since then with their time, then moves on to the archived ones', async () => {
+    const deletedAt = '2026-01-05T06:07:08Z';
+    const { ctx, sent } = context([page([deal(5, { status: 'deleted', update_time: deletedAt })])]);
+    const got = await deals.listDeleted?.(ctx, { since: Instant.parse('2026-01-01T00:00:00.900Z') });
     expect(sent[0]).toMatchObject({ url: base, operation: 'deal.list_deleted' });
-    expect(sent[0]?.query).toEqual({ status: 'deleted', limit: '500', sort_by: 'id', sort_direction: 'asc' });
-    expect(got).toEqual({ ok: true, value: { items: [{ id: '5' }], nextCursor: 'archived:' } });
+    expect(sent[0]?.query).toEqual({
+      status: 'deleted',
+      limit: '500',
+      sort_by: 'update_time',
+      sort_direction: 'asc',
+      updated_since: '2026-01-01T00:00:00Z',
+    });
+    expect(got).toEqual({ ok: true, value: { items: [{ id: '5', deletedAt }], nextCursor: 'archived:' } });
   });
 
   it('keeps the cursor of the vendor while there are more deleted deals that are not archived', async () => {
@@ -106,7 +113,10 @@ describe('deals: listing deleted deals', () => {
   });
 
   it('lists the deleted archived deals, and ends after their last page, which can hold none', async () => {
-    const { ctx, sent } = context([page([deal(6)], 'c3'), { success: true, data: null, additional_data: null }]);
+    const { ctx, sent } = context([
+      page([deal(6, { update_time: null })], 'c3'),
+      { success: true, data: null, additional_data: null },
+    ]);
     const first = await deals.listDeleted?.(ctx, { since, cursor: 'archived:' });
     expect(sent[0]).toMatchObject({ url: `${base}/archived`, query: { status: 'deleted' } });
     expect(sent[0]?.query).not.toHaveProperty('cursor');
@@ -146,5 +156,40 @@ describe('deals: writing', () => {
     const { ctx, sent } = context([{ success: true, data: { id: 1 } }]);
     expect(await deals.delete?.(ctx, RemoteId.parse('1'), {})).toEqual({ ok: true, value: undefined });
     expect(sent[0]).toMatchObject({ method: 'DELETE', url: `${base}/1`, operation: 'deal.delete' });
+  });
+});
+
+describe('the search of deals by name', () => {
+  const hit = (id: number, title: string) => ({ item: { id, title } });
+
+  it('searches titles exactly, then reads the deals whose title matches', async () => {
+    const found = { data: { items: [hit(1, 'Renewal'), hit(2, 'RENEWAL')] }, additional_data: { next_cursor: 'c2' } };
+    const { http, sent } = fakeHttp([
+      found,
+      { data: [{ id: 1, title: 'Renewal', status: 'open', pipeline_id: 1, stage_id: 3 }] },
+    ]);
+    const got = await deals.search?.(callContext(http), { field: 'name', value: 'Renewal', cursor: 'c1' });
+    const query = { term: 'Renewal', fields: 'title', exact_match: 'true', limit: '100', cursor: 'c1' };
+    expect(sent[0]).toMatchObject({ operation: 'deal.search', query });
+    expect(sent[1]?.query).toEqual({ ids: '1' });
+    expect(got).toMatchObject({ ok: true, value: { items: [{ id: '1' }], nextCursor: 'c2' } });
+  });
+
+  it('makes one call when nothing matches', async () => {
+    const untitled = { data: { items: [{ item: { id: 1 } }] }, additional_data: null };
+    const { http, sent } = fakeHttp([{ data: null, additional_data: null }, untitled]);
+    const query = { field: 'name', value: 'Renewal', pageSize: 5 } as const;
+    const none = { ok: true, value: { items: [] } };
+    expect(await deals.search?.(callContext(http), query)).toEqual(none);
+    expect(await deals.search?.(callContext(http), query)).toEqual(none);
+    expect(sent.map((request) => request.query?.['limit'])).toEqual(['5', '5']);
+  });
+
+  it('gives a failure, and refuses another field without a request', async () => {
+    const failed = await deals.search?.(callContext(fakeHttp([{ data: 1 }]).http), { field: 'name', value: 'A' });
+    expect(failed?.ok === false && failed.error.code).toBe('response_invalid');
+    const { http, sent } = fakeHttp([]);
+    const refused = await deals.search?.(callContext(http), { field: 'email', value: 'a@example.com' });
+    expect([refused?.ok === false && refused.error.code, sent]).toEqual(['unsupported', []]);
   });
 });
