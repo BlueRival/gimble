@@ -37,12 +37,12 @@
   },
   "@gimble/pipedrive": {
     "linesPct": 100,
-    "branchesPct": 99.22,
-    "tests": 348,
+    "branchesPct": 99.23,
+    "tests": 351,
     "testMs": 60,
     "lintProblems": 0,
     "strayFiles": 0,
-    "unpackedBytes": 1077121
+    "unpackedBytes": 1081516
   },
   "@gimble/salesforce": {
     "linesPct": 100,
