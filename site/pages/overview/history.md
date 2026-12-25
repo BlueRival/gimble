@@ -1,3 +1,7 @@
+## 0.0.163 - 2026-12-25
+
+- Internal: Pipedrive: every kind of email address and phone number is kept.
+
 ## 0.0.162 - 2026-12-25
 
 - Added: `textToHtml`, `htmlToText` and `bodyOf` for connectors whose CRM keeps text as HTML.
