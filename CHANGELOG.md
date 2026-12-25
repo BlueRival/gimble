@@ -1,5 +1,9 @@
 # Change log
 
+## 0.0.151 - 2026-12-25
+
+- Fixed: a deal keeps its stage when an update names the pipeline it is already in.
+
 ## 0.0.150 - 2026-12-25
 
 - Changed: a create, update or delete that the CRM refuses for too many requests is tried again, up to 4 times in all.
