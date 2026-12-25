@@ -265,6 +265,25 @@ describe('a request', () => {
     expect((await shown('POST', '/setups', { body: { target: 'none' } })).code).toBe('not_found');
   });
 
+  it.each(['setups', 'changes?target=crm'])(
+    'is refused by /%s when its body is too large, and read no further',
+    async (to) => {
+      const { a } = world({ input: { onChanges: vi.fn() } });
+      const chunk = new Uint8Array(300_000);
+      let sent = 0;
+      const body = new ReadableStream<Uint8Array>({
+        pull: (controller) => {
+          sent += 1;
+          controller.enqueue(chunk);
+        },
+      });
+      const headers = { origin: new URL(publicUrl).origin };
+      const request = new Request(`${publicUrl}/${to}`, { method: 'POST', headers, body, duplex: 'half' });
+      expect((await a.handle(request, pat)).status).toBe(413);
+      expect(sent).toBeLessThan(7);
+    },
+  );
+
   it('is answered when the routes are at the top of a host, without a cache', async () => {
     const top = world().server({ publicUrl: 'https://app.example.com/' });
     const got = await top.handle(new Request('https://app.example.com/connections'), pat);

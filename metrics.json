@@ -55,12 +55,12 @@
   },
   "@gimble/server": {
     "linesPct": 99.82,
-    "branchesPct": 98.36,
-    "tests": 711,
+    "branchesPct": 98.37,
+    "tests": 713,
     "testMs": 592,
     "lintProblems": 0,
     "strayFiles": 0,
-    "unpackedBytes": 3242595
+    "unpackedBytes": 3249654
   },
   "@gimble/storage-postgres": {
     "linesPct": 100,

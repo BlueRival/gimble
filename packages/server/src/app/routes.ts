@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { fail } from '../contract/outcome.js';
 import type { ErrorCode } from '../model/errors.js';
 import { parseJson } from '../runtime/parse.js';
+import { inMemory } from './body.js';
 import { listConnections } from './connections.js';
 import type { AppContext, Caller, Ended, ShownStep } from './context.js';
 import { receive } from './incoming.js';
@@ -31,6 +32,14 @@ function reply(ended: Ended<object>): Response {
   if (ended.ok) return answer(200, ended.value);
   const { code, message, retryable, issues, reference } = ended.error;
   return answer(statuses[code] ?? otherStatus, { code, message, retryable, issues, reference });
+}
+
+const tooLarge = fail('validation_failed', 'The body of this request is too large.');
+
+/** Reads the body, once it is known that the request may be sent, and runs `next` with the request. */
+async function withBody(request: Request, next: (request: Request) => Promise<Response>): Promise<Response> {
+  const read = await inMemory(request);
+  return read === undefined ? answer(413, tooLarge.error) : next(read);
 }
 
 /** One request, once it is known who sends it and that it comes from the application's own pages. */
@@ -119,10 +128,10 @@ const isReport = ({ input }: AppContext, method: string, path: string) =>
 export async function handle(ctx: AppContext, request: Request, caller: Caller | undefined): Promise<Response> {
   const { own, path, query } = placeOf(ctx, request);
   const { method } = request;
-  if (isReport(ctx, method, path)) return receive(ctx, request);
+  if (isReport(ctx, method, path)) return withBody(request, async (read) => receive(ctx, read));
   const matched = find(method, path);
   if (matched === undefined) return reply(noRoute);
   if (caller === undefined) return matched.run === cameBack ? back(ctx, noCaller) : reply(noCaller);
   if (method !== 'GET' && request.headers.get('origin') !== own.origin) return reply(otherSite);
-  return matched.run({ ctx, caller, request, query, id: matched.id });
+  return withBody(request, async (read) => matched.run({ ctx, caller, request: read, query, id: matched.id }));
 }
