@@ -1,5 +1,9 @@
 # Change log
 
+## 0.0.166 - 2026-12-25
+
+- Internal: HubSpot: the recipients of emails are read.
+
 ## 0.0.165 - 2026-12-25
 
 - Internal: Pipedrive: custom fields of leads keep multiple choices and money, and contacts list their email and phone fields as unified ones.

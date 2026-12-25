@@ -348,11 +348,11 @@ ContactId, IsPrimary FROM OpportunityContactRoles)`, the primary contact first; 
     `hs_email_direction` `EMAIL` is `outbound` and `INCOMING_EMAIL` is `inbound`; `FORWARDED_EMAIL` and any other value
     are not read. `direction` is not clearable: HubSpot refuses an email without one. `from`, `to` and `cc` are `create_only` and not clearable: the docs set them through the one
     `hs_email_headers` value (`from`, `to`, `cc`, `bcc`, each address an object with `email`), which a write sends whole
-    when any of the three is given. `from` is read from `hs_email_from_email`. `to` and `cc` are unreadable: the docs do
-    not say how `hs_email_to_email` lists several recipients, and no property holds the copied recipients. The field
-    definitions name `hs_email_headers` as backing `from`, because core makes a field whose backing properties are all
-    read-only unwritable, and `from` is also read from the read-only `hs_email_from_email`; `hs_email_to_email` backs
-    no field and is a read-only custom field. `hs_email_status` and the other email properties are custom fields of
+    when any of the three is given. `from` is read from `hs_email_from_email`. `to` and `cc` are read from
+    `hs_email_to_email` and `hs_email_cc_email`, which join the addresses with semicolons, in lower case and each once
+    (settled 2026-12-24). The field definitions name `hs_email_headers` as backing `from`, and the two recipient
+    properties as writable although HubSpot marks them read-only, because it works them out from the headers and core
+    makes a field whose backing properties are all read-only unwritable. `hs_email_status` and the other email properties are custom fields of
     the account. Links to contacts, companies and deals (type ids 198, 186, 210), not to leads: the
     vendor's list of association types has none from an email to a lead.
   - Requests ask for every property key of the object from the field cache, because the vendor returns only a default

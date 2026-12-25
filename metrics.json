@@ -29,11 +29,11 @@
   "@gimble/hubspot": {
     "linesPct": 100,
     "branchesPct": 97.22,
-    "tests": 327,
+    "tests": 328,
     "testMs": 273,
     "lintProblems": 0,
     "strayFiles": 0,
-    "unpackedBytes": 1065865
+    "unpackedBytes": 1065572
   },
   "@gimble/pipedrive": {
     "linesPct": 100,
@@ -55,12 +55,12 @@
   },
   "@gimble/server": {
     "linesPct": 99.82,
-    "branchesPct": 98.38,
-    "tests": 723,
+    "branchesPct": 98.39,
+    "tests": 724,
     "testMs": 592,
     "lintProblems": 0,
     "strayFiles": 0,
-    "unpackedBytes": 3265398
+    "unpackedBytes": 3265851
   },
   "@gimble/storage-postgres": {
     "linesPct": 100,
