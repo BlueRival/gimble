@@ -101,8 +101,12 @@ describe('checkConnector', () => {
 
   it('reports a limit rule for a kind of credentials that no grant type gives', () => {
     const rule = { kind: 'rate', scope: 'grant', limit: 20, windowMs: 2000, credentialKinds: ['api_key'] } as const;
+    const everyKind = { kind: 'concurrency', scope: 'tenant', limit: 5 } as const;
     const auth = { ...signIn, apply };
-    const oauthOnly = mockConnector({ manifest: { grantTypes: ['authorization_code'], limits: [rule] }, auth });
+    const oauthOnly = mockConnector({
+      manifest: { grantTypes: ['authorization_code'], limits: [everyKind, rule] },
+      auth,
+    });
     expect(checkConnector(oauthOnly, {})).toEqual([
       {
         check: 'limits',

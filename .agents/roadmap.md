@@ -50,12 +50,15 @@ live suite included.
   record passes the unified write schema and its field definitions for 1000 seeds, and one seed always gives the same
   values.
 
+The connectors of M5 to M10 are in repositories of their own (`connectors.md`). "Its decisions" below is the file
+`.agents/decisions.md` there.
+
 ## M5. HubSpot connector
 
-- Do: everything in `connectors.md` for HubSpot.
+- Do: everything in its decisions.
 - Done when: the contract suite passes with doc-sample fixtures; `runLiveSuite` against a developer test account passes
   for every declared operation, including a custom field of every type the vendor has; unsettled items are settled and
-  recorded in `connectors.md`.
+  recorded in its decisions.
 - Needs first: a HubSpot developer account, app and test account (owner).
 
 ## M6. Salesforce connector
@@ -79,7 +82,7 @@ live suite included.
 ## M10. Freshsales connector
 
 - Same shape for Freshsales. Needs a Freshsales trial account (owner). Settle the Unsettled list of
-  `connectors.md` section 6 with real calls first, and record each answer there before the code depends on it.
+  its decisions with real calls first, and record each answer there before the code depends on it.
 
 ## M11. Webhooks
 

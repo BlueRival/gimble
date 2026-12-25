@@ -83,6 +83,21 @@ describe('concurrency limits', () => {
     releaseSecond?.();
     await third;
   });
+
+  test('one place given back lets one more in, not everyone', async () => {
+    const { started, ask } = asking(createLimiter({ clock: fakeClock() }));
+    const release = await ask('first', [atOnce('a', 2)]);
+    const releaseSecond = await ask('second', [atOnce('a', 2)]);
+    const third = ask('third', [atOnce('a', 2)]);
+    const fourth = ask('fourth', [atOnce('a', 2)]);
+
+    release?.();
+    await third;
+    expect(started).toEqual(['first', 'second', 'third']);
+
+    releaseSecond?.();
+    await fourth;
+  });
 });
 
 describe('waiting', () => {
