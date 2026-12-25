@@ -1,5 +1,10 @@
 # Change log
 
+## 0.0.146 - 2026-12-25
+
+- Changed: the live suite of the testkit compares the records that create and update return, and writes only what the connection allows.
+- Internal: the HubSpot connector passes the live suite against a real account.
+
 ## 0.0.145 - 2026-12-25
 
 - The README lists the connectors and links to how each is set up.
