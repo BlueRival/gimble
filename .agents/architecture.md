@@ -4,17 +4,18 @@
 
 npm workspaces in one repo. Each package is versioned and published on its own.
 
-| Package                | Folder                  | Contents                                                                                                                                                                                           |
-| ---------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@gimble/server`       | `packages/server`       | Unified model (schemas and types), runtime (setup, connections, auth coordination, HTTP, limits, retries, pagination), field metadata and custom field conversion. Runtime dependency: `zod` only. |
-| `gimble`               | `packages/gimble`       | No code. Passes on everything `@gimble/server` exports, at the same version.                                                                                                                       |
-| `@gimble/salesforce`   | `packages/salesforce`   | Connector for Salesforce Sales Cloud (REST API).                                                                                                                                                   |
-| `@gimble/hubspot`      | `packages/hubspot`      | Connector for HubSpot CRM.                                                                                                                                                                         |
-| `@gimble/dynamics-365` | `packages/dynamics-365` | Connector for Microsoft Dynamics 365 Sales (Dataverse Web API).                                                                                                                                    |
-| `@gimble/pipedrive`    | `packages/pipedrive`    | Connector for Pipedrive.                                                                                                                                                                           |
-| `@gimble/zoho-crm`     | `packages/zoho-crm`     | Connector for Zoho CRM.                                                                                                                                                                            |
-| `@gimble/freshsales`   | `packages/freshsales`   | Connector for Freshsales (Freshworks CRM).                                                                                                                                                         |
-| `@gimble/express`      | `packages/express`      | Connects the routes of `createApp` (section 10) to Express.                                                                                                                                        |
+| Package                    | Folder                      | Contents                                                                                                                                                                                           |
+| -------------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@gimble/server`           | `packages/server`           | Unified model (schemas and types), runtime (setup, connections, auth coordination, HTTP, limits, retries, pagination), field metadata and custom field conversion. Runtime dependency: `zod` only. |
+| `gimble`                   | `packages/gimble`           | No code. Passes on everything `@gimble/server` exports, at the same version.                                                                                                                       |
+| `@gimble/salesforce`       | `packages/salesforce`       | Connector for Salesforce Sales Cloud (REST API).                                                                                                                                                   |
+| `@gimble/hubspot`          | `packages/hubspot`          | Connector for HubSpot CRM.                                                                                                                                                                         |
+| `@gimble/dynamics-365`     | `packages/dynamics-365`     | Connector for Microsoft Dynamics 365 Sales (Dataverse Web API).                                                                                                                                    |
+| `@gimble/pipedrive`        | `packages/pipedrive`        | Connector for Pipedrive.                                                                                                                                                                           |
+| `@gimble/zoho-crm`         | `packages/zoho-crm`         | Connector for Zoho CRM.                                                                                                                                                                            |
+| `@gimble/freshsales`       | `packages/freshsales`       | Connector for Freshsales (Freshworks CRM).                                                                                                                                                         |
+| `@gimble/express`          | `packages/express`          | Connects the routes of `createApp` (section 10) to Express.                                                                                                                                        |
+| `@gimble/storage-postgres` | `packages/storage-postgres` | Keeps the entries of `createApp` (section 10) in PostgreSQL.                                                                                                                                       |
 
 Connectors depend on `@gimble/server` as a peer dependency, so a host has one copy of core and of zod.
 
@@ -602,6 +603,9 @@ There are three parts, and the outer two do not know each other:
 - A package for a database implements `Storage`: `insert`, `read`, `change`, `list` and `due`. It sees a collection, an
   id, an owner, encrypted text and a time, and never what they mean. `change` runs its work alone on one key in every
   process and at most once. `storageChecks` of the testkit has one check for each rule.
+  `@gimble/storage-postgres` runs `change` in a transaction that locks the row (`SELECT ... FOR UPDATE`) and closes the
+  connection when anything fails, which undoes the transaction. The application makes the table, from `createTable()`, and
+  passes its own `pg` pool. Each `change` holds one connection of the pool while a CRM answers.
 
 Routes, under `publicUrl`:
 

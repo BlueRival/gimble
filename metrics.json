@@ -60,7 +60,16 @@
     "testMs": 592,
     "lintProblems": 0,
     "strayFiles": 0,
-    "unpackedBytes": 3242103
+    "unpackedBytes": 3242595
+  },
+  "@gimble/storage-postgres": {
+    "linesPct": 100,
+    "branchesPct": 100,
+    "tests": 8,
+    "testMs": 3,
+    "lintProblems": 0,
+    "strayFiles": 0,
+    "unpackedBytes": 29174
   },
   "@gimble/zoho-crm": {
     "linesPct": 99.78,

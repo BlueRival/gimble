@@ -235,7 +235,9 @@ const opened = await app.open({ owner: 'customer-1', connectionId });
 
 - `publicUrl` is the address your server passes to `handle`. Register `<publicUrl>/callback` with the CRM as the redirect
   address. After a sign-in the browser goes to `returnTo` with `connection`, `setup` or `error` in its query.
-- `storage` keeps text in your database. Write one with the `Storage` type, and test it with `storageChecks` from
+- `storage` keeps text in your database.
+  [`@gimble/storage-postgres`](https://github.com/BlueRival/gimble/blob/main/packages/storage-postgres/README.md) does so
+  in PostgreSQL. For another database, write one with the `Storage` type, and test it with `storageChecks` from
   `@gimble/server/testkit`.
 - `keys` are `Uint8Array`s of 32 random bytes. The first encrypts and all of them decrypt. To change the key, put the new
   one first and keep the old one. Without its key a stored connection is lost, so keep the keys outside the database.
