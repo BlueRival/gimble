@@ -1,7 +1,6 @@
 ## Read contacts from a CRM
 
-This program links a HubSpot account with a service key and prints its first contacts. For another CRM, change the
-connector and the answer to the sign-in form. The code that reads the contacts stays the same.
+This program uses a service key to connect to HubSpot, then prints the names of the first two contacts. For another CRM, change the connector and what you enter on the sign-in form. The code that reads the contacts stays the same.
 
 ```javascript Example of gimble
 import { hubspot } from '@gimble/hubspot';
