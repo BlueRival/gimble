@@ -25,8 +25,10 @@ needs.
 
 ## Where it stands
 
-The library is on npm. No connector is released yet. Connectors for HubSpot,
-Pipedrive, Salesforce, Zoho CRM, Dynamics 365 Sales and Freshsales are in development. An example comes with the first
-connector.
+The library and its connectors for HubSpot and Pipedrive are on npm as early previews, at version 0.0.x, and their
+interface will change. Both connectors are tested against test accounts.
+
+Connectors for Salesforce, Zoho CRM, Dynamics 365 Sales and Freshsales are written, but not released: they have not run
+against a real account yet.
 
 [Read the documentation](https://github.com/BlueRival/gimble#readme)
