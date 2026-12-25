@@ -1,5 +1,9 @@
 # Change log
 
+## 0.0.150 - 2026-12-25
+
+- Changed: a create, update or delete that the CRM refuses for too many requests is tried again, up to 4 times in all.
+
 ## 0.0.149 - 2026-12-25
 
 - Internal: HubSpot has more fields of deals, contacts, tasks and leads, reads bodies as plain text, and names the record a duplicate is of.
