@@ -365,7 +365,11 @@ ContactId, IsPrimary FROM OpportunityContactRoles)`, the primary contact first; 
 - Deletes: `archived=true` lists, filtered by `archivedAt` at or after `since`. The vendor has no filter on that time
   and does not state the order, so `listDeleted` reads every archived record, 100 per page, and a page can be empty
   with a next one. A record without a readable `archivedAt` is kept, without `deletedAt`. How long archived records
-  stay listed is unsettled, so `deletedWindowDays` is absent. `mergedInto` is unsettled.
+  stay listed is unsettled, so `deletedWindowDays` is absent. After the archived records come the merged ones, for
+  contacts, companies and deals, the objects HubSpot merges: a search for records that have `hs_merged_object_ids` and
+  changed at or after `since`, each id in it a deletion with `mergedInto` and without `deletedAt`. The archived list
+  does not hold those ids. HubSpot gives no time of a merge, so an earlier merge comes again when the record that is
+  left changes; the host's delete of an id that is gone changes nothing.
 - Search: vendor filters narrow the results, then the connector keeps only exact matches. The vendor's string filters
   ignore case, so its result can hold more than an exact match. Company `domain`: `IN` on the normalized domain with
   and without `www.`, then the normalized domains compared. Names: `EQ` on the trimmed name, then the trimmed names
@@ -395,7 +399,9 @@ ContactId, IsPrimary FROM OpportunityContactRoles)`, the primary contact first; 
   `hs_merged_object_ids` of the new one lists the old ids, joined with semicolons. The other email address goes to
   `hs_additional_emails`. The owners `email` filter ignores case, and its list takes a `limit` of at most 500. `IN` on
   `domain` ignores case. A new company was found by search after 5 seconds and not after 2. A meeting without an owner is
-  refused.
+  refused. `hs_additional_emails` joins addresses with semicolons, and so do `hs_email_to_email` and
+  `hs_email_cc_email`. The batch association read gives `toObjectId` as a number (text is accepted too). An email's
+  association to a lead has type id 599. Leads and tasks cannot be merged.
 - Limits: the manifest carries the limits of a marketplace app, `rate` 110 per 10 seconds per tenant, and `rate` 5 per
   second per tenant for the `<object>.search` operations only. A private app has lower limits by plan (100 per 10
   seconds on Free and Starter, and a daily quota of 250,000); the README tells its operator to set `limitsOverride`.
@@ -405,12 +411,9 @@ ContactId, IsPrimary FROM OpportunityContactRoles)`, the primary contact first; 
   `rate_limited`. `423 Locked` retries after 2 seconds. `477` (account moving data centers) is `unavailable` with its
   `Retry-After`. `403` with missing scopes is `permission_denied`.
 - Unsettled: refresh token lifetime and rotation; PKCE; which pipeline is the default one when none has the id
-  `default`; how long archived records are listed; whether the archived list shows merged records, for
-  `mergedInto`; the URL length limit when every
-  property is requested (fall back to batch read if it is too short); the private app tier limits by plan; how several
-  addresses are joined in `hs_additional_emails`; whether the batch association read gives `toObjectId` as text or as a number (the reference and
-  the guide differ; both are accepted); how `hs_email_to_email` lists several recipients; whether an account without leads refuses the list of leads and an activity's links to leads, and with which
-  status; the type id of an email's association to a lead; which owner fields hold a queue's name; how a converted lead can be told apart; whether the companies scopes are enough for every lead endpoint in practice.
+  `default`; how long archived records are listed; the URL length limit when every
+  property is requested (fall back to batch read if it is too short); the private app tier limits by plan; whether an account without leads refuses the list of leads and an activity's links to leads, and with which
+  status; which owner fields hold a queue's name; how a converted lead can be told apart; whether the companies scopes are enough for every lead endpoint in practice.
 
 - Changes: proof `app`, with version 3 of the request signature and `clientSecret`; without it the connector reports no
   changes. The operator subscribes once in the app's webhook settings, so `watch` sends nothing. Both the classic events
