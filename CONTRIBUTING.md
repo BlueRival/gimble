@@ -16,7 +16,7 @@ You need the Node.js version in `.nvmrc`.
 | ----------------------- | --------------------------------------------------------------------------------------------------------------- |
 | `npm ci`                | Installs the dependencies into the repository.                                                                  |
 | `npm run build`         | Builds every package: ESM, CommonJS and declarations.                                                           |
-| `npm test`              | Runs the unit and contract tests of every package.                                                              |
+| `npm test`              | Runs the unit and contract tests of every package. Run `npm run build` first.                                   |
 | `npm run lint`          | Runs oxlint and the type check.                                                                                 |
 | `npm run check:package` | Checks every built package and the `examples/` projects.                                                        |
 | `npm run metrics`       | Measures coverage, test count, test time, lint problems and stray files, and compares them with `metrics.json`. |

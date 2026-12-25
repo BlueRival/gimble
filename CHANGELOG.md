@@ -1,5 +1,9 @@
 # Change log
 
+## 0.0.171 - 2026-12-25
+
+- Internal: the release builds the packages before it tests them.
+
 ## 0.0.170 - 2026-12-25
 
 - Documentation: the HubSpot and Pipedrive connectors are on npm, and the website shows an example that reads contacts.
