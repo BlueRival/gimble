@@ -16,6 +16,9 @@ badges:
   - text: Security
     picture: https://github.com/BlueRival/gimble/actions/workflows/security.yml/badge.svg?branch=main
     href: https://github.com/BlueRival/gimble/actions/workflows/security.yml
+  - text: Quality Gate Status
+    picture: https://sonarqube.us/api/project_badges/measure?project=BlueRival_gimble2&metric=alert_status
+    href: https://sonarqube.us/summary/new_code?id=BlueRival_gimble2
   - text: OpenSSF Scorecard
     picture: https://api.securityscorecards.dev/projects/github.com/BlueRival/gimble/badge
     href: https://scorecard.dev/viewer/?uri=github.com/BlueRival/gimble
