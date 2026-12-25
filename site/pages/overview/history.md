@@ -1,3 +1,7 @@
+## 0.0.143 - 2026-12-25
+
+- Internal: the Salesforce, Zoho CRM, Dynamics 365 Sales and Pipedrive connectors search users by email and deals by name, and the Salesforce connector searches contacts and leads by email.
+
 ## 0.0.142 - 2026-12-25
 
 - Internal: the HubSpot connector reads and writes deals, and reads pipelines.
