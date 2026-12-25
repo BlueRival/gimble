@@ -1,3 +1,7 @@
+## 0.0.174 - 2026-12-25
+
+- Internal: the working rules name the place of the issues about each connector.
+
 ## 0.0.173 - 2026-12-25
 
 - Internal: each CRM connector now has its own repository.
