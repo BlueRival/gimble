@@ -1,5 +1,9 @@
 # Change log
 
+## 0.0.177 - 2026-12-25
+
+- Internal: rewritten text on the website pages.
+
 ## 0.0.176 - 2026-12-25
 
 - Internal: the release scripts can read a package at the root of the repository.
