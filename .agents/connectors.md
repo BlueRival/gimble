@@ -528,8 +528,8 @@ ContactId, IsPrimary FROM OpportunityContactRoles)`, the primary contact first; 
   `modifiedSince` is `best_effort` as for notes. Notes have no documented filter: `modifiedSince: none`.
 - Deletes: deleted records are kept 30 days. Only deals can be listed deleted (`status=deleted`), so only deal
   declares `listDeleted`; the others learn of deletes from webhooks (M11). `mergedInto` is not available from lists
-  (webhooks carry it). The docs do not say whether a delete changes `update_time`, so every deleted deal is listed,
-  without `deletedAt`, from `deals` and then `deals/archived`.
+  (webhooks carry it). A delete sets `update_time`, for archived deals too (settled 2026-12-24), so the list takes
+  `updated_since` and gives `update_time` as `deletedAt`, from `deals` and then `deals/archived`.
 - Search: the vendor search endpoints with `exact_match`: persons by email, phone and name; organizations by name; leads
   and deals by title, the unified `name`; users by email with `GET /users/find` (version 1), active ones only. Name matches keep only exact ones, case included. Phone matches are then filtered by
   core's normalizer. A lead hit carries only the id and title, and leads have no list by ids, so each hit is read with
