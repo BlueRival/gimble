@@ -1,5 +1,9 @@
 # Change log
 
+## 0.0.149 - 2026-12-25
+
+- Internal: HubSpot has more fields of deals, contacts, tasks and leads, reads bodies as plain text, and names the record a duplicate is of.
+
 ## 0.0.148 - 2026-12-25
 
 - Internal: the HubSpot connector empties fields the way HubSpot takes it.
