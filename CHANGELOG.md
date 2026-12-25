@@ -1,5 +1,9 @@
 # Change log
 
+## 0.0.138 - 2026-12-24
+
+- Added: `app.options` in `@gimble/server/app`, for customers that bring a client id of their own.
+
 ## 0.0.137 - 2026-12-24
 
 - Added: `@gimble/server/app`, optional sign-in routes and stored connections for an application's server.
