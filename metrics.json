@@ -28,12 +28,12 @@
   },
   "@gimble/hubspot": {
     "linesPct": 100,
-    "branchesPct": 96.86,
-    "tests": 334,
+    "branchesPct": 97.22,
+    "tests": 327,
     "testMs": 273,
     "lintProblems": 0,
     "strayFiles": 0,
-    "unpackedBytes": 1075540
+    "unpackedBytes": 1065865
   },
   "@gimble/pipedrive": {
     "linesPct": 100,
@@ -42,7 +42,7 @@
     "testMs": 60,
     "lintProblems": 0,
     "strayFiles": 0,
-    "unpackedBytes": 1073175
+    "unpackedBytes": 1074876
   },
   "@gimble/salesforce": {
     "linesPct": 100,
@@ -55,12 +55,12 @@
   },
   "@gimble/server": {
     "linesPct": 99.82,
-    "branchesPct": 98.37,
-    "tests": 715,
+    "branchesPct": 98.38,
+    "tests": 723,
     "testMs": 592,
     "lintProblems": 0,
     "strayFiles": 0,
-    "unpackedBytes": 3251451
+    "unpackedBytes": 3265398
   },
   "@gimble/storage-postgres": {
     "linesPct": 100,

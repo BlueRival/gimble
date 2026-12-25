@@ -280,6 +280,8 @@ Rules for handlers:
   `optimisticConcurrency` is false, core rejects the call with `unsupported` before calling the handler.
 - `search` returns only exact matches by the rules in architecture 5.1. Core's `fields/` exports the normalizers
   (`normalizeEmail`, `phoneDigits`, `normalizeDomain`, `normalizeName`) so every connector filters the same way.
+- A connector whose vendor keeps a body as HTML uses core's `textToHtml` to send `body`, and `bodyOf` to read `body` and
+  `bodyHtml`, so a plain body is the same text in every CRM.
 
 ## 5. Call context
 

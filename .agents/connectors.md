@@ -307,7 +307,7 @@ ContactId, IsPrimary FROM OpportunityContactRoles)`, the primary contact first; 
     meetings. A read of the links to leads that is refused for a missing permission counts as no links. `narrow` also asks for one email: a key without
     `sales-email-read` gets 403, and the connection then has no emails. No engagement
     has a search field, so none has `search`.
-  - Bodies of notes, tasks, calls and meetings (`map/body.ts`): HubSpot keeps HTML (settled 2026-12-24: `a < b` came back
+  - Bodies of notes, tasks, calls and meetings (core's `fields/html.ts`): HubSpot keeps HTML (settled 2026-12-24: `a < b` came back
     as `a &lt; b`). `body` is sent with `&`, `<` and `>` escaped and new lines as `<br>`. It is read with the tags taken
     out, a new line where a block, a list item or a `<br>` ends, and the characters decoded. `bodyHtml` is the property as
     HubSpot gives it, read only.
@@ -499,7 +499,8 @@ ContactId, IsPrimary FROM OpportunityContactRoles)`, the primary contact first; 
     other type (task, deadline, email, lunch, custom types) is task. The vendor has no filter by type, so each list
     reads every activity and keeps those of its own kind; a page may come back short. A get or write of an id of
     another kind, or of a deleted activity, is `not_found`, so an update or delete reads the activity first. A create
-    sends the type key `task`, `call` or `meeting`. `note` is `body`; `participants` (else `person_id`), `org_id`,
+    sends the type key `task`, `call` or `meeting`. `note` is HTML (settled 2026-12-24), so it is `body` and `bodyHtml` as
+    for notes; `participants` (else `person_id`), `org_id`,
     `deal_id` and `lead_id` are `links`, at most one company, deal and lead. `due_date` and `due_time` are read as UTC
     and written in whole minutes: task, call and meeting declare `timePrecision: 'minute'`, so core refuses another
     moment; the connector refuses a `duration` that is not whole minutes or is
@@ -514,7 +515,8 @@ ContactId, IsPrimary FROM OpportunityContactRoles)`, the primary contact first; 
   - note: `notes` (version 1 only), offset pages: the cursor is `next_start`, sorted by `id` (or by `update_time` with
     `updated_since` in whole seconds, so `modifiedSince` is `best_effort`: a note changed during the scan moves to the
     end and can push another past the offset). Inactive notes (`active_flag` false) are left out of lists and a get of
-    one is `not_found`. `content` is `bodyHtml`, `user_id` is `ownerId`; there is no subject and no plain body.
+    one is `not_found`. `content` is HTML: `body` is sent and read as for HubSpot, and
+    `bodyHtml` is read only. `user_id` is `ownerId`; there is no subject.
     `person_id`, `org_id`, `deal_id` and `lead_id` are `links`, at most one of each, written only on create because
     clearing one with `null` is undocumented. An update is a `PUT` of the given fields, without a read first. No custom
     fields; `fields.list` is empty. A delete is `permanent`.
@@ -556,26 +558,26 @@ ContactId, IsPrimary FROM OpportunityContactRoles)`, the primary contact first; 
   `plan_restricted`. `410` is `not_found`. `429` is `rate_limited`, or `quota_exhausted` when the window header still
   shows requests left. A `403` with an HTML body after repeated `429`s is `rate_limited`. A `403` for an entity limit
   is `rejected`.
-- Unsettled: how a daily budget `429` differs from a burst `429`; PKCE; the fields of the current-user
-  endpoint (company id, currency, time zone); duplicate detection and its error; the error for a write to a
-  contact-sync-only person field; whether `pipelines` and `stages` list deleted ones;
-  listing deleted persons, organizations and activities; the mailbox API for
-  email; deal participants; the field codes in `activityFields`; whether an activity `note` is HTML; attendee status
-  values besides `accepted` and `noreply`, and which ones a write takes; that `due_time` is UTC in version 2 (stated
-  for version 1 only); that the type keys `task`, `call` and `meeting` exist in every account; the most notes per page;
-  whether a note link can be cleared with `null`; whether a deleted note can be recovered; what `noteFields` returns,
-  and whether a note can have custom fields; the shape of lead custom field values in version 1 (top-level keys, money
-  with `<key>_currency`, inferred from the deal fields); the most leads per page; whether a deleted lead can be
-  recovered; whether a lead's `update_time` changes when it is converted; whether a lead's title should follow a name
-  change; whether a converted deal takes the lead's title, owner, person and organization (the docs state it only for
-  `expected_close_date`); how long a conversion takes.
+- Settled on 2026-12-24 against a sandbox: the current-user endpoint gives `company_id`, `default_currency` and
+  `timezone_name` of the user. Two persons can have the same email address: nothing is refused as a duplicate. A write of
+  `job_title` is a `403` ("Contact sync fields are not allowed") without contact sync. The lists of pipelines and stages
+  leave deleted ones out. `status=deleted` is refused for persons, organizations and activities. An attendee's status
+  can be `accepted`, `declined`, `tentative`, `noreply` or `needsAction`, in a write too. Version 1 and version 2 give the
+  same `due_time`, so it is UTC. A page of notes or leads holds 500 at most; a larger `limit` gives 500. `null` takes a
+  link off a note. A deleted note is still given by a get, with `active_flag` false, and a `PUT` of `active_flag` true
+  brings it back; a deleted lead is gone. Notes have no custom fields. A conversion took one second, and the deal takes
+  the lead's title, owner, person, organization, value and close date. A get of a lead right after its conversion is
+  `not_found`.
+- Unsettled: how a daily budget `429` differs from a burst `429`; PKCE; the mailbox API for email; that the type keys
+  `task`, `call` and `meeting` exist in every account; the shape of lead custom field values in version 1 (top-level
+  keys, money with `<key>_currency`, inferred from the deal fields); whether a lead's title should follow a name change.
 
 - Changes: proof `watch`, with version 2 webhooks and basic auth, whose password is the secret of the watch. One webhook
   for each entity: tasks, calls and meetings share `activity`, and pipelines need `pipeline` and `stage`. A stage that
   changes is an update of its pipeline. An activity whose type becomes another kind is `deleted` as the old kind and
   `created` as the new one. A delete with `merged_to_id` is `merged`.
-- Unsettled for changes: whether the address keeps its query, which holds the id of the watch; the scope that
-  managing webhooks needs (the API definition names `admin`); whether a delete of a merged record always carries
+- The address of a webhook keeps its query, which holds the id of the watch (settled 2026-12-24).
+- Unsettled for changes: the scope that managing webhooks needs (the API definition names `admin`); whether a delete of a merged record always carries
   `merged_to_id`; what a restore sends; whether converting a lead sends a delete; the format of `meta.timestamp` (the
   guide says 10 characters, its samples hold RFC 3339; anything else gives no `at`).
 
