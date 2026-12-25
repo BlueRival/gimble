@@ -4,6 +4,7 @@
 import { parse } from 'yaml';
 import { z } from 'zod';
 import { emailSubjectFaults, markupFaults, wordingFaults } from './page-text.mjs';
+import { packageFaults } from './site-packages.mjs';
 import { softenedFaults } from './softened.mjs';
 
 const line = z.string().min(1);
@@ -65,11 +66,21 @@ const projectFields = {
   badges: z.array(badge).min(1).optional(),
   ...loads,
 };
+const npmName = z.string().regex(/^(@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/, 'the name of an npm package');
+const furtherPackage = z.strictObject({
+  package: npmName,
+  use: line,
+  page: pageName,
+  repository: httpsAddress.optional(),
+  requirements: z.record(line, line).optional(),
+});
 const npmPackage = z.strictObject({
   ...projectFields,
   type: z.literal('npm-package'),
   package: line.optional(),
   install_with: z.array(line).min(1).optional(),
+  packages: z.array(furtherPackage).min(1).optional(),
+  needs_package: z.boolean().optional(),
 });
 const osPackage = z.strictObject({
   ...projectFields,
@@ -274,6 +285,7 @@ export const siteFaults = (files) => {
       : [];
   return [
     ...projectProblems,
+    ...(projectProblems.length === 0 ? packageFaults(parse(project), (page) => typeOf(files, page)) : []),
     ...unknownFiles(files),
     ...missing,
     ...noOverview,

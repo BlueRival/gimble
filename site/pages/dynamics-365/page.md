@@ -14,5 +14,5 @@ checks against a Dynamics 365 Sales test environment.
 
 ## Read more
 
-[The connector's README](https://github.com/BlueRival/gimble/blob/main/packages/dynamics-365/README.md) lists every
+[The connector's README](https://github.com/BlueRival/gimble-dynamics-365-connector#readme) lists every
 object and field, the sign-in, the request limits, and what is not yet checked against a real environment.

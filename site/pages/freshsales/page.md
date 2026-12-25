@@ -13,5 +13,5 @@ connector checks against a Freshsales test account.
 
 ## Read more
 
-[The connector's README](https://github.com/BlueRival/gimble/blob/main/packages/freshsales/README.md) lists every
+[The connector's README](https://github.com/BlueRival/gimble-freshsales-connector#readme) lists every
 object and field, the sign-in, the request limits, and what is not yet checked against a real account.
