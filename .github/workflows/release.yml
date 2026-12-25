@@ -118,6 +118,8 @@ jobs:
           fi
       - run: npm ci
       - run: npm run lint
+      # The test of the website's example loads the packages as a user does.
+      - run: npm run build
       - run: npm test
       - run: npm run check:package
       - name: Pack the packages
