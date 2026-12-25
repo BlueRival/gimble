@@ -131,13 +131,13 @@ export function comparable(input: JsonObject): JsonObject {
 }
 
 /**
- * What a won or lost deal gives back: the outcome, for a CRM that keeps the real stage beside it, and the day it was
- * closed instead of the close date that was written.
+ * What a won or lost deal gives back: the outcome, for a CRM that keeps the real stage beside it. The CRM may set the
+ * day it was closed and its probability itself, so what was written of those is not compared.
  */
 export function closedDeal(written: JsonObject, { pipelines }: Refs): JsonObject {
   const stage = pipelines.flatMap(({ stages }) => stages).find(({ id }) => id === written['stageId']);
   if (stage === undefined || stage.outcome === 'open') return written;
-  const { stageId: _stage, closeDate: _date, ...rest } = written;
+  const { stageId: _stage, closeDate: _date, probability: _probability, ...rest } = written;
   return { ...rest, outcome: stage.outcome };
 }
 
@@ -156,8 +156,8 @@ export function afterUpdate(created: JsonObject, { changes, clear }: Generated['
   const merged = withCustom({ ...created, ...changes }, Object.fromEntries(kept));
   // The status of a task decides whether it is done, and only the CRM knows how.
   const unknown = 'taskStatus' in changes && !('done' in changes) ? ['done'] : [];
-  // A lost reason goes with the lost stage it was given for.
-  const dropped = 'stageId' in changes && !('lostReason' in changes) ? ['lostReason'] : [];
+  // A CRM may drop a lost reason when a deal leaves its stage, and give it the probability of the new one.
+  const dropped = 'stageId' in changes ? ['lostReason', 'probability'].filter((name) => !(name in changes)) : [];
   const gone = [...clear, ...unknown, ...dropped];
   const expected = Object.fromEntries(Object.entries(merged).filter(([name]) => !gone.includes(name)));
   const emptied = changed.filter(([, value]) => isClear(value)).map(([key]) => `customFields.${key}`);

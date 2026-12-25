@@ -19,12 +19,12 @@
   },
   "@gimble/hubspot": {
     "linesPct": 100,
-    "branchesPct": 96.52,
-    "tests": 296,
+    "branchesPct": 96.73,
+    "tests": 318,
     "testMs": 273,
     "lintProblems": 0,
     "strayFiles": 0,
-    "unpackedBytes": 1028150
+    "unpackedBytes": 1073835
   },
   "@gimble/pipedrive": {
     "linesPct": 100,
@@ -51,7 +51,7 @@
     "testMs": 592,
     "lintProblems": 0,
     "strayFiles": 0,
-    "unpackedBytes": 3222357
+    "unpackedBytes": 3223973
   },
   "@gimble/zoho-crm": {
     "linesPct": 99.78,

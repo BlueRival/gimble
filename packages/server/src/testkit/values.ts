@@ -88,12 +88,16 @@ function fill(ctx: Context, max: number): string {
     .join('')}x`;
 }
 
+/** Characters that mean something in HTML, which a CRM that keeps HTML has to give back as they were. */
+const special = ' If a < b & c > d.';
+
 /** Text of one of three lengths: a few words, a sentence, or the most the field holds. */
 export function text(ctx: Context): string {
   const max = lengthOf(ctx);
   const kind = ctx.random.int(3);
-  if (kind === 0) return fit(`${ctx.random.pick(adjectives)} ${ctx.random.pick(nouns)}`, max);
-  if (kind === 1) return fit(sentence(ctx), max);
+  const end = ctx.profile === 'hard' ? special : '';
+  if (kind === 0) return fit(`${ctx.random.pick(adjectives)} ${ctx.random.pick(nouns)}${end}`, max);
+  if (kind === 1) return fit(`${sentence(ctx)}${end}`, max);
   return fill(ctx, max);
 }
 
