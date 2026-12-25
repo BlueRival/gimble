@@ -12,3 +12,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    groups:
+      # CodeQL refuses to run when its steps in one workflow are on different versions.
+      codeql-action:
+        patterns:
+          - github/codeql-action*
