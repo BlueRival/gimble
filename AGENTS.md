@@ -180,12 +180,11 @@ time, and the client works 100% with whatever part of the interface the new one 
 
 ## Commands
 
-| Command                                         | What it does                                                                                                                                                                 |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run build`                                 | Builds every package: ESM, CommonJS and declarations.                                                                                                                        |
-| `npm test`                                      | Unit and contract tests of every package.                                                                                                                                    |
-| `npm test -w <package name>`                    | Tests of one package.                                                                                                                                                        |
-| `npm run test:live -w @gimble/storage-postgres` | Live tests against a real PostgreSQL. Never part of `npm test`.                                                                                                              |
-| `npm run lint`                                  | oxlint and type check.                                                                                                                                                       |
-| `npm run check:package`                         | publint, Are The Types Wrong and the source map check on every built package, the packed tarballs installed into an empty project and loaded, then the `examples/` projects. |
-| `npm run metrics`                               | Measures the metrics and compares them with `metrics.json`.                                                                                                                  |
+| Command                      | What it does                                                                                                                                                                 |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run build`              | Builds every package: ESM, CommonJS and declarations.                                                                                                                        |
+| `npm test`                   | Unit and contract tests of every package.                                                                                                                                    |
+| `npm test -w <package name>` | Tests of one package.                                                                                                                                                        |
+| `npm run lint`               | oxlint and type check.                                                                                                                                                       |
+| `npm run check:package`      | publint, Are The Types Wrong and the source map check on every built package, the packed tarballs installed into an empty project and loaded, then the `examples/` projects. |
+| `npm run metrics`            | Measures the metrics and compares them with `metrics.json`.                                                                                                                  |
