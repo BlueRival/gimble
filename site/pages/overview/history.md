@@ -1,3 +1,7 @@
+## 0.0.141 - 2026-12-25
+
+- Internal: HubSpot notes, tasks, calls and meetings link to leads, on accounts that have leads.
+
 ## 0.0.140 - 2026-12-25
 
 - Internal: the repository metrics no longer read the name of the repository from a file.
