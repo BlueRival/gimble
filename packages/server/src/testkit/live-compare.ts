@@ -13,7 +13,7 @@ interface Pair {
   readonly actual: JsonValue | undefined;
 }
 
-const decimal = /^(-?)0*(\d+?)(?:\.(\d*?)0*)?$/;
+const decimal = /^(-?)(\d+)(?:\.(\d*))?$/;
 /** The kind of an email address, a phone number or an address, by its path. */
 const contactKind = /^(?:emails|phones|addresses)\[\d+\]\.kind$/;
 const instant = /^\d{4}-\d{2}-\d{2}T/;
@@ -30,7 +30,16 @@ function isScalar(value: JsonValue | undefined): value is Scalar {
   return value !== undefined && typeof value !== 'object';
 }
 
-function decimalKey([, sign = '', whole = '', fraction = '']: RegExpExecArray): string {
+/** A text without the zeros at its end. An expression such as /0+$/ takes the square of the length for this. */
+function withoutLastZeros(digits: string): string {
+  let end = digits.length;
+  while (digits[end - 1] === '0') end -= 1;
+  return digits.slice(0, end);
+}
+
+function decimalKey([, sign = '', digits = '', decimals = '']: RegExpExecArray): string {
+  const whole = digits.replace(/^0+(?=\d)/, '');
+  const fraction = withoutLastZeros(decimals);
   const zero = whole === '0' && fraction === '';
   return `${zero ? '' : sign}${whole}${fraction === '' ? '' : `.${fraction}`}`;
 }

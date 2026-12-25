@@ -1,3 +1,8 @@
+## 0.0.155 - 2026-12-25
+
+- Internal: Zoho CRM, Salesforce, Pipedrive: a very long server address in a sign-in no longer holds up the process.
+- Fixed: `@gimble/testkit` compares and scrubs very long texts without delay.
+
 ## 0.0.154 - 2026-12-25
 
 - Fixed: `createApp` refuses a request body over 1 MiB with status 413, and reads no further.
