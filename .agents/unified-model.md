@@ -397,6 +397,7 @@ export const DealCreate = z
 - Moving a deal to won or lost is an update of `stageId` to a stage with that outcome. Vendors that keep won and lost
   as a status separate from the stage get both written by the connector.
 - `outcome` is computed, never written by the host.
+- A CRM may set the close date and the probability of a won or lost deal itself, whatever was written.
 
 ## 6. Activities
 

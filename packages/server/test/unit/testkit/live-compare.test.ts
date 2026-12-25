@@ -105,7 +105,7 @@ describe('closedDeal', () => {
   const refs = { users: [], records: [], pipelines: [{ id: RemoteId.parse('p'), stages }] };
 
   test('gives back its outcome, and not the stage or the close date it was given', () => {
-    const won = { name: 'A', stageId: 'w', closeDate: '2027-01-01' };
+    const won = { name: 'A', stageId: 'w', closeDate: '2027-01-01', probability: '30' };
     expect(closedDeal(won, refs)).toEqual({ name: 'A', outcome: 'won' });
   });
 
