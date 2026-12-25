@@ -1,3 +1,7 @@
+## 0.0.154 - 2026-12-25
+
+- Fixed: `createApp` refuses a request body over 1 MiB with status 413, and reads no further.
+
 ## 0.0.153 - 2026-12-25
 
 - Internal: new package `@gimble/storage-postgres` (not published).
