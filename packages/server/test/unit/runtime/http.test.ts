@@ -187,6 +187,18 @@ describe('retries', () => {
     expect(diagnostics[0]?.vendorMessage).toBe('socket hang up');
   });
 
+  test('a create refused for too many requests is sent again, because it did nothing', async () => {
+    const { http, clock, sent } = setUp((_, index) =>
+      index === 0 ? json(429, {}, { 'retry-after': '3' }) : json(200, {}),
+    );
+    const result = http.text(create, classify);
+    await clock.whenSleeping(3000);
+    clock.advance(3000);
+
+    expect(await result).toMatchObject({ ok: true });
+    expect(sent.map(({ method }) => method)).toEqual(['POST', 'POST']);
+  });
+
   test('a read that gets no answer says nothing about a change', () => {
     const { error } = gaveUp({ kind: 'retry', reason: 'unavailable' }, true);
     expect(error.message).not.toContain('change');
