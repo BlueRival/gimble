@@ -20,8 +20,8 @@ of which spec file to read for which work.
 
 The scaffold (M0), the unified model (M1), the custom field checks (M2), the core runtime (M3) and the testkit with
 its fake connector (M4) are done. The connectors (M5 to M10) are released from their own repositories; what each still
-needs is in its issue here and in its own `.agents/decisions.md`. Work follows `.agents/roadmap.md` milestone by milestone, in order, except that a connector
-milestone may start while the one before it waits for a sandbox.
+needs is in the issues and in `.agents/decisions.md` of its repository. Work follows `.agents/roadmap.md` milestone by
+milestone, in order, except that a connector milestone may start while the one before it waits for a sandbox.
 
 ## Manifest: read before acting
 
