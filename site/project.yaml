@@ -5,7 +5,7 @@ released: true
 categories: [crm, apis]
 mascot: gibbon
 tag_line: gimble is a TypeScript library that unifies access to CRM providers, such as Salesforce and HubSpot.
-summary: One TypeScript interface for many CRM systems, such as Salesforce and HubSpot.
+summary: Your app uses one TypeScript interface to read and write your customers' CRM data. You need a separate connector for each CRM, including HubSpot and Pipedrive.
 repository: https://github.com/BlueRival/gimble
 license: MIT
 pages: [server, salesforce, hubspot, pipedrive, zoho-crm, dynamics-365, freshsales, express, storage-postgres, testkit]

@@ -1,8 +1,8 @@
 schema: 2
 type: content
 label: Testkit
-title: The testkit for gimble connectors - BlueRival
-description: Mocks and the contract checks for writing and testing a gimble connector.
+title: Testing a gimble Connector - BlueRival
+description: Use the gimble testkit to test your connector with recorded CRM responses or a live test account.
 hero:
-  title: The testkit for gimble connectors
-  lead: Mocks and the contract checks for writing and testing a gimble connector.
+  title: Testing a gimble Connector
+  lead: You can test your connector without sending a request to the CRM. Then you can run the same checks with a test account.

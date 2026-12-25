@@ -1,17 +1,17 @@
-## What it does
+## What your app can read and write in Pipedrive {#what-it-does}
 
-`@gimble/pipedrive` is the only code that knows the Pipedrive API. It reads and writes companies (organizations),
-contacts (persons), leads, deals, tasks, calls, meetings and notes, with their custom fields.
+When your app asks gimble for a contact, the `@gimble/pipedrive` connector asks Pipedrive for a person. Pipedrive calls companies organizations. Only the connector needs to know the Pipedrive API.
 
-It converts a lead to a deal, and reads users, pipelines with their stages, and the currency and time zone of the user
-who signed in.
+Your app can read and write companies, contacts, leads, deals, tasks, calls, meetings and notes, including their custom fields.
 
-## Where it stands
+Your app can also convert a lead to a deal. It can read users, pipelines and their stages, and the currency and time zone of the signed-in user.
 
-It is on npm as an early preview, at version 0.0.x, and its interface will change. It is tested against a Pipedrive
-test account.
+## Pipedrive connector release and testing {#where-it-stands}
 
-## Read more
+You can install `@gimble/pipedrive` from npm. Version 0.0.x is an early preview, and the interface will change. We test the connector against a Pipedrive test account.
 
-[The connector's README](https://github.com/BlueRival/gimble-pipedrive-connector#readme) lists every object
-and field, the sign-in, the request limits, and what is not yet checked against a real account.
+## Pipedrive connector reference {#read-more}
+
+We document every object and field the connector supports, how to sign in and the limits on requests. We also list what we haven't checked against a real account yet.
+
+[The connector's README](https://github.com/BlueRival/gimble-pipedrive-connector#readme)

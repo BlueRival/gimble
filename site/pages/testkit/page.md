@@ -1,16 +1,16 @@
-## What it does
+## How the testkit checks your connector {#what-it-does}
 
-`@gimble/server/testkit` is for people who write a connector. It holds a mock of `fetch` and a fake clock, so tests send no
-request and never wait.
+The testkit uses a mock of `fetch` to replay recorded responses from the CRM without sending a request. A mock clock lets you move time forward without waiting.
 
-Its contract checks run a connector against recorded vendor responses and report each place where the connector breaks
-the connector contract. Its live suite runs the same checks against a real test account of the vendor.
+The connector contract says what gimble expects from your connector. The testkit reports each requirement your connector doesn't meet.
 
-## How to get it
+The live suite runs the same checks against a real test account with the CRM provider.
 
-It is part of the `@gimble/server` package on npm. Import it from `@gimble/server/testkit`.
+## How to import the testkit {#how-to-get-it}
 
-## Read more
+The testkit comes with the `@gimble/server` package on npm. Import it from `@gimble/server/testkit`.
+
+## Examples and connector requirements {#read-more}
 
 [The guide to the testkit](https://github.com/BlueRival/gimble/blob/main/docs/testkit.md) has an example for each
 function. [The connector contract](https://github.com/BlueRival/gimble/blob/main/.agents/connector-contract.md) says

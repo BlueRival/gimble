@@ -1,34 +1,27 @@
 ## What gimble is for
 
-gimble is for teams whose application talks to their customers' CRM systems. Each customer uses their own CRM, and
-the application reads and writes it through one set of TypeScript types, whichever CRM is behind the link.
+Say one customer uses HubSpot and another uses Pipedrive. What HubSpot calls a company, Pipedrive calls an organization. With gimble, you write the code to look up a company once.
 
 ### One interface
 
-Users, companies, contacts, leads, deals, pipelines, tasks, notes, calls and meetings have one shape for every CRM,
-including each customer's custom fields.
+Your app uses the same TypeScript types across CRMs for users, companies, contacts, leads, deals, pipelines, tasks, notes, calls and meetings. The types also cover each customer's custom fields.
 
 ### Connectors
 
-Each CRM has its own package, such as `@gimble/hubspot`. The application passes in the connectors it uses, and only
-the connector knows that vendor's API.
+Each CRM has its own connector package, such as `@gimble/hubspot` for HubSpot. Your app passes the connector to gimble. Only the connector needs to know the vendor's API.
 
-### What each link supports
+### What each connection supports
 
-A connection lists what its CRM supports. What is listed works, and anything else returns a typed "not supported"
-result, so the code never needs to know which CRM it has.
+Each connection lists the operations it supports, so your code doesn't have to check which CRM your customer uses. For any operation outside that list, gimble returns a typed "not supported" result.
 
-### No data of its own
+### Where connections are stored
 
-gimble keeps no database, files or settings. The application stores its connections and passes in what each one
-needs.
+Your app stores each connection and passes it to gimble when needed. The library has no database, files or settings of its own.
 
-## Where it stands
+## Release status and testing
 
-The library and its connectors for HubSpot and Pipedrive are on npm as early previews, at version 0.0.x, and their
-interface will change. Both connectors are tested against test accounts.
+You can install gimble and the HubSpot and Pipedrive connectors from npm. All three are early previews at version 0.0.x. Their interface will change. We use test accounts in both CRMs to check the connectors.
 
-Connectors for Salesforce, Zoho CRM, Dynamics 365 Sales and Freshsales are written, but not released: they have not run
-against a real account yet.
+We've written the connectors for Salesforce, Zoho CRM, Dynamics 365 Sales and Freshsales. We haven't released them or run any of them against a real account yet.
 
 [Read the documentation](https://github.com/BlueRival/gimble#readme)

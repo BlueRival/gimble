@@ -2,7 +2,7 @@ schema: 2
 type: content
 label: Pipedrive
 title: The Pipedrive connector for gimble - BlueRival
-description: Reads and writes a Pipedrive company through the one interface of gimble.
+description: With gimble, your app reads and writes Pipedrive records through the same TypeScript interface it uses for other CRMs.
 hero:
   title: The Pipedrive connector for gimble
-  lead: Reads and writes a Pipedrive company through the one interface of gimble.
+  lead: If your app uses gimble to read and write contacts in HubSpot, the same code works for Pipedrive.

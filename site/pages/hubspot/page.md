@@ -1,17 +1,17 @@
-## What it does
+## What your app can do in HubSpot {#what-it-does}
 
-`@gimble/hubspot` is the only code that knows the HubSpot API. It reads and writes companies, contacts, leads, notes,
-tasks, calls, meetings and emails, with the links between them and their custom fields.
+Your app can read and write companies, contacts, leads, notes, tasks, calls, meetings and logged emails. That includes custom fields and links between records.
 
-It also reads users (HubSpot's owners). Records can be listed by the time they changed, deleted records can be listed,
-and companies, contacts and leads can be searched.
+The `@gimble/hubspot` connector is the only part of gimble that needs to know the HubSpot API.
 
-## Where it stands
+The connector reads HubSpot owners as users. You can search for companies, contacts and leads.
 
-It is on npm as an early preview, at version 0.0.x, and its interface will change. It is tested against a HubSpot test
-account.
+You can also list records that have changed since a given time and get a list of deleted records.
 
-## Read more
+## HubSpot connector release and testing {#where-it-stands}
 
-[The connector's README](https://github.com/BlueRival/gimble-hubspot-connector#readme) lists every object
-and field, the scopes the app needs, the request limits, and how to run the live test.
+The HubSpot connector is on npm as `@gimble/hubspot`. Version 0.0.x is an early preview, and its interface will change. We test the connector against a HubSpot test account.
+
+## HubSpot connector documentation {#read-more}
+
+[The connector's README](https://github.com/BlueRival/gimble-hubspot-connector#readme) lists every object and field, the scopes your app needs and the request limits. It also explains how to run the live test.
