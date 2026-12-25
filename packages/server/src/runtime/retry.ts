@@ -17,11 +17,10 @@ const otherMessage = 'The CRM could not handle the request at the moment. Try ag
 
 export type Retry = Extract<Classification, { kind: 'retry' }>;
 
-/** An attempt that was refused. The first attempt is 1. `afterMs` is the wait the CRM asked for. */
-export interface Refused {
+/** An attempt that was refused. The first attempt is 1. */
+export interface Refused extends Pick<Retry, 'reason' | 'afterMs'> {
   readonly attempt: number;
   readonly retrySafe: boolean;
-  readonly afterMs: number | undefined;
 }
 
 /** The delay before attempt `attempt + 1`, before jitter: 500 ms, doubling, at most 30 s. The first attempt is 1. */
@@ -30,8 +29,13 @@ export function backoffMs(attempt: number): number {
 }
 
 /** How long to wait before the next attempt, or undefined when there is none. */
-export function retryDelay({ attempt, retrySafe, afterMs }: Refused, fraction: () => number): number | undefined {
-  if (!retrySafe || attempt >= maxAttempts) return undefined;
+export function retryDelay(
+  { attempt, retrySafe, reason, afterMs }: Refused,
+  fraction: () => number,
+): number | undefined {
+  // A request refused for too many requests did nothing, so a write can be sent again too.
+  const repeatable = retrySafe || reason === 'rate_limited';
+  if (!repeatable || attempt >= maxAttempts) return undefined;
   if (afterMs !== undefined) return afterMs > longestVendorDelayMs ? undefined : afterMs;
   return Math.round(fraction() * backoffMs(attempt));
 }

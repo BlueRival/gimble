@@ -387,7 +387,8 @@ other limits, and leaves the one passed in as it was. A version the connector do
 - A vendor delay (`Retry-After` or equivalent) wins over the computed delay. If it is longer than 120 s, core does not
   sleep; it returns `rate_limited` or `quota_exhausted` with `retryAfterMs`, and the host decides.
 - Requests are retried only when the connector marks them safe: reads always; writes only when the connector sent
-  an idempotency key the vendor honors.
+  an idempotency key the vendor honors. One case needs no mark: a request that `classify` calls `rate_limited` was
+  refused before it did anything, so every request is retried then, a create too.
 - A response that `classify` calls `auth_required`, on a request with an OAuth grant, triggers one forced refresh of the
   grant and one retry of the request, through the coordination in 3.4. When the new token is refused too, the call
   returns `auth_required`, and the next call tries again. With an API key grant, `auth_required` is returned at once,
