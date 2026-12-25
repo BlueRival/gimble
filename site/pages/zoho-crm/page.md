@@ -8,10 +8,10 @@ deleted in the last 60 days are listed for every object except notes. It works w
 
 ## Where it stands
 
-It is not on npm yet. It is built from the Zoho CRM API documentation, and it is published once it passes the connector
-checks against a Zoho CRM test organization.
+It is on npm as an early preview, at version 0.0.x, and its interface will change. It is built from the Zoho CRM API
+documentation, and is not yet tested against a real Zoho CRM organization.
 
 ## Read more
 
-[The connector's README](https://github.com/BlueRival/gimble/blob/main/packages/zoho-crm/README.md) lists every object
+[The connector's README](https://github.com/BlueRival/gimble-zoho-crm-connector#readme) lists every object
 and field, the sign-in, the request limits, and what is not yet checked against a real organization.

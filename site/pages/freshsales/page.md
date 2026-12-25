@@ -8,10 +8,10 @@ no separate leads: a lead there is a contact.
 
 ## Where it stands
 
-It is not on npm yet. It is built from the documentation of Freshworks, and it is published once it passes the
-connector checks against a Freshsales test account.
+It is on npm as an early preview, at version 0.0.x, and its interface will change. It is built from the documentation
+of Freshworks, and is not yet tested against a real Freshsales account.
 
 ## Read more
 
-[The connector's README](https://github.com/BlueRival/gimble/blob/main/packages/freshsales/README.md) lists every
+[The connector's README](https://github.com/BlueRival/gimble-freshsales-connector#readme) lists every
 object and field, the sign-in, the request limits, and what is not yet checked against a real account.

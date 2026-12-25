@@ -9,10 +9,10 @@ process flow for deals is one pipeline, and a deal moves through its stages the 
 
 ## Where it stands
 
-It is not on npm yet. It is built from Microsoft's documentation, and it is published once it passes the connector
-checks against a Dynamics 365 Sales test environment.
+It is on npm as an early preview, at version 0.0.x, and its interface will change. It is built from Microsoft's
+documentation, and is not yet tested against a real Dynamics 365 Sales environment.
 
 ## Read more
 
-[The connector's README](https://github.com/BlueRival/gimble/blob/main/packages/dynamics-365/README.md) lists every
+[The connector's README](https://github.com/BlueRival/gimble-dynamics-365-connector#readme) lists every
 object and field, the sign-in, the request limits, and what is not yet checked against a real environment.

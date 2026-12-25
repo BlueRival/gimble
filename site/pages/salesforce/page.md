@@ -8,12 +8,12 @@ last 15 days. Custom fields are read with every object, and written where Salesf
 
 ## Where it stands
 
-It is not on npm yet. It is built from the samples in the Salesforce API documentation, and it is published once it
-passes the connector checks against a Salesforce test org.
+It is on npm as an early preview, at version 0.0.x, and its interface will change. It is built from the samples in the
+Salesforce API documentation, and is not yet tested against a real Salesforce org.
 
 It does not yet read the recipients of an email, the attendees of a meeting or the org's default currency.
 
 ## Read more
 
-[The connector's README](https://github.com/BlueRival/gimble/blob/main/packages/salesforce/README.md) lists every object
+[The connector's README](https://github.com/BlueRival/gimble-salesforce-connector#readme) lists every object
 and field, the sign-in, the request limits, and what is not yet checked against a real org.
