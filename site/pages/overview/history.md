@@ -1,3 +1,7 @@
+## 0.0.156 - 2026-12-25
+
+- Internal: the server page of the website has a label on its code block.
+
 ## 0.0.155 - 2026-12-25
 
 - Internal: Zoho CRM, Salesforce, Pipedrive: a very long server address in a sign-in no longer holds up the process.
