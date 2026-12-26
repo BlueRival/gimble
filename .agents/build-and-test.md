@@ -18,12 +18,9 @@
 
 Runtime (published packages):
 
-| Package             | Used by                                           | Why                                                              |
-| ------------------- | ------------------------------------------------- | ---------------------------------------------------------------- |
-| `zod` ^4            | core (dependency), connectors (peer through core) | Schemas and runtime validation.                                  |
-| `express` ^5        | `@gimble/express` (peer)                          | The web framework the package is for. The application brings it. |
-| `@types/express` ^5 | `@gimble/express` (optional peer)                 | Its types, for an application in TypeScript.                     |
-| `pg` ^8             | `@gimble/storage-postgres` (peer)                 | The PostgreSQL client. The application brings it.                |
+| Package  | Used by                                           | Why                             |
+| -------- | ------------------------------------------------- | ------------------------------- |
+| `zod` ^4 | core (dependency), connectors (peer through core) | Schemas and runtime validation. |
 
 Development (root `devDependencies`):
 
@@ -37,8 +34,6 @@ Development (root `devDependencies`):
 | `@types/node`                   | Node types.                                                                                                                             |
 | `publint`                       | Checks package.json and exports of each built package.                                                                                  |
 | `@arethetypeswrong/cli`         | Checks types resolve for ESM and CommonJS consumers.                                                                                    |
-| `express`, `@types/express`     | The tests of `@gimble/express` run against the real framework.                                                                          |
-| `pg`, `@types/pg`               | The live tests of `@gimble/storage-postgres` run against a real PostgreSQL.                                                             |
 | `@gimble/hubspot`               | The test of the website's example runs the example with the published connector.                                                        |
 | `yaml`, `zod`                   | `scripts/site.mjs` checks `site/` against the website's folder format, with the YAML parser and schema library the website itself uses. |
 
@@ -170,9 +165,9 @@ Layers:
    tarball holds is checked by the `strayFiles` metric. Then `npm run check:examples`: the three `examples/`
    projects import the built packages through their published entry
    points (strict TypeScript compile with library checks on, `node` ESM run, `node` CommonJS run).
-4. Live tests (`test/live/`, `npm run test:live`): `@gimble/storage-postgres` runs them here against a real
-   PostgreSQL. Those of a connector are in its own repository, opt-in, against vendor sandboxes, and need the env vars its
-   README names. Each calls the testkit's `runLiveSuite` (`connector-contract.md` section 10). They settle
+4. Live tests (`test/live/`, `npm run test:live`): none are in this repository. Those of `@gimble/storage-postgres` run
+   in its own repository against a real PostgreSQL, also in CI. Those of a connector are in its repository, opt-in,
+   against vendor sandboxes, and need the env vars its README names. Each calls the testkit's `runLiveSuite` (`connector-contract.md` section 10). They settle
    unsettled specifics and record new fixtures (scrubbed). Never run in `npm test` or
    in CI by default.
 

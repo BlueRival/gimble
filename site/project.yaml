@@ -58,9 +58,11 @@ packages:
   - package: '@gimble/express'
     use: Serves the sign-in routes of gimble in an Express application.
     page: express
+    repository: https://github.com/BlueRival/gimble-express
   - package: '@gimble/storage-postgres'
     use: Keeps the CRM connections of gimble in a PostgreSQL database.
     page: storage-postgres
+    repository: https://github.com/BlueRival/gimble-storage-postgres
   - package: '@gimble/server'
     use: Holds the part of gimble that is the same for every CRM. The package gimble passes it on.
     page: server

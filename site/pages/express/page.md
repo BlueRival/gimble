@@ -8,9 +8,10 @@ decides nothing itself.
 
 ## Where it stands
 
-It is not on npm yet.
+It is on npm as `@gimble/express`, an early preview at version 0.0.x, and its interface will change. Its tests send real
+requests to an Express server on the same machine.
 
 ## Read more
 
-[The README](https://github.com/BlueRival/gimble/blob/main/packages/express/README.md) shows how to add the routes to a
+[The README](https://github.com/BlueRival/gimble-express#readme) shows how to add the routes to a
 server.
