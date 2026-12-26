@@ -39,10 +39,13 @@ export async function browserSignIn({ port, log = console.log }: BrowserSignInIn
   });
   server.listen(port, 'localhost');
   await once(server, 'listening');
+  // Nobody comes when the run has a connection already. Then the open port must not keep the process running.
+  server.unref();
   const { port: listening } = Address.parse(server.address());
   return {
     returnUrl: `http://localhost:${String(listening)}${path}`,
     authorize: async (url) => {
+      server.ref();
       log(`Open this address in a browser and sign in to the test account:\n${url}`);
       return promise;
     },

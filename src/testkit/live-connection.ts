@@ -7,7 +7,8 @@ import type { BrowserSignIn } from './browser-sign-in.js';
 import type { Recorder } from './live-record.js';
 import { watchLive } from './live-changes.js';
 import { type LiveInput, type LiveReport, runLiveSuite } from './live-suite.js';
-import { heldConnection, signIn } from './open-crm.js';
+import { earlierConnection, keepConnection } from './kept-connection.js';
+import { signIn, type SignInInput } from './open-crm.js';
 import { type RecordingFetch, recordingFetch } from './recording.js';
 import { scrubEmails, scrubHosts, scrubOf } from './scrub.js';
 import type { Profile } from './values.js';
@@ -20,6 +21,11 @@ export interface LiveRunInput {
   readonly inputs: Readonly<Record<string, string>>;
   /** Has a person sign in, for a connector that signs in at the CRM's own page. */
   readonly signIn?: BrowserSignIn;
+  /**
+   * A file that keeps the connection, so that only the first run signs in. It holds the credentials of the account, so
+   * keep it out of the repository. Delete it to sign in again. Absent means that every run signs in.
+   */
+  readonly connectionFile?: string;
   /** Where the CRM reports changes to. Absent means that changes are not checked. `runLive` closes it. */
   readonly receiver?: WebhookReceiver;
   readonly seed: number;
@@ -70,19 +76,29 @@ function recorder(directory: string, { take }: RecordingFetch, scrub: Recorder['
   };
 }
 
-/** Signs in with `inputs` and opens the connection, with every request it sends recorded. */
+/** The connection of an earlier run, or that of a new sign-in. */
+async function connectionFor(file: string | undefined, input: SignInInput) {
+  const connection = await earlierConnection(file);
+  if (connection === undefined) return signIn(input);
+  const { connector, options } = input;
+  const found = inspect({ connector, options, connection });
+  if (found.ok) return { ok: true as const, connection };
+  const message = `The connection file cannot be used: ${found.error.message} Delete the file to sign in again.`;
+  return { ok: false as const, message };
+}
+
+/** Signs in, or takes the kept connection, and opens it with every request it sends recorded. */
 async function open(input: LiveRunInput) {
-  const { connector, options, inputs, fixtures, signIn: browser, receiver: _, ...rest } = input;
+  const { connector, options, inputs, fixtures, signIn: browser, receiver: _, connectionFile, ...rest } = input;
   const { fetch = globalThis.fetch, ...suite } = rest;
   const recording = recordingFetch(fetch);
-  const runtime = { ...suite, fetch: recording.fetch };
-  const signed = await signIn({ ...runtime, connector, options, setup: { inputs }, ...(browser && { browser }) });
+  const runtime = { ...suite, fetch: recording.fetch, connector, options };
+  const signed = await connectionFor(connectionFile, { ...runtime, setup: { inputs }, ...(browser && { browser }) });
   if (!signed.ok) return signed;
   const { connection } = signed;
+  const update = await keepConnection(connectionFile, connection);
   const summary = must(inspect({ connector, options, connection }), 'Reading the new connection');
-  const update = heldConnection(connection);
-  const opened = await connect({ ...runtime, connector, options, connection, update, fieldCacheTtlMs });
-  const crm = must(opened, 'Opening the new connection');
+  const crm = must(await connect({ ...runtime, connection, update, fieldCacheTtlMs }), 'Opening the new connection');
   const scrub = scrubFor(connector, [...Object.values(inputs), summary.tenantId, summary.tenantName ?? '']);
   const folder = fixtures === undefined ? undefined : path.join(fixtures, summary.connectorVersion);
   const record = folder === undefined ? {} : { record: recorder(folder, recording, scrub) };
