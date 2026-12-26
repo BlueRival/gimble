@@ -1,5 +1,6 @@
 {
   "name": "gimble-workspace",
+  "version": "0.0.180",
   "private": true,
   "type": "module",
   "workspaces": [
