@@ -1,21 +1,24 @@
-Closes #
-
 ## What changes
 
-<!-- What a user of the packages will notice. One short paragraph or a few bullets. -->
+<!-- What a user of the package will notice. One short paragraph or a few bullets. -->
 
 ## Checked
 
-<!-- What you ran and what you tried by hand. Name any metric that moved, with before and after. -->
+<!-- What you ran and what you tried by hand. -->
 
 ## Change log
 
 <!--
-Required. A list of what a user will notice, one entry a line. A change with nothing for
-users has one entry that starts with "Internal:", for example:
+Required. A list of what a user of the package would notice, one item each:
 
-- Internal: faster unit tests.
+  - Fixed: <what a user of the package now sees work>.
+
+A change with nothing for users has one item that starts with "Internal:".
+The release bot writes these items into CHANGELOG.md and into the release history on the
+project's page. Do not edit those two files by hand.
 -->
+
+-
 
 ## Change scope
 
@@ -25,6 +28,9 @@ Required. Exactly one line, with one of these values:
   change_scope: revision   a fix, or a change users do not notice
   change_scope: minor      a new feature that keeps existing code working
   change_scope: major      a change that can break existing code
+
+The release bot sets the version number in this branch from this line.
+Merging the pull request publishes that version to npm.
 -->
 
 change_scope:

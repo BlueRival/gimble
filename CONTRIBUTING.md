@@ -12,17 +12,19 @@ Thank you for helping. This page says how to build and test Gimble and how a cha
 
 You need the Node.js version in `.nvmrc`.
 
-| Command                 | What it does                                                                                                    |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `npm ci`                | Installs the dependencies into the repository.                                                                  |
-| `npm run build`         | Builds every package: ESM, CommonJS and declarations.                                                           |
-| `npm test`              | Runs the unit and contract tests of every package. Run `npm run build` first.                                   |
-| `npm run lint`          | Runs oxlint and the type check.                                                                                 |
-| `npm run check:package` | Checks every built package and the `examples/` projects.                                                        |
-| `npm run metrics`       | Measures coverage, test count, test time, lint problems and stray files, and compares them with `metrics.json`. |
+| Command                 | What it does                                                                              |
+| ----------------------- | ----------------------------------------------------------------------------------------- |
+| `npm ci`                | Installs the dependencies into the repository.                                            |
+| `npm run build`         | Builds the package: ESM, CommonJS and declarations.                                       |
+| `npm test`              | Runs the unit and contract tests. Fails when coverage drops below `.github/metrics.json`. |
+| `npm run lint`          | Runs oxlint and the type check.                                                           |
+| `npm run check:package` | Builds the package, checks what a user of it gets, and runs the `examples/` projects.     |
+| `npm run metrics`       | Runs the tests and records coverage, tests and package size in `.github/metrics.json`.    |
 
 Write the test first, see it fail, then make it pass. Tests use no network and no real timers.
-A change may not make any metric in `metrics.json` worse.
+A change may not make any metric in `.github/metrics.json` worse.
+
+`.github/pipeline.json` holds what GitHub runs, and on which versions of Node.js.
 
 ## Open a pull request
 
