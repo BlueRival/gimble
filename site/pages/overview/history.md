@@ -1,3 +1,7 @@
+## 0.0.182 - 2026-12-26
+
+- Internal: the old release scripts and checks are gone; the shared release workflow does their work.
+
 ## 0.0.181 - 2026-12-26
 
 - Internal: the package is at the root of the repository, and the shared release workflow publishes it.
