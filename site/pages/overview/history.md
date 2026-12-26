@@ -1,3 +1,7 @@
+## 0.0.181 - 2026-12-26
+
+- Internal: the package is at the root of the repository, and the shared release workflow publishes it.
+
 ## 0.0.180 - 2026-12-26
 
 - Internal: the root of the repository has a version.

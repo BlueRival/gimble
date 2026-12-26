@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { entryPoints, exportDifference } from './packed.mjs';
+import { entryPoints, exampleOf, exportDifference } from './packed.mjs';
 
 const both = { import: { default: './dist/esm/index.js' }, require: { default: './dist/cjs/index.js' } };
 
@@ -38,5 +38,16 @@ describe('exportDifference', () => {
       'startSetup: import only',
       'close: require only',
     ]);
+  });
+});
+
+describe('exampleOf', () => {
+  it('gives the program and the comment under each console.log', () => {
+    const code = 'console.log(a);\n// 1\nconst b = 2;\nconsole.log(b);\n// 2\n';
+    expect(exampleOf(`## Title\n\n\`\`\`javascript Example\n${code}\`\`\`\n`)).toEqual({ code, prints: '1\n2' });
+  });
+
+  it('refuses a page whose program does not say what it prints', () => {
+    expect(() => exampleOf('```javascript\nconst a = 1;\n```\n')).toThrow('says what it prints');
   });
 });
