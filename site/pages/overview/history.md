@@ -1,3 +1,7 @@
+## 0.0.183 - 2026-12-26
+
+- Internal: the install test installs exactly what the lock file names.
+
 ## 0.0.182 - 2026-12-26
 
 - Internal: the old release scripts and checks are gone; the shared release workflow does their work.
