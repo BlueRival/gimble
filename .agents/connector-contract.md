@@ -655,7 +655,7 @@ construction; ids that identify the tenant are still scrubbed. The library write
   from another file, so that fixture does not replay. The caller runs `runConnectorContract` on the saved fixtures
   before keeping them, which names each one that does not.
 
-Running against a sandbox: `runLive({ connector, options, inputs, signIn?, receiver?, seed, fixtures?, fetch?, clock?, log? })` is what a
+Running against a sandbox: `runLive({ connector, options, inputs, signIn?, connectionFile?, receiver?, seed, fixtures?, fetch?, clock?, log? })` is what a
 connector's `test/live/` file calls.
 
 - It runs the connector's setup with `inputs` as the answers to its form. It resolves to `{ ok: false, message }` when
@@ -663,6 +663,9 @@ connector's `test/live/` file calls.
 - A connector that signs in at the CRM's own page passes `signIn: await browserSignIn({ port, log? })`. It listens on
   `http://localhost:<port>/callback`, logs the address a person opens, and gives core what the browser
   brings back. It never logs that, because it holds the sign-in code.
+- With `connectionFile`, a path outside the repository or ignored by git, the first run saves the connection there and
+  the next ones use it, so nobody signs in again. Each token that the CRM renews is saved too. The file holds the
+  credentials of the account, and only its owner can read it. Deleting it makes the next run sign in.
 - It connects with a `fieldCacheTtlMs` of one day and calls `runLiveSuite` once.
 - With `fixtures`, the connector's fixture directory, it records the run: `save` writes each fixture to
   `<fixtures>/<version of the connection>/<file>`, and `scrub` replaces the name of the account in its own address

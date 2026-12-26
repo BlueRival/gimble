@@ -1,11 +1,12 @@
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, open, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { get } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { text } from 'node:stream/consumers';
-import { expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { browserSignIn } from '../../../src/testkit/browser-sign-in.js';
 import { runLive } from '../../../src/testkit/live-connection.js';
+import { keepConnection } from '../../../src/testkit/kept-connection.js';
 import { httpConnector } from '../../testkit/http-connector.js';
 import { vendorFetch } from '../../testkit/http-vendor.js';
 
@@ -80,4 +81,52 @@ test('runLive records a run that signs in through the browser, without the token
   await rm(directory, { recursive: true });
   expect(saved.length).toBeGreaterThan(1);
   expect(saved.join('')).not.toMatch(/access_token|\ba-1\b|\bt-1\b/);
+});
+
+describe('a connection that is kept in a file', () => {
+  let directory = '';
+  let connectionFile = '';
+
+  beforeEach(async () => {
+    directory = await mkdtemp(path.join(tmpdir(), 'gimble-kept-'));
+    connectionFile = path.join(directory, 'connection');
+  });
+
+  afterEach(async () => {
+    await rm(directory, { recursive: true });
+  });
+
+  /** A person at the browser, who counts how often they had to sign in. */
+  function person() {
+    const authorize = vi.fn(async (url: string) =>
+      Promise.resolve({ code: 'c-1', state: new URL(url).searchParams.get('state') ?? '' }),
+    );
+    return { returnUrl: 'http://localhost:8765/callback', authorize };
+  }
+
+  test('asks for one sign-in, and none in the next run', async () => {
+    const signIn = person();
+    expect(await runLive({ ...live, signIn, connectionFile })).toMatchObject({ ok: true });
+    expect(await runLive({ ...live, signIn, connectionFile })).toMatchObject({ ok: true });
+    expect(signIn.authorize).toHaveBeenCalledTimes(1);
+  });
+
+  test('can be read by its owner only, and holds what the CRM renewed', async () => {
+    const update = await keepConnection(connectionFile, 'first');
+    expect(await update(async (saved) => Promise.resolve(`${saved}, renewed`))).toBe('first, renewed');
+    const file = await open(connectionFile);
+    const { mode } = await file.stat();
+    const kept = await file.readFile('utf8');
+    await file.close();
+    expect(mode & 0o777).toBe(0o600);
+    expect(kept).toBe('first, renewed');
+  });
+
+  test('says what to do when the file holds no connection', async () => {
+    await writeFile(connectionFile, 'nothing');
+    const signIn = person();
+    const report = await runLive({ ...live, signIn, connectionFile });
+    expect(report).toMatchObject({ ok: false, message: expect.stringContaining('Delete the file to sign in again.') });
+    expect(signIn.authorize).not.toHaveBeenCalled();
+  });
 });
