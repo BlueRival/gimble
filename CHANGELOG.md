@@ -1,5 +1,9 @@
 # Change log
 
+## 0.0.180 - 2026-12-26
+
+- Internal: the root of the repository has a version.
+
 ## 0.0.179 - 2026-12-26
 
 - Added: `@gimble/express` serves the sign-in routes of gimble in an Express 5 application, and `@gimble/storage-postgres` keeps the CRM connections in a PostgreSQL database. Both are on npm, each from its own repository.
