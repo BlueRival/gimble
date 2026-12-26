@@ -1,3 +1,7 @@
+## 0.0.184 - 2026-12-26
+
+- Added: `connectionFile` on `runLive` in the testkit, which keeps the connection of a live run, so only the first run signs in.
+
 ## 0.0.183 - 2026-12-26
 
 - Internal: the install test installs exactly what the lock file names.
