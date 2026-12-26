@@ -9,8 +9,8 @@ process flow for deals is one pipeline, and a deal moves through its stages the 
 
 ## Where it stands
 
-It is not on npm yet. It is built from Microsoft's documentation, and it is published once it passes the connector
-checks against a Dynamics 365 Sales test environment.
+It is on npm as `@gimble/dynamics-365`, an early preview at version 0.0.x. **It has not run against a real environment yet.** It is built
+from Microsoft's documentation, and its interface will change.
 
 ## Read more
 

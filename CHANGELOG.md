@@ -1,5 +1,9 @@
 # Change log
 
+## 0.0.178 - 2026-12-26
+
+- Added: connectors for Salesforce, Zoho CRM, Dynamics 365 Sales and Freshsales are on npm. They have not run against a real account yet.
+
 ## 0.0.177 - 2026-12-25
 
 - Internal: rewritten text on the website pages.

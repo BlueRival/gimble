@@ -20,8 +20,8 @@ Your app stores each connection and passes it to gimble when needed. The library
 
 ## Release status and testing
 
-You can install gimble and the HubSpot and Pipedrive connectors from npm. All three are early previews at version 0.0.x. Their interface will change. We use test accounts in both CRMs to check the connectors.
+You can install gimble and its connectors from npm. They are early previews at version 0.0.x, and their interface will change. We check the HubSpot and Pipedrive connectors against test accounts.
 
-We've written the connectors for Salesforce, Zoho CRM, Dynamics 365 Sales and Freshsales. We haven't released them or run any of them against a real account yet.
+The connectors for Salesforce, Zoho CRM, Dynamics 365 Sales and Freshsales are untested: we haven't run any of them against a real account yet.
 
 [Read the documentation](https://github.com/BlueRival/gimble#readme)
