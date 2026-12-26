@@ -8,8 +8,8 @@ deleted in the last 60 days are listed for every object except notes. It works w
 
 ## Where it stands
 
-It is not on npm yet. It is built from the Zoho CRM API documentation, and it is published once it passes the connector
-checks against a Zoho CRM test organization.
+It is on npm as `@gimble/zoho-crm`, an early preview at version 0.0.x. **It has not run against a real organization yet.** It is built
+from the Zoho CRM API documentation, and its interface will change.
 
 ## Read more
 

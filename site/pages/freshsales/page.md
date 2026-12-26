@@ -8,8 +8,8 @@ no separate leads: a lead there is a contact.
 
 ## Where it stands
 
-It is not on npm yet. It is built from the documentation of Freshworks, and it is published once it passes the
-connector checks against a Freshsales test account.
+It is on npm as `@gimble/freshsales`, an early preview at version 0.0.x. **It has not run against a real account yet.** It is built
+from the documentation of Freshworks, and its interface will change.
 
 ## Read more
 

@@ -17,7 +17,7 @@ The package `gimble` is a short name for it. It passes on the same functions, at
 ## Where it stands
 
 It is an early preview, at version 0.0.x, and its interface will change. It reaches a CRM through a
-connector: those for HubSpot and Pipedrive are on npm.
+connector: there is one for each of six CRMs on npm.
 
 ## Read more
 

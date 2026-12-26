@@ -17,8 +17,8 @@ each customer uses.**
 gimble is for applications that link their customers' CRM accounts: users, companies, contacts, leads, deals,
 pipelines, tasks, notes, calls and meetings, custom fields included. This package is the part that is the same for
 every CRM. Each CRM has its own connector package. It is at version 0.0.x, and its interface will
-change. The connectors for HubSpot and Pipedrive are on npm. Those for Salesforce, Zoho CRM, Dynamics 365 Sales and
-Freshsales are written, but not on npm yet: they have not run against a real account.
+change. The six connectors are on npm too. Those for HubSpot and Pipedrive are tested against real test accounts. Those for
+Salesforce, Zoho CRM, Dynamics 365 Sales and Freshsales **have not run against a real account yet**.
 
 - **Typed:** every record, input and result has a TypeScript type and a zod schema that checks it at run time.
 - **No throws for expected outcomes:** not found, refused, rate limited and unsupported come back as results.
@@ -55,7 +55,8 @@ async function firstContactNames(crm: Crm): Promise<string[]> {
 ## Connectors
 
 Each connector's README says how to set it up: what to register with the vendor, the scopes, the options and the code.
-HubSpot and Pipedrive are on npm.
+Every connector is on npm. Those for Salesforce, Zoho CRM, Dynamics 365 Sales and Freshsales have not run against a
+real account yet.
 
 | CRM                | Setup                                                                                      | How accounts are linked             |
 | ------------------ | ------------------------------------------------------------------------------------------ | ----------------------------------- |
