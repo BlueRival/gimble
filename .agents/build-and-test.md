@@ -212,18 +212,17 @@ timers, network or file system writes in unit tests. Test files share their modu
 `vitest.config.mts`), so each worker builds the schemas once in place of once per file. That is safe because the library
 keeps no module state and no test mocks a module or replaces a global; a test that must do either changes this first.
 
-Coverage: thresholds in `vitest.config.mts` start at 90 percent lines and branches for core, its testkit included, and ratchet up.
-Connectors start at 85 percent.
+Coverage: `npm test` fails below 90 percent of lines, branches, functions or statements, in core with its testkit and in
+every connector. That is a floor, not a ratchet.
 
 ## 7. Metrics
 
-`.github/metrics.json` holds the coverage, the number of tests, their run time, the lint problems, the known
+`.github/metrics.json` holds the coverage, the run time of the tests, the lint problems, the known
 vulnerabilities, and the unpacked size of the package with its ceiling. `npm run metrics` measures them and writes the
 file; it is committed with the change that moved a number.
 
-- `npm test` fails when coverage is below the file.
-- CI fails when the file no longer holds the coverage the run measured, or the package is above its size ceiling
-  (`.github/scripts/metrics.mts check`). It reports the test count, the test time and the size.
+- CI fails when the package is above its size ceiling (`.github/scripts/metrics.mts check`). It reports the coverage, the
+  test time and the size, and compares neither coverage nor test time with the file.
 - The size ceiling comes from the comparable packages that the file names.
 
 ## 8. CI
