@@ -141,6 +141,12 @@ describe('generate', () => {
       expect('lostReason' in create).toBe(create['stageId'] === 'l');
       expect('lostReason' in update.changes).toBe(update.changes['stageId'] === 'l');
     }
+    const listed = { objectType: 'deal' as const, unifiedField: 'lostReason', type: 'enum' as const };
+    const fields = [definition({ ...listed, key: 'loss', custom: false, options: options('price') })];
+    const reasons = Array.from({ length: 50 }, (_, seed) => {
+      return generate(input('deal', { seed, fields, refs: { ...refs, pipelines } })).create['lostReason'];
+    });
+    expect(new Set(reasons)).toEqual(new Set([undefined, 'price']));
   });
 
   test('a boolean the update writes is the other value from the one created', () => {

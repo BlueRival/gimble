@@ -125,6 +125,9 @@ function stage(ctx: Context) {
   return maybe(ctx.shared('stage'), stages);
 }
 
+/** A reason: one of the options, for a connection that lists them. */
+const reason = (ctx: Context) => (ctx.definition?.options === undefined ? text(ctx) : vocabulary(ctx));
+
 const everyDueKind: readonly [DueKind, ...DueKind[]] = [DueKind.enum.date, DueKind.enum.instant];
 
 /** A due of a kind the connection accepts. */
@@ -175,7 +178,7 @@ export const makers: MakerTable = {
     probability: (ctx) => decimal(ctx, 'percent'),
     closeDate: localDate,
     // Only a lost deal has one.
-    lostReason: (ctx) => (stage(ctx)?.outcome === 'lost' ? text(ctx) : undefined),
+    lostReason: (ctx) => (stage(ctx)?.outcome === 'lost' ? reason(ctx) : undefined),
     companyId: recordOf('company'),
     ownerId: user,
     source: vocabulary,
