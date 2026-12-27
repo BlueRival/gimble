@@ -1,13 +1,26 @@
 import type { z } from 'zod';
-import type { QuotaReading } from '../model/connection.js';
+import type { Credentials, QuotaReading } from '../model/connection.js';
 import type { ErrorCode } from '../model/errors.js';
 import type { JsonValue } from './json.js';
 import type { ClassifiedError, Outcome, VendorDiagnostic } from './outcome.js';
 
-export type HttpBody =
+/** A body that is the same whenever it is sent. */
+export type PlainBody =
   | { readonly kind: 'json'; readonly value: JsonValue }
   | { readonly kind: 'form'; readonly value: Readonly<Record<string, string>> }
   | { readonly kind: 'text'; readonly value: string; readonly contentType: string };
+
+/**
+ * A text that holds the credentials, for a vendor that takes them in the body. Gimble has it written each time it sends
+ * the request, so that it never holds a token that was replaced. Only for requests with `auth: 'grant'`.
+ */
+export interface SignedBody {
+  readonly kind: 'signed';
+  readonly value: (credentials: Credentials) => string;
+  readonly contentType: string;
+}
+
+export type HttpBody = PlainBody | SignedBody;
 
 export interface HttpRequest {
   readonly method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';

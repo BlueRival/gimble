@@ -227,6 +227,29 @@ describe('refused credentials', () => {
     expect(sent).toHaveLength(2);
   });
 
+  test('a body that holds the token is written again with the new one', async () => {
+    let held = 'access-0';
+    const { http, sent } = setUp(({ body }) => json(body === '<id>access-1</id>' ? 200 : 401, {}), {
+      current: async () => ({ ok: true, value: token(held) }),
+      renew: async () => ({ ok: true, value: token((held = 'access-1')) }),
+    });
+    const value = (credentials: Credentials) =>
+      `<id>${credentials.kind === 'oauth' ? credentials.accessToken : ''}</id>`;
+
+    const got = await http.text({ ...create, body: { kind: 'signed', value, contentType: 'text/xml' } }, classify);
+
+    expect(got.ok).toBe(true);
+    expect(sent.map(({ body }) => body)).toEqual(['<id>access-0</id>', '<id>access-1</id>']);
+    expect(sent[0]?.headers.get('content-type')).toBe('text/xml');
+  });
+
+  test('a body that holds the token goes nowhere on a request without the grant', async () => {
+    const { http, sent } = setUp(() => json(200, {}));
+    const body = { kind: 'signed', value: () => 'x', contentType: 'text/xml' } as const;
+    expect(await http.text({ ...create, auth: 'none', body }, classify)).toMatchObject({ error: { code: 'internal' } });
+    expect(sent).toEqual([]);
+  });
+
   test('when the new credentials are refused too, the request ends', async () => {
     const { http, clock, sent } = setUp((_, index) => json(index === 1 ? 429 : 401, {}));
     const result = http.text(list, classify);

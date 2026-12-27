@@ -8,7 +8,7 @@ import type { Environment } from './environment.js';
 import { allowedUrl } from './hosts.js';
 import { parseJson } from './parse.js';
 import { type Origin, report, runHook, type Site } from './report.js';
-import { basicSignature, buildRequest, type Signature } from './request.js';
+import { basicSignature, buildRequest, type Signature, signedBody } from './request.js';
 import { gaveUp, retryDelay } from './retry.js';
 
 const defaultTimeoutMs = 30_000;
@@ -87,13 +87,17 @@ interface Signed {
 /** The answer of every call on a closed handle. */
 export const aborted = fail('aborted', 'The connection was closed before the call was done.');
 
-async function sign(access: Access | undefined, { auth }: HttpRequest): Promise<Outcome<Signed>> {
+async function sign(access: Access | undefined, { auth, body }: HttpRequest): Promise<Outcome<Signed>> {
+  if (auth !== 'grant' && body?.kind === 'signed') {
+    return fail('internal', 'The connector asked for a body with the grant in it on a request without the grant.');
+  }
   if (auth === 'none') return { ok: true, value: { signature: {} } };
   if (auth !== 'grant') return { ok: true, value: { signature: basicSignature(auth.user, auth.password) } };
   if (access === undefined) return fail('internal', 'The connector asked for a grant where there is none yet.');
   const credentials = await access.current();
   if (!credentials.ok) return credentials;
-  return { ok: true, value: { signature: access.apply(credentials.value), credentials: credentials.value } };
+  const signature = { ...access.apply(credentials.value), ...signedBody(body, credentials.value) };
+  return { ok: true, value: { signature, credentials: credentials.value } };
 }
 
 function siteOf({ env, origin }: HttpSettings, { operation }: HttpRequest): Site {

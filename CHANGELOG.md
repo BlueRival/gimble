@@ -1,5 +1,9 @@
 # Change log
 
+## 0.0.194 - 2026-12-27
+
+- Added: for connectors, a request body that holds the access token.
+
 ## 0.0.193 - 2026-12-27
 
 - Removed: `runLive`, `runLiveSuite`, `recordingFetch`, `scrubOf`, `browserSignIn` and `webhookReceiver` of `@gimble/server/testkit`. Test a connector against mocked answers with `runConnectorContract`.

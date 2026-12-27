@@ -318,7 +318,9 @@ export interface HttpRequest {
   readonly body?:
     | { readonly kind: 'json'; readonly value: JsonValue }
     | { readonly kind: 'form'; readonly value: Readonly<Record<string, string>> }
-    | { readonly kind: 'text'; readonly value: string; readonly contentType: string };
+    | { readonly kind: 'text'; readonly value: string; readonly contentType: string }
+    // A text that holds the credentials, only with auth 'grant'.
+    | { readonly kind: 'signed'; readonly value: (credentials: Credentials) => string; readonly contentType: string };
   readonly operation: string; // "deal.list", used in logs, metrics and errors
   readonly retrySafe: boolean; // true for reads, and for writes with a vendor-honored idempotency key; any request is retried after rate_limited
   readonly auth: 'grant' | 'none' | { readonly kind: 'basic'; readonly user: string; readonly password: string };
