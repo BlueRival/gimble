@@ -79,6 +79,7 @@ function contextOf(input: GenerateInput, phase: Phase) {
     random: streams(`${slot.name}/${phase}`),
     fixed: streams(slot.name),
     shared: (name) => streams(`@${name}/${phase}`),
+    steady: (name) => streams(`@${name}`),
     phase,
     profile: input.profile ?? 'plain',
     definition: slot.definition,

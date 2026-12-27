@@ -141,16 +141,12 @@ describe('generate', () => {
       expect('lostReason' in create).toBe(create['stageId'] === 'l');
       expect('lostReason' in update.changes).toBe(update.changes['stageId'] === 'l');
     }
-  });
-
-  test('a call lasts a whole number of minutes in both profiles, as instants are on whole minutes', () => {
-    for (let seed = 0; seed < 50; seed += 1) {
-      const made = generate(input('call', { seed, profile: seed % 2 === 0 ? 'plain' : 'hard' }));
-      expect(made.create['durationSeconds']).toEqual(expect.any(Number));
-      for (const seconds of [made.create['durationSeconds'], made.update.changes['durationSeconds']]) {
-        if (typeof seconds === 'number') expect(seconds % 60).toBe(0);
-      }
-    }
+    const listed = { objectType: 'deal' as const, unifiedField: 'lostReason', type: 'enum' as const };
+    const fields = [definition({ ...listed, key: 'loss', custom: false, options: options('price') })];
+    const reasons = Array.from({ length: 50 }, (_, seed) => {
+      return generate(input('deal', { seed, fields, refs: { ...refs, pipelines } })).create['lostReason'];
+    });
+    expect(new Set(reasons)).toEqual(new Set([undefined, 'price']));
   });
 
   test('a boolean the update writes is the other value from the one created', () => {
@@ -234,5 +230,44 @@ describe('generate, for what a connection allows', () => {
     // A moment has no empty value: the create then fails, which names the field.
     expect(made.create).not.toHaveProperty('startAt');
     expect(made.update.changes).not.toHaveProperty('attendees');
+  });
+});
+
+describe('generated calls', () => {
+  test('a call and an email are of the past, on the unit the connection keeps', () => {
+    for (const kind of ['call', 'email'] as const) {
+      const { now, capabilities } = input(kind);
+      const daily = { ...capabilities, timePrecision: 'day' as const };
+      const atOf = (record: JsonObject) => Date.parse(z.string().parse(record['at']));
+      for (let seed = 0; seed < 50; seed += 1) {
+        const at = atOf(generate(input(kind, { seed })).create);
+        expect(at).toBeLessThanOrEqual(now);
+        const day = atOf(generate(input(kind, { seed, capabilities: daily })).create);
+        expect([day <= now, day % 86_400_000]).toEqual([true, 0]);
+      }
+    }
+  });
+
+  test('a call lasts a whole number of minutes in both profiles, as instants are on whole minutes', () => {
+    for (let seed = 0; seed < 50; seed += 1) {
+      const made = generate(input('call', { seed, profile: seed % 2 === 0 ? 'plain' : 'hard' }));
+      expect(made.create['durationSeconds']).toEqual(expect.any(Number));
+      for (const seconds of [made.create['durationSeconds'], made.update.changes['durationSeconds']]) {
+        if (typeof seconds !== 'number') continue;
+        expect([seconds % 60, seconds > 0, seconds < 86_400]).toEqual([0, true, true]);
+      }
+    }
+  });
+
+  test('only an outbound call has an outcome, also after an update that leaves out the direction', () => {
+    const seen = new Set<string>();
+    for (let seed = 0; seed < 50; seed += 1) {
+      const { create, update } = generate(input('call', { seed }));
+      const outcomes = [create['outcome'], update.changes['outcome']];
+      if (create['direction'] === 'inbound') expect(outcomes).toEqual([undefined, undefined]);
+      expect(update.changes['direction'] ?? create['direction']).toBe(create['direction']);
+      outcomes.forEach((outcome, index) => seen.add(`${String(index)} ${typeof outcome}`));
+    }
+    expect([...seen].sort()).toEqual(['0 string', '0 undefined', '1 string', '1 undefined']);
   });
 });

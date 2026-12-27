@@ -30,6 +30,8 @@ export interface Context {
   readonly fixed: Random;
   /** For this record and phase, the same for every field: for values that must agree, such as a stage and pipeline. */
   readonly shared: (name: string) => Random;
+  /** For this record, the same for every field and in both phases. */
+  readonly steady: (name: string) => Random;
   readonly phase: 'create' | 'update';
   readonly profile: Profile;
   /** The definition of the field, when the connection gives one. */
@@ -175,6 +177,12 @@ export function instantAt(ms: number): Instant {
 
 export function instant(ctx: Context): Instant {
   return instantAt(instantMs(ctx, ctx.random));
+}
+
+/** A moment within the year before the run, for what has happened already. */
+export function pastInstant(ctx: Context): Instant {
+  const ms = instantMs(ctx, ctx.random);
+  return instantAt(ms > ctx.now ? ms - yearMinutes * minuteMs : ms);
 }
 
 export function localDate(ctx: Context): LocalDate {

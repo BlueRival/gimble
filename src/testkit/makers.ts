@@ -21,6 +21,7 @@ import {
   instant,
   instantAt,
   instantMs,
+  pastInstant,
   lengthOf,
   localDate,
   maybe,
@@ -110,6 +111,9 @@ const activity = {
 
 const direction = (ctx: Context) => ctx.random.pick(['inbound', 'outbound'] as const);
 
+/** The direction of a call: the same for direction and outcome, and in an update, which may be unable to change it. */
+const callDirection = (ctx: Context) => ctx.steady('direction').pick(['inbound', 'outbound'] as const);
+
 /** The pipeline of a deal: the same for pipelineId and stageId. */
 function pipeline(ctx: Context) {
   return maybe(ctx.shared('pipeline'), ctx.refs.pipelines);
@@ -120,6 +124,9 @@ function stage(ctx: Context) {
   const stages = pipeline(ctx)?.stages.filter((each) => each.status === 'active') ?? [];
   return maybe(ctx.shared('stage'), stages);
 }
+
+/** A reason: one of the options, for a connection that lists them. */
+const reason = (ctx: Context) => (ctx.definition?.options === undefined ? text(ctx) : vocabulary(ctx));
 
 const everyDueKind: readonly [DueKind, ...DueKind[]] = [DueKind.enum.date, DueKind.enum.instant];
 
@@ -171,7 +178,7 @@ export const makers: MakerTable = {
     probability: (ctx) => decimal(ctx, 'percent'),
     closeDate: localDate,
     // Only a lost deal has one.
-    lostReason: (ctx) => (stage(ctx)?.outcome === 'lost' ? text(ctx) : undefined),
+    lostReason: (ctx) => (stage(ctx)?.outcome === 'lost' ? reason(ctx) : undefined),
     companyId: recordOf('company'),
     ownerId: user,
     source: vocabulary,
@@ -191,12 +198,15 @@ export const makers: MakerTable = {
   },
   call: {
     ...activity,
-    at: instant,
-    direction,
+    // A call with a length and a result is over.
+    at: pastInstant,
+    direction: callDirection,
     // Whole minutes, as instants are: a CRM may keep a call's length in hours and minutes.
-    // At most a day, also in the hard profile: no call is longer, and CRMs refuse absurd lengths.
-    durationSeconds: (ctx) => 60 * Math.min(count(ctx, 60), 24 * 60),
-    outcome: vocabulary,
+    // Less than a day, also in the hard profile: no call is longer, and CRMs refuse absurd lengths. At least a minute:
+    // to a CRM, an inbound call without a length is a missed one.
+    durationSeconds: (ctx) => 60 * Math.min(Math.max(count(ctx, 60), 1), 24 * 60 - 1),
+    // A CRM may keep the outcome of the calls its users make only.
+    outcome: (ctx) => (callDirection(ctx) === 'outbound' ? vocabulary(ctx) : undefined),
     phone,
   },
   meeting: {
@@ -208,5 +218,5 @@ export const makers: MakerTable = {
     attendees,
   },
   note: activity,
-  email: { ...activity, at: instant, direction, from: email, to: (ctx) => [email(ctx)], cc: () => [] },
+  email: { ...activity, at: pastInstant, direction, from: email, to: (ctx) => [email(ctx)], cc: () => [] },
 };
