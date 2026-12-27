@@ -6,11 +6,11 @@
     "statements": 99.39
   },
   "tests": 826,
-  "testSeconds": 4.1,
+  "testSeconds": 5.5,
   "lintWarnings": 0,
   "vulnerabilities": 0,
   "size": {
-    "bytes": 3279026,
+    "bytes": 3279197,
     "ceiling": 25682113,
     "comparables": [
       {

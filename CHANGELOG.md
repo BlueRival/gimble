@@ -1,5 +1,9 @@
 # Change log
 
+## 0.0.185 - 2026-12-27
+
+- Fixed: a live run in the hard profile no longer fails for accounts with custom fields of types Gimble does not support.
+
 ## 0.0.184 - 2026-12-26
 
 - Added: `connectionFile` on `runLive` in the testkit, which keeps the connection of a live run, so only the first run signs in.

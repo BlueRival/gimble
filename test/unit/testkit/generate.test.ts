@@ -69,6 +69,8 @@ describe('generate', () => {
     const made = generate(input('company', { fields: [...customDefinitions, ...skipped] }));
     const written = ['link_x', 'notes_x', 'size_x', 'tags_x', 'tier_x', 'vip_x'];
     expect([...custom(made.create).keys()].sort()).toEqual(written);
+    const hard = generate(input('company', { profile: 'hard', fields: [...customDefinitions, ...skipped] }));
+    expect([...custom(hard.update.changes).keys()].sort()).toEqual(written);
     const without = { ...features({ customFields: false, fields: everyField('company') }), operations: [] };
     expect(generate(input('company', { capabilities: without })).create).not.toHaveProperty('customFields');
   });
