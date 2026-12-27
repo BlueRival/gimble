@@ -1,5 +1,9 @@
 # Change log
 
+## 0.0.189 - 2026-12-27
+
+- Fixed: a live run no longer fails by chance on a CRM that refuses duplicates.
+
 ## 0.0.188 - 2026-12-27
 
 - Fixed: the live suite writes numbers that fit fields of few digits, and no update that changes nothing.
