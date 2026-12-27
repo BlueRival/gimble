@@ -1,5 +1,9 @@
 # Change log
 
+## 0.0.188 - 2026-12-27
+
+- Fixed: the live suite writes numbers that fit fields of few digits, and no update that changes nothing.
+
 ## 0.0.187 - 2026-12-27
 
 - Fixed: the live suite accepts a phone number and a website in the spelling of the CRM, writes a contact as an attendee, and names the refused fields.
