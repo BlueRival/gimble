@@ -1,5 +1,9 @@
 # Change log
 
+## 0.0.192 - 2026-12-27
+
+- Internal: coverage has a floor of 90 percent of each kind, and the number of tests is no longer recorded.
+
 ## 0.0.191 - 2026-12-27
 
 - Changed: the live suite accepts false for a cleared yes or no custom field, because some CRMs have no empty one.
