@@ -233,6 +233,21 @@ describe('generate, for what a connection allows', () => {
   });
 });
 
+describe('generated people', () => {
+  test('a contact and a lead never have the same first name, which a CRM may take for one person', () => {
+    const namesOf = (objectType: 'contact' | 'lead') =>
+      Array.from({ length: 200 }, (_, seed) => {
+        const profile = seed % 2 === 0 ? 'plain' : 'hard';
+        const capabilities = { ...features({ fields: everyField(objectType) }), operations: [] };
+        const { create, update } = generate(input(objectType, { seed, profile, capabilities }));
+        return [create['firstName'], update.changes['firstName']];
+      }).flat();
+    const contacts = new Set(namesOf('contact').filter((name) => name !== undefined));
+    expect(contacts.size).toBeGreaterThan(5);
+    expect(namesOf('lead').filter((name) => name !== undefined && contacts.has(name))).toEqual([]);
+  });
+});
+
 describe('generated numbers', () => {
   const whole = (value: JsonValue | undefined) =>
     Math.abs(Math.trunc(Number(z.union([z.string(), z.number()]).parse(value))));

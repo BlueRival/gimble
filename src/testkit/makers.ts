@@ -16,6 +16,7 @@ import {
   count,
   decimal,
   email,
+  firstName,
   fit,
   flip,
   instant,
@@ -25,7 +26,7 @@ import {
   lengthOf,
   localDate,
   maybe,
-  personName,
+  lastName,
   phone,
   reference,
   sentence,
@@ -146,11 +147,12 @@ function attendees(ctx: Context): readonly MeetingAttendee[] {
 }
 
 const person = {
-  firstName: (ctx: Context) => fit(personName(ctx, firstNames), lengthOf(ctx)),
-  lastName: (ctx: Context) => tagged(ctx, personName(ctx, lastNames)),
+  lastName: (ctx: Context) => tagged(ctx, lastName(ctx)),
   title: (ctx: Context) => fit(`${ctx.random.pick(adjectives)} manager`, lengthOf(ctx)),
   ownerId: user,
 };
+
+const firstNameOf = (kind: 'contact' | 'lead') => (ctx: Context) => fit(firstName(ctx, kind), lengthOf(ctx));
 
 export const makers: MakerTable = {
   company: {
@@ -165,9 +167,16 @@ export const makers: MakerTable = {
     ownerId: user,
     ...contactPoints,
   },
-  contact: { ...person, companyId: recordOf('company'), birthday: localDate, ...contactPoints },
+  contact: {
+    ...person,
+    firstName: firstNameOf('contact'),
+    companyId: recordOf('company'),
+    birthday: localDate,
+    ...contactPoints,
+  },
   lead: {
     ...person,
+    firstName: firstNameOf('lead'),
     // A CRM may make a company of this name, which only its tag lets a later run find and remove.
     companyName: (ctx) => tagged(ctx, companyName(ctx)),
     website: url,

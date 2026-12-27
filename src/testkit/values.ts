@@ -9,7 +9,17 @@ import {
   type RemoteId,
 } from '../index.js';
 import type { Random } from './random.js';
-import { adjectives, domains, firstNames, hardNames, lastNames, nouns, verbs } from './words.js';
+import {
+  adjectives,
+  domains,
+  firstNames,
+  firstNamesOf,
+  hardNames,
+  hardNamesOf,
+  lastNames,
+  nouns,
+  verbs,
+} from './words.js';
 
 // Values by kind, for unified fields and custom fields alike. Every value is fictional.
 
@@ -65,8 +75,12 @@ export function fit(text: string, max: number): string {
   return Array.from(text).slice(0, max).join('').trimEnd();
 }
 
-export function personName(ctx: Context, list: typeof firstNames | typeof lastNames): string {
-  return ctx.profile === 'hard' && ctx.random.bool() ? ctx.random.pick(hardNames) : ctx.random.pick(list);
+export function firstName({ profile, random }: Context, of: keyof typeof firstNamesOf): string {
+  return profile === 'hard' && random.bool() ? random.pick(hardNamesOf[of]) : random.pick(firstNamesOf[of]);
+}
+
+export function lastName({ profile, random }: Context): string {
+  return profile === 'hard' && random.bool() ? random.pick(hardNames) : random.pick(lastNames);
 }
 
 export function sentence({ random, profile }: Context): string {
