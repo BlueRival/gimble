@@ -252,3 +252,26 @@ test('checked names input that does not fit', () => {
     message: 'The suite made input that does not fit: pageSize is too large.',
   });
 });
+
+describe('runLiveSuite on an object that cannot change', () => {
+  test('sends no update to an object whose fields can all be written on create only', async () => {
+    const updated = vi.fn();
+    const { report } = await run({}, new Map(), (crm) => ({
+      ...crm,
+      contacts: { ...crm.contacts, update: updated },
+      capabilities: async () => {
+        const got = await crm.capabilities();
+        if (!got.ok || got.value.objects.contact === undefined) return got;
+        const { contact } = got.value.objects;
+        const fields = Object.entries(contact.fields).map(([name, field]) => [
+          name,
+          { ...field, writable: field.writable === 'never' ? ('never' as const) : ('create_only' as const) },
+        ]);
+        const objects = { ...got.value.objects, contact: { ...contact, fields: Object.fromEntries(fields) } };
+        return { ok: true, value: { ...got.value, objects } };
+      },
+    }));
+    expect(updated).not.toHaveBeenCalled();
+    expect(report.problems).toEqual([]);
+  });
+});
