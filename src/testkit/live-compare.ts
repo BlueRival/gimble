@@ -208,12 +208,16 @@ function isEmpty(value: JsonValue | undefined): boolean {
   return value === undefined || value === null || value === '' || (isList(value) && value.length === 0);
 }
 
+/** A custom field that holds false: in some CRMs a yes or no field is never empty. */
+const isUnchecked = (value: JsonValue | undefined): boolean =>
+  value !== undefined && isObject(value) && value['type'] === 'boolean' && value['value'] === false;
+
 /** One sentence for each field the update should have emptied and that still holds a value. */
 export function stillHeld(value: JsonValue, cleared: readonly string[]): readonly string[] {
   const record = isObject(value) ? value : {};
   return cleared.flatMap((path) => {
     const [first = '', key = ''] = path.split('.');
     const value = first === 'customFields' && path !== first ? customOf(record)[key] : record[path];
-    return isEmpty(value) ? [] : [`${path} should be empty and is ${JSON.stringify(value)}.`];
+    return isEmpty(value) || isUnchecked(value) ? [] : [`${path} should be empty and is ${JSON.stringify(value)}.`];
   });
 }

@@ -206,5 +206,7 @@ describe('stillHeld', () => {
       'customFields.f should be empty and is {"type":"text","value":"x"}.',
     ]);
     expect(stillHeld(null, ['name'])).toEqual([]);
+    const unchecked = { customFields: { vip: { type: 'boolean', value: false } } };
+    expect(stillHeld(unchecked, ['customFields.vip'])).toEqual([]);
   });
 });

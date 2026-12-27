@@ -286,6 +286,7 @@ Rules for handlers:
 - A custom field that the vendor keeps as HTML has the type `textarea` and `html: true` in its definition. The connector
   reads and sends its HTML as it is. Core turns it into plain text for the application, and plain text into HTML before
   the handler gets the write. HTML that shows no text is no value.
+- A `clear` of a boolean custom field is sent as false when the vendor has no empty one.
 - A connector whose vendor keeps a body as HTML uses core's `textToHtml` to send `body`, and `bodyOf` to read `body` and
   `bodyHtml`, so a plain body is the same text in every CRM.
 
