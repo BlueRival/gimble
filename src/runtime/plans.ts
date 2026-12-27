@@ -222,32 +222,44 @@ async function edited<R extends Row, U extends WriteInput>(
   return empty && read !== undefined ? read() : write({ changes: ready.value, options });
 }
 
+/** Checks the input of an update. */
+function readEdit<U extends WriteInput>(
+  input: { readonly id: string; readonly changes: object; readonly options: object },
+  schema: z.ZodType<U, object>,
+): Outcome<{ readonly id: RemoteId; readonly changes: U; readonly options: UpdateOptions }> {
+  const id = readId(input.id);
+  if (!id.ok) return id;
+  const changes = readInput(input.changes, schema);
+  if (!changes.ok) return changes;
+  const options = readInput(input.options, UpdateOptions);
+  if (!options.ok) return options;
+  return { ok: true, value: { id: id.value, changes: changes.value, options: options.value } };
+}
+
 export function planUpdate<R extends Row, C extends WriteInput, U extends WriteInput>(
   session: Session,
   { objectType, read: schema, update, optional, handler }: ObjectSpec<R, C, U>,
   input: { readonly id: string; readonly changes: object; readonly options: object },
 ): Planned<R> {
-  const id = readId(input.id);
-  if (!id.ok) return id;
-  const changes = readInput(input.changes, update);
-  if (!changes.ok) return changes;
-  const options = readInput(input.options, UpdateOptions);
-  if (!options.ok) return options;
-  const custom = customFieldsOf(changes.value);
+  const edit = readEdit(input, update);
+  if (!edit.ok) return edit;
+  const { id, changes, options } = edit.value;
+  const custom = customFieldsOf(changes);
   return planned({
     versionName: session.versionName,
-    check: (capabilities) => checkUpdate(capabilities, { changes: changes.value, options: options.value, optional }),
+    check: (capabilities) => checkUpdate(capabilities, { changes, options, optional }),
     checkFields: custom.check,
-    checkPipelines: checkPlace(changes.value, 'update'),
+    checkPipelines: checkPlace(changes, 'update'),
     send: (version, ctx, site) => {
-      const { get, update: change } = handler(version) ?? {};
-      if (change === undefined) return undefined;
+      const own = handler(version);
+      if (own?.update === undefined) return undefined;
+      const { get, update: change } = own;
       return edited(session, {
-        changes: changes.value,
-        options: options.value,
+        changes,
+        options,
         schema: update,
-        read: get && (() => get(ctx, id.value, {})),
-        write: (edit) => change(ctx, id.value, { ...edit, changes: custom.toSend(edit.changes) }),
+        read: get && (() => get(ctx, id, {})),
+        write: (edit) => change(ctx, id, { ...edit, changes: custom.toSend(edit.changes) }),
       }).then((outcome) => receiveRecord({ session, site, objectType, wrote: true }, schema, outcome));
     },
   });
