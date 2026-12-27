@@ -143,6 +143,10 @@ async function created(run: Run, target: Target) {
   return { held: { ...target, id: result.id }, generated, problems: returned(target, check, result.value) };
 }
 
+/** Whether there is something to update: an object may have no field that the suite can change after the create. */
+const changesNothing = ({ update: { changes, clear } }: Generated) =>
+  Object.keys(changes).length === 0 && clear.length === 0;
+
 /** Creates one record and checks it through every listed operation but delete. */
 export async function exercise(run: Run, target: Target): Promise<LiveProblem[]> {
   const made = await created(run, target);
@@ -150,9 +154,10 @@ export async function exercise(run: Run, target: Target): Promise<LiveProblem[]>
   const { held, generated } = made;
   const read = await readBack(run, held, { step: 'create', written: generated.create, cleared: [] });
   const problems = [...made.problems, ...read];
-  const after = target.capabilities.operations.includes('update')
-    ? await updated(run, held, generated)
-    : { written: generated.create, problems: [] };
+  const after =
+    target.capabilities.operations.includes('update') && !changesNothing(generated)
+      ? await updated(run, held, generated)
+      : { written: generated.create, problems: [] };
   const found = [...(await searched(run, held, after.written)), ...(await listed(run, held))];
   return [...problems, ...after.problems, ...found];
 }

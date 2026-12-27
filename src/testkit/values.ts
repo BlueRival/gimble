@@ -131,6 +131,8 @@ export function flip({ fixed, phase }: Context): boolean {
 
 const scales = {
   number: { below: 100_000, highest: 999_999_999, lowest: -999_999_999, capped: false },
+  // A custom field may take few digits, and its definition does not say how many.
+  custom: { below: 1000, highest: 999, lowest: -999, capped: false },
   percent: { below: 100, highest: 100, lowest: 0, capped: true },
 } as const;
 
@@ -154,9 +156,9 @@ export function decimal(ctx: Context, kind: keyof typeof scales): Decimal {
   return Decimal.parse(fraction === '' ? String(whole) : `${whole}.${fraction}`);
 }
 
-/** A whole number: a typical one, or in the hard profile zero or a large one. */
+/** A whole number: a typical one, or in the hard profile zero or a large one, of the 8 digits every CRM takes. */
 export function count(ctx: Context, below: number): number {
-  if (ctx.profile === 'hard') return ctx.random.pick([0, 999_999_999]);
+  if (ctx.profile === 'hard') return ctx.random.pick([0, 99_999_999]);
   return 1 + ctx.random.int(below);
 }
 

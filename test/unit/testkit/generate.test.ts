@@ -1,5 +1,5 @@
 import { CustomFieldWrite, RemoteId } from '@gimble/server';
-import { type JsonObject, optionalFields } from '@gimble/server/connector';
+import { type JsonObject, type JsonValue, optionalFields } from '@gimble/server/connector';
 import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
 import { generate } from '../../../src/testkit/generate.js';
@@ -230,6 +230,24 @@ describe('generate, for what a connection allows', () => {
     // A moment has no empty value: the create then fails, which names the field.
     expect(made.create).not.toHaveProperty('startAt');
     expect(made.update.changes).not.toHaveProperty('attendees');
+  });
+});
+
+describe('generated numbers', () => {
+  const whole = (value: JsonValue | undefined) =>
+    Math.abs(Math.trunc(Number(z.union([z.string(), z.number()]).parse(value))));
+
+  test('fit a custom field of 3 digits and an employee count of 8, in both profiles', () => {
+    const fields = [definition({ objectType: 'company', key: 'seats_x', type: 'number' })];
+    const unified = everyField('company');
+    for (let seed = 0; seed < 50; seed += 1) {
+      const profile = seed % 2 === 0 ? 'plain' : 'hard';
+      const capabilities = { ...features({ fields: unified, customFields: true }), operations: [] };
+      const { create } = generate(input('company', { seed, profile, fields, capabilities }));
+      const seats = custom(create).get('seats_x');
+      expect(seats?.type === 'number' && whole(seats.value) < 1000).toBe(true);
+      expect(whole(create['employeeCount'])).toBeLessThan(100_000_000);
+    }
   });
 });
 
