@@ -1,5 +1,9 @@
 # Change log
 
+## 0.0.187 - 2026-12-27
+
+- Fixed: the live suite accepts a phone number and a website in the spelling of the CRM, writes a contact as an attendee, and names the refused fields.
+
 ## 0.0.186 - 2026-12-27
 
 - Fixed: the live suite no longer asks a CRM for the kind of an address it cannot keep, the name of an attendee, or the length of a call that has not started.
