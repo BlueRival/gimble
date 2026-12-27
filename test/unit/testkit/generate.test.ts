@@ -271,3 +271,13 @@ describe('generated calls', () => {
     expect([...seen].sort()).toEqual(['0 string', '0 undefined', '1 string', '1 undefined']);
   });
 });
+
+describe('generated meetings', () => {
+  const contact = refs.records.find(({ objectType }) => objectType === 'contact');
+
+  test('an attendee is a contact when there is one, and an email address when not', () => {
+    expect(generate(input('meeting')).create['attendees']).toEqual([{ ref: contact }]);
+    const none = generate(input('meeting', { refs: { ...refs, records: [] } })).create['attendees'];
+    expect(none).toEqual([{ email: expect.stringContaining('@'), name: expect.any(String) }]);
+  });
+});

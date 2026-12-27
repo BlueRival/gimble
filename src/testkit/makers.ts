@@ -138,9 +138,12 @@ function due(ctx: Context): Due {
 
 const meetingStart = (ctx: Context) => instantMs(ctx, ctx.shared('meeting'));
 
-const attendees = (ctx: Context): readonly MeetingAttendee[] => [
-  { email: email(ctx), name: `${ctx.random.pick(firstNames)} ${ctx.random.pick(lastNames)}` },
-];
+/** A contact, which every connector with attendees takes, or an email address when the run has no contact. */
+function attendees(ctx: Context): readonly MeetingAttendee[] {
+  const ref = reference(ctx, ['contact']);
+  if (ref !== undefined) return [{ ref }];
+  return [{ email: email(ctx), name: `${ctx.random.pick(firstNames)} ${ctx.random.pick(lastNames)}` }];
+}
 
 const person = {
   firstName: (ctx: Context) => fit(personName(ctx, firstNames), lengthOf(ctx)),
