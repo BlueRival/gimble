@@ -1,5 +1,9 @@
 # Change log
 
+## 0.0.186 - 2026-12-27
+
+- Fixed: the live suite no longer asks a CRM for the kind of an address it cannot keep, the name of an attendee, or the length of a call that has not started.
+
 ## 0.0.185 - 2026-12-27
 
 - Fixed: a live run in the hard profile no longer fails for accounts with custom fields of types Gimble does not support.
