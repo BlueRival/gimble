@@ -1,5 +1,6 @@
 import { objectSchemas } from '../contract/objects.js';
 import type { Outcome } from '../contract/outcome.js';
+import { publicField } from '../fields/rich.js';
 import type { FieldDefinition } from '../model/fields.js';
 import { type Capabilities, type ObjectCapabilities, ObjectType } from '../model/operations.js';
 import type { Result } from '../model/result.js';
@@ -18,7 +19,9 @@ import { changesOf, startWatch, stopWatch } from './watches.js';
 async function listFields({ facts }: Session, objectType: ObjectType): Promise<Outcome<readonly FieldDefinition[]>> {
   const features = await facts.features.get('all');
   if (!features.ok) return features;
-  return features.value[objectType] === undefined ? unsupportedOperation : facts.definitions.get(objectType);
+  if (features.value[objectType] === undefined) return unsupportedOperation;
+  const kept = await facts.definitions.get(objectType);
+  return kept.ok ? { ok: true, value: kept.value.map(publicField) } : kept;
 }
 
 /** Finds out what works on the connection. The fields of all objects are looked up at the same time. */

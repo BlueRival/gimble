@@ -6,7 +6,7 @@ import {
   type SignedIn,
   type TenantSummary,
 } from '../model/connection.js';
-import type { FieldDefinition } from '../model/fields.js';
+import { fieldDefinitionShape, withLimits } from '../model/fields.js';
 import {
   type DeletedRecord,
   FieldCapability,
@@ -105,9 +105,23 @@ export interface FieldsContext extends AuthContext {
   readonly credentials: Credentials;
 }
 
+/**
+ * A field definition as a connector gives it. `html` marks a field of the type `textarea` that the CRM keeps as HTML:
+ * the connector reads and writes its HTML, and Gimble turns it into plain text for the application and back.
+ */
+export const ConnectorField = withLimits(
+  z.strictObject({ ...fieldDefinitionShape, html: z.literal(true).exactOptional() }),
+)
+  .refine((field) => field.html === undefined || field.type === 'textarea', {
+    path: ['html'],
+    error: 'Only a field of the type textarea is kept as HTML.',
+  })
+  .readonly();
+export type ConnectorField = z.infer<typeof ConnectorField>;
+
 /** Field definitions and settings of the tenant, from the cache of the handle. */
 export interface FieldCache {
-  definitions: (objectType: ObjectType) => Promise<Outcome<readonly FieldDefinition[]>>;
+  definitions: (objectType: ObjectType) => Promise<Outcome<readonly ConnectorField[]>>;
   settings: () => Promise<Outcome<TenantSettings>>;
 }
 
@@ -204,7 +218,7 @@ export interface FieldsHandler {
    * One page of the fields of one object in this tenant, standard and custom. Core asks for the next page with the
    * page's `nextCursor` until a page has none, and keeps the whole list.
    */
-  list: (ctx: FieldsContext, objectType: ObjectType, cursor?: string) => Promise<Outcome<Page<FieldDefinition>>>;
+  list: (ctx: FieldsContext, objectType: ObjectType, cursor?: string) => Promise<Outcome<Page<ConnectorField>>>;
   settings: (ctx: FieldsContext) => Promise<Outcome<TenantSettings>>;
 }
 

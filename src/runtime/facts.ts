@@ -1,4 +1,5 @@
 import {
+  ConnectorField,
   type ConnectorVersion,
   type FieldCache,
   type FieldsContext,
@@ -7,7 +8,6 @@ import {
 } from '../contract/connector.js';
 import { fail, type Outcome } from '../contract/outcome.js';
 import { Pipeline } from '../model/deals.js';
-import { FieldDefinition } from '../model/fields.js';
 import { type ObjectType, type Page, page } from '../model/operations.js';
 import { type Cache, createCache } from './cache.js';
 import type { Environment } from './environment.js';
@@ -27,7 +27,7 @@ export interface FactsSettings {
 
 /** What Gimble looks up about one tenant and keeps for a while. */
 export interface Facts {
-  readonly definitions: Cache<ObjectType, readonly FieldDefinition[]>;
+  readonly definitions: Cache<ObjectType, readonly ConnectorField[]>;
   /** What the connection supports, after the connector removed what its plan or permissions do not allow. */
   readonly features: Cache<'all', ObjectFeatures>;
   readonly pipelines: Cache<'all', readonly Pipeline[]>;
@@ -35,7 +35,7 @@ export interface Facts {
   readonly fields: FieldCache;
 }
 
-const Definitions = page(FieldDefinition);
+const Definitions = page(ConnectorField);
 const Pipelines = page(Pipeline);
 
 /** The failure for a list that never ends. */
@@ -68,7 +68,7 @@ async function loadDefinitionPage({ version, open, site }: Source, objectType: O
   return received(site('fields.list'), Definitions, listed);
 }
 
-function loadDefinitions(source: Source, objectType: ObjectType): Promise<Outcome<readonly FieldDefinition[]>> {
+function loadDefinitions(source: Source, objectType: ObjectType): Promise<Outcome<readonly ConnectorField[]>> {
   const loadPage = (cursor: string | undefined) => loadDefinitionPage(source, objectType, cursor);
   return everyPage(loadPage, source.site('fields.list'));
 }
@@ -104,7 +104,7 @@ function loadPipelines(source: Source, fields: FieldCache): Promise<Outcome<read
 export function createFacts({ env, origin, ttlMs, version, open }: FactsSettings): Facts {
   const settings = { ttlMs, clock: env.clock };
   const source: Source = { version, open, site: (operation) => ({ env, origin, operation }) };
-  const definitions = createCache<ObjectType, readonly FieldDefinition[]>({
+  const definitions = createCache<ObjectType, readonly ConnectorField[]>({
     ...settings,
     load: (objectType) => loadDefinitions(source, objectType),
   });

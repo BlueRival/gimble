@@ -541,7 +541,7 @@ export const FieldDefinition = z
 
 - Every field of the object appears once, standard and custom. A standard field that backs a unified field has
   `unifiedField` set and does not also appear in records' `customFields`.
-- Field types the vendor has and the list above does not (geolocation, compound address, rich text with images,
+- Field types the vendor has and the list above does not (geolocation, compound address,
   formula results of unusual types) are `unsupported`: listed here, never present in records, refused on write.
 - `maxLength` is the most characters a value may have, counted in Unicode code points. `decimals` is the most digits
   after the decimal point. Each is set only when the vendor states the limit for the field, and only on the types
@@ -572,6 +572,8 @@ export const CustomFieldValue = z.discriminatedUnion('type', [
 - A field with no value is absent from `customFields`.
 - `type` always equals the definition's `type`. Core checks it, and checks that `enum` and `multi_enum` keys exist in
   the definition's options (inactive options are allowed on read: old records keep them).
+- A `textarea` value is plain text in every CRM. Where a CRM keeps the field as HTML, a read gives the text of it, as it
+  does for a body, and a write replaces the HTML, formatting included.
 - A `reference` value whose target is not a unified type has no `objectType`. One that is given must be in the
   definition's `referenceTo`.
 

@@ -1,3 +1,7 @@
+## 0.0.190 - 2026-12-27
+
+- Fixed: a custom field that the CRM keeps as HTML is read and written as plain text once its connector marks it.
+
 ## 0.0.189 - 2026-12-27
 
 - Fixed: a live run no longer fails by chance on a CRM that refuses duplicates.

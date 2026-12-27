@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { ConnectorField } from '../../../src/contract/connector.js';
 import { fail, type Outcome } from '../../../src/contract/outcome.js';
 import type { FieldDefinition } from '../../../src/model/fields.js';
 import type { Page } from '../../../src/model/operations.js';
@@ -23,7 +24,10 @@ const items = [
 
 async function setUp(changes: Partial<Deals> = {}) {
   const deals = handlers();
-  const list = vi.fn(async () => ({ ok: true as const, value: { items: [definition()] } }));
+  const list = vi.fn(async (): Promise<Outcome<Page<ConnectorField>>> => ({
+    ok: true,
+    value: { items: [definition()] },
+  }));
   const settings = async () => ({ ok: true as const, value: {} });
   const pipelines = async () => ({ ok: true as const, value: { items } });
   const objects = { deal: { ...deals, ...changes }, pipeline: { list: pipelines } };
@@ -78,8 +82,11 @@ describe('a call', () => {
       await crm.deals.list({ pageSize: 0 }),
       await crm.deals.create({ name: 'a', stageId: '' }),
       await crm.deals.update('', { name: 'a' }),
+      await crm.deals.update('d-1', { stageId: '' }),
       await crm.deals.update('d-1', { name: 'a' }, { expectedVersion: '' }),
       await crm.deals.delete(''),
+      await crm.deals.delete('d-1', { expectedVersion: '' }),
+      await crm.deals.search({ field: 'name', value: '' }),
       await crm.deals.listDeleted({ since: 'yesterday' }),
     ];
     expect(refused.map(paths)).toEqual([
@@ -87,8 +94,11 @@ describe('a call', () => {
       ['pageSize'],
       ['stageId'],
       ['id'],
+      ['stageId'],
       ['expectedVersion'],
       ['id'],
+      ['expectedVersion'],
+      ['value'],
       ['since'],
     ]);
     expect(definitions).not.toHaveBeenCalled();
@@ -169,6 +179,21 @@ describe('a call', () => {
     const { crm } = await openCrm({ objects, version: { features: { deal: everything }, narrow } });
     expect(await crm.deals.get('d-1')).toMatchObject({ error: { code: 'permission_denied', operation: 'deal.get' } });
     expect(objects.deal.get).not.toHaveBeenCalled();
+  });
+
+  it('gives and takes plain text for a custom field that the CRM keeps as HTML, and tells no one', async () => {
+    const kept = deal({ customFields: { story: { type: 'textarea', value: '<p>a &lt; b</p>' } } });
+    const answer = async () => ({ ok: true as const, value: kept });
+    const { crm, deals, definitions } = await setUp({ get: answer });
+    const story = definition({ key: 'story', type: 'textarea' });
+    definitions.mockResolvedValue({ ok: true, value: { items: [{ ...story, html: true }] } });
+    const text = (value: string) => ({ customFields: { story: { type: 'textarea' as const, value } } });
+    expect(await crm.deals.get('d-1')).toEqual({ ok: true, value: deal(text('a < b')) });
+    await crm.deals.create({ name: 'New roof', ...text('a < b') });
+    await crm.deals.update('d-1', text('c & d'));
+    expect(deals.create.mock.calls[0]?.[1]).toEqual({ name: 'New roof', ...text('a &lt; b') });
+    expect(deals.update.mock.calls[0]?.[2]).toEqual({ changes: text('c &amp; d'), options: {} });
+    expect(await crm.fields.list('deal')).toEqual({ ok: true, value: [story] });
   });
 
   it('gives only the custom fields that were asked for', async () => {

@@ -245,11 +245,14 @@ export interface FieldsHandler {
   // One page of the field definitions of one object in this tenant, standard and custom. Core asks again with the
   // page's nextCursor until a page has none, keeps the whole list, and fails with `internal` on a cursor that comes
   // back again (the same guard as every list). A vendor that gives every field in one answer returns one page.
-  list(ctx: FieldsContext, objectType: ObjectType, cursor?: string): Promise<Outcome<Page<FieldDefinition>>>;
+  list(ctx: FieldsContext, objectType: ObjectType, cursor?: string): Promise<Outcome<Page<ConnectorField>>>;
   // Tenant settings the mappings need. Read once per connection and cached with the field definitions.
   settings(ctx: FieldsContext): Promise<Outcome<TenantSettings>>;
 }
 // FieldsContext is CallContext without `fields` (section 5). CallContext extends it, and it extends AuthContext.
+
+// A FieldDefinition, and `html: true` on a textarea field that the vendor keeps as HTML. The application never sees it.
+export const ConnectorField = FieldDefinition.extend({ html: z.literal(true).optional() });
 
 export const TenantSettings = z
   .object({
@@ -280,6 +283,9 @@ Rules for handlers:
   `optimisticConcurrency` is false, core rejects the call with `unsupported` before calling the handler.
 - `search` returns only exact matches by the rules in architecture 5.1. Core's `fields/` exports the normalizers
   (`normalizeEmail`, `phoneDigits`, `normalizeDomain`, `normalizeName`) so every connector filters the same way.
+- A custom field that the vendor keeps as HTML has the type `textarea` and `html: true` in its definition. The connector
+  reads and sends its HTML as it is. Core turns it into plain text for the application, and plain text into HTML before
+  the handler gets the write. HTML that shows no text is no value.
 - A connector whose vendor keeps a body as HTML uses core's `textToHtml` to send `body`, and `bodyOf` to read `body` and
   `bodyHtml`, so a plain body is the same text in every CRM.
 

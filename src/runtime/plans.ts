@@ -1,9 +1,10 @@
 import { z } from 'zod';
-import type { ConnectorVersion, ObjectHandler } from '../contract/connector.js';
+import type { ConnectorField, ConnectorVersion, ObjectHandler } from '../contract/connector.js';
 import { fail, type Failure, type Outcome } from '../contract/outcome.js';
 import { optionalFields } from '../contract/objects.js';
 import { checkFieldsOnWrite } from '../fields/check.js';
-import type { CustomFieldWrite, FieldDefinition } from '../model/fields.js';
+import { textToRich } from '../fields/rich.js';
+import type { CustomFieldWrite } from '../model/fields.js';
 import { DeletedRecord, ListQuery, type ObjectType, type Page, page, SearchQuery } from '../model/operations.js';
 import { Instant, RemoteId } from '../model/primitives.js';
 import { DeleteOptions, type RecordRef, UpdateOptions } from '../model/shared.js';
@@ -95,13 +96,20 @@ function checkKeys(keys: readonly string[] | undefined): Plan<Row>['checkFields'
   };
 }
 
-function checkWrittenFields({ customFields = {} }: WriteInput) {
-  return (definitions: readonly FieldDefinition[]): Failure | undefined => {
+/** Checks the custom fields of a write. The definitions they fit are the ones it is then sent by. */
+function customFieldsOf({ customFields = {} }: WriteInput) {
+  let fitting: readonly ConnectorField[] = [];
+  const check = (definitions: readonly ConnectorField[]): Failure | undefined => {
+    fitting = definitions;
     const refused = checkFieldsOnWrite(customFields, definitions);
     if (refused === undefined) return undefined;
     const { code, issues } = refused;
     return fail(code, 'Some of the custom fields cannot be written this way. The issues name them.', { issues });
   };
+  /** The write as the connector takes it: with HTML in the custom fields that the CRM keeps as HTML. */
+  const toSend = <T extends WriteInput>(write: T): T =>
+    write.customFields === undefined ? write : { ...write, customFields: textToRich(write.customFields, fitting) };
+  return { check, toSend };
 }
 
 /** Checks the pipeline and the stage, when the write names one. `prefix` is the start of their paths. */
@@ -169,13 +177,14 @@ export function planCreate<R extends Row, C extends WriteInput, U extends WriteI
 ): Planned<R> {
   const input = readInput(given, create);
   if (!input.ok) return input;
+  const custom = customFieldsOf(input.value);
   return planned({
     versionName: session.versionName,
     check: (capabilities) => checkCreate(capabilities, input.value),
-    checkFields: checkWrittenFields(input.value),
+    checkFields: custom.check,
     checkPipelines: checkPlace(input.value, 'create'),
     send: (version, ctx, site) => {
-      const answer = handler(version)?.create?.(ctx, input.value);
+      const answer = handler(version)?.create?.(ctx, custom.toSend(input.value));
       return answer?.then((outcome) => receiveRecord({ session, site, objectType, wrote: true }, schema, outcome));
     },
   });
@@ -213,32 +222,44 @@ async function edited<R extends Row, U extends WriteInput>(
   return empty && read !== undefined ? read() : write({ changes: ready.value, options });
 }
 
+/** Checks the input of an update. */
+function readEdit<U extends WriteInput>(
+  input: { readonly id: string; readonly changes: object; readonly options: object },
+  schema: z.ZodType<U, object>,
+): Outcome<{ readonly id: RemoteId; readonly changes: U; readonly options: UpdateOptions }> {
+  const id = readId(input.id);
+  if (!id.ok) return id;
+  const changes = readInput(input.changes, schema);
+  if (!changes.ok) return changes;
+  const options = readInput(input.options, UpdateOptions);
+  if (!options.ok) return options;
+  return { ok: true, value: { id: id.value, changes: changes.value, options: options.value } };
+}
+
 export function planUpdate<R extends Row, C extends WriteInput, U extends WriteInput>(
   session: Session,
   { objectType, read: schema, update, optional, handler }: ObjectSpec<R, C, U>,
   input: { readonly id: string; readonly changes: object; readonly options: object },
 ): Planned<R> {
-  const id = readId(input.id);
-  if (!id.ok) return id;
-  const changes = readInput(input.changes, update);
-  if (!changes.ok) return changes;
-  const options = readInput(input.options, UpdateOptions);
-  if (!options.ok) return options;
+  const edit = readEdit(input, update);
+  if (!edit.ok) return edit;
+  const { id, changes, options } = edit.value;
+  const custom = customFieldsOf(changes);
   return planned({
     versionName: session.versionName,
-    check: (capabilities) => checkUpdate(capabilities, { changes: changes.value, options: options.value, optional }),
-    checkFields: checkWrittenFields(changes.value),
-    checkPipelines: checkPlace(changes.value, 'update'),
+    check: (capabilities) => checkUpdate(capabilities, { changes, options, optional }),
+    checkFields: custom.check,
+    checkPipelines: checkPlace(changes, 'update'),
     send: (version, ctx, site) => {
       const own = handler(version);
       if (own?.update === undefined) return undefined;
       const { get, update: change } = own;
       return edited(session, {
-        changes: changes.value,
-        options: options.value,
+        changes,
+        options,
         schema: update,
-        read: get && (() => get(ctx, id.value, {})),
-        write: (edit) => change(ctx, id.value, edit),
+        read: get && (() => get(ctx, id, {})),
+        write: (edit) => change(ctx, id, { ...edit, changes: custom.toSend(edit.changes) }),
       }).then((outcome) => receiveRecord({ session, site, objectType, wrote: true }, schema, outcome));
     },
   });

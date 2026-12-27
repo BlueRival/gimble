@@ -1,7 +1,6 @@
-import type { CallContext, ConnectorVersion, ObjectFeatures } from '../contract/connector.js';
+import type { CallContext, ConnectorField, ConnectorVersion, ObjectFeatures } from '../contract/connector.js';
 import { fail, type Failure, type Outcome } from '../contract/outcome.js';
 import type { Pipeline } from '../model/deals.js';
-import type { FieldDefinition } from '../model/fields.js';
 import type { ObjectCapabilities, ObjectType, Operation } from '../model/operations.js';
 import type { Result } from '../model/result.js';
 import { checkOperation } from './checks.js';
@@ -36,7 +35,7 @@ export interface Plan<T> {
   /** Compares the parts of the call with what the object supports. */
   check: (capabilities: ObjectCapabilities) => Refused;
   /** Present when the call depends on the fields of the tenant. */
-  readonly checkFields?: ((definitions: readonly FieldDefinition[]) => Refused) | undefined;
+  readonly checkFields?: ((definitions: readonly ConnectorField[]) => Refused) | undefined;
   /** Present when the call names a pipeline or a stage. */
   readonly checkPipelines?: ((pipelines: readonly Pipeline[]) => Refused) | undefined;
   /** Returns undefined when this version cannot do it. */
@@ -78,7 +77,7 @@ async function checkWithFacts<T>(
   if (!features.ok) return features;
   const { checkFields, checkPipelines } = plan;
   if (checkFields !== undefined) {
-    const both = (definitions: readonly FieldDefinition[]) =>
+    const both = (definitions: readonly ConnectorField[]) =>
       check(features.value, definitions) ?? checkFields(definitions);
     const wrongField = refusalIn(await recheck(facts.definitions, objectType, both));
     if (wrongField !== undefined) return wrongField;
