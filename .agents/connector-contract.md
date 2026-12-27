@@ -599,7 +599,8 @@ The generator:
 - Writes what any connection can take: a pipeline and its stage together, the start and the end of a meeting together,
   links only to the types that `maxLinks` allows, a field the schema requires and the connection cannot write at its
   empty value, `done` or `taskStatus` of a task but never both, because only the CRM knows which statuses are done, a
-  lost reason only with a lost stage, and a call shorter than a day.
+  lost reason only with a lost stage, a call from a minute to less than a day long, and the
+  outcome of a call only when it is outbound.
 
 What the live suite does, for each listed object and operation, in order:
 
