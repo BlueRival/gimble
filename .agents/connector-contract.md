@@ -607,7 +607,9 @@ What the live suite does, for each listed object and operation, in order:
 1. Create a record with every writable listed field, then `get` it and compare field by field: text exactly, decimals
    by value, enums by option key, dates by date. The kind of an email address or a phone number may come back as
    `other`, for a CRM that does not keep it. The kind of an address may come back as any kind, for a CRM with fixed
-   places for addresses, and an attendee may come back without the name. A deal written to a won or lost stage is compared by its `outcome`,
+   places for addresses. A phone number is compared by its digits, and a website
+   without its scheme and the slash at its end. A user nobody wrote as an attendee is ignored: a CRM may add the one who
+   made the meeting. An attendee may come back without the name. A deal written to a won or lost stage is compared by its `outcome`,
    because a CRM may keep the real stage beside it, and not by its close date, which is then the day it was closed. Links
    nobody wrote are ignored: a CRM may add the contact and company of a linked deal. The record that the create returned is compared in the same way.
 2. Update a part of the fields, and compare the record it returned and what `get` gives.

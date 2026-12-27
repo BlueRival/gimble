@@ -29,6 +29,33 @@ describe('differences', () => {
     ]);
   });
 
+  test('a website may come back without its scheme and the slash at its end', () => {
+    const written = { website: 'https://quote1.example.com/' };
+    expect(differences(written, { website: 'quote1.example.com' })).toEqual([]);
+    expect(differences(written, { website: 'quote2.example.com' })).toHaveLength(1);
+  });
+
+  test('a CRM may add the user who made a meeting to its attendees, and nobody else', () => {
+    const [ref, user] = [
+      { objectType: 'contact', id: '1' },
+      { objectType: 'user', id: '1' },
+    ];
+    const written = { attendees: [{ ref }] };
+    expect(differences(written, { attendees: [{ ref, name: 'Ada' }, { ref: user }] })).toEqual([]);
+    expect(differences(written, { attendees: [{ ref }, { email: 'a@example.com' }] })).toHaveLength(1);
+    expect(differences(written, { attendees: [{ ref: user }] })).toHaveLength(1);
+    const users = { attendees: [{ ref: user }] };
+    expect(differences(users, { attendees: [{ ref: user }, { ref: { ...user, id: '2' } }] })).toHaveLength(1);
+    expect(differences(written, { attendees: 'none' })).toHaveLength(1);
+  });
+
+  test('a phone number may come back in another spelling, but not as another number', () => {
+    const written = { phones: [{ number: '+1 201-555-0143' }] };
+    expect(differences(written, { phones: [{ number: '+12015550143' }] })).toEqual([]);
+    expect(differences(written, { phones: [{ number: '(201) 555-0143' }] })).toHaveLength(1);
+    expect(differences({ name: 'A 1' }, { name: 'A1' })).toHaveLength(1);
+  });
+
   test('a CRM may leave out the name of an attendee, but not give another one', () => {
     const written = { attendees: [{ email: 'a@example.com', name: 'Ada' }] };
     expect(differences(written, { attendees: [{ email: 'a@example.com' }] })).toEqual([]);

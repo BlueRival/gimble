@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import type { JsonObject, JsonValue } from '../connector.js';
 import type { Generated } from './generate.js';
 import type { Refs } from './values.js';
@@ -18,6 +19,9 @@ const decimal = /^(-?)(\d+)(?:\.(\d*))?$/;
 const contactKind = /^(?:emails|phones)\[\d+\]\.kind$/;
 /** The kind of an address. A CRM with fixed places gives the place that it keeps the address in. */
 const addressKind = /^addresses\[\d+\]\.kind$/;
+/** A phone number, and the characters between its digits, which a CRM may leave out or change. */
+const phoneNumber = /^phones\[\d+\]\.number$/;
+const betweenDigits = /[\s().-]/g;
 /** The name of an attendee. A CRM may keep the email address only. */
 const attendeeName = /^attendees\[\d+\]\.name$/;
 const instant = /^\d{4}-\d{2}-\d{2}T/;
@@ -68,11 +72,20 @@ function sameScalars(expected: readonly Scalar[], actual: readonly JsonValue[]):
   return scalars.length === actual.length && expected.length === actual.length && keys(expected) === keys(scalars);
 }
 
+const scheme = /^https?:\/\//;
+/** An address without its scheme and the slash at its end, which a CRM may not keep. */
+const siteOf = (url: Scalar) => String(url).replace(scheme, '').replace(/\/$/, '');
+
+const digitsOf = (number: Scalar) => String(number).replace(betweenDigits, '');
+
 /** A CRM that keeps no kinds of contact point, or not the written one, gives `other`. */
 function sameScalar(path: string, expected: Scalar, actual: JsonValue | undefined): boolean {
   if (actual === 'other' && contactKind.test(path)) return true;
   if (typeof actual === 'string' && addressKind.test(path)) return true;
-  return isScalar(actual) && keyOf(expected) === keyOf(actual);
+  if (!isScalar(actual)) return false;
+  if (phoneNumber.test(path)) return digitsOf(expected) === digitsOf(actual);
+  if (path === 'website') return siteOf(expected) === siteOf(actual);
+  return keyOf(expected) === keyOf(actual);
 }
 
 /** Compares one pair, and puts the parts of an object or a list on the stack. */
@@ -112,10 +125,22 @@ function withoutExtraLinks(expected: JsonObject, actual: JsonValue): JsonValue {
   return { ...actual, links };
 }
 
+const Users = z.looseObject({ ref: z.looseObject({ objectType: z.literal('user') }) });
+const isUser = (attendee: JsonValue) => Users.safeParse(attendee).success;
+
+/** The record without the users nobody wrote as attendees: a CRM may add the one who made the meeting. */
+function withoutAddedUsers(expected: JsonObject, actual: JsonValue): JsonValue {
+  if (!isObject(actual) || !isList(expected['attendees']) || !isList(actual['attendees'])) return actual;
+  if (expected['attendees'].some(isUser)) return actual;
+  return { ...actual, attendees: actual['attendees'].filter((attendee) => !isUser(attendee)) };
+}
+
 /** Where the record differs from what was written, one sentence per field, sorted. */
 export function differences(expected: JsonObject, actual: JsonValue): readonly string[] {
   const found: string[] = [];
-  const stack: Pair[] = [{ path: '', expected, actual: withoutExtraLinks(expected, actual) }];
+  const stack: Pair[] = [
+    { path: '', expected, actual: withoutAddedUsers(expected, withoutExtraLinks(expected, actual)) },
+  ];
   for (let pair = stack.pop(); pair !== undefined; pair = stack.pop()) {
     if (pair.actual === undefined) {
       if (!attendeeName.test(pair.path)) found.push(`${pair.path} is missing.`);

@@ -1,4 +1,4 @@
-import type { Crm, ObjectApi, ObjectType, Page, RecordRef, Result } from '../index.js';
+import type { Crm, CrmError, ObjectApi, ObjectType, Page, RecordRef, Result } from '../index.js';
 import type { Clock, JsonValue } from '../connector.js';
 import type { Ended } from './run-call.js';
 import type { Profile } from './values.js';
@@ -55,9 +55,13 @@ export type Checked =
   | { readonly ok: true; readonly value: JsonValue; readonly id?: string }
   | { readonly ok: false; readonly message: string };
 
+function reported({ code, message, issues = [] }: CrmError): string {
+  return [`${code}: ${message}`, ...issues.map((issue) => `${issue.path}: ${issue.message}`)].join(' ');
+}
+
 export function checked(ended: Ended): Checked {
   if (typeof ended === 'string') return { ok: false, message: `The suite made input that does not fit: ${ended}` };
-  if (!ended.ok) return { ok: false, message: `${ended.error.code}: ${ended.error.message}` };
+  if (!ended.ok) return { ok: false, message: reported(ended.error) };
   const { value, record } = ended;
   return record === undefined ? { ok: true, value } : { ok: true, value, id: record.id };
 }
