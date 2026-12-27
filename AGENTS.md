@@ -124,11 +124,13 @@ time, and the client works 100% with whatever part of the interface the new one 
 - Never rely on timing for order, in code or tests. One step waits for a signal that the step before it is done.
 - A test that passes only sometimes is a bug. Find the cause; never rerun until green.
 
-### Metrics ratchet
+### Metrics
 
-- `.github/metrics.json` records coverage, test count, test run time, lint problems, known vulnerabilities and package
-  size, measured by `npm run metrics`.
-- A change may hold or improve every metric. A change that makes one worse is reported (metric, before, after,
+- `.github/metrics.json` records coverage, test run time, lint problems, known vulnerabilities and package size, measured
+  by `npm run metrics`.
+- Coverage has a floor of 90 percent of each kind: lines, branches, functions and statements. Above it, coverage may
+  fall. The size has a ceiling. The number of tests is not a metric.
+- A change may hold or improve every other metric. A change that makes one worse is reported (metric, before, after,
   why) and needs the owner's explicit approval before merge.
 
 ### Dependencies
@@ -183,7 +185,7 @@ time, and the client works 100% with whatever part of the interface the new one 
 | Command                 | What it does                                                                                                                                           |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `npm run build`         | Builds the package: ESM, CommonJS and declarations.                                                                                                    |
-| `npm test`              | Unit and contract tests. Fails when coverage drops below `.github/metrics.json`.                                                                       |
+| `npm test`              | Unit and contract tests. Fails when coverage is below 90 percent.                                                                                      |
 | `npm run lint`          | oxlint and type check.                                                                                                                                 |
 | `npm run check:package` | publint, Are The Types Wrong and the source map check, both packed packages installed into an empty project and loaded, then the `examples/` projects. |
 | `npm run metrics`       | Runs the tests and records the metrics in `.github/metrics.json`.                                                                                      |
