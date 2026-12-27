@@ -34,7 +34,7 @@ Lower layers never import higher ones.
    refresh coordination, the setup loop, the `Crm` factory, pagination, field definition cache.
 5. `index.ts`: the public API. The functions of section 3.1 and the exported types and schemas. `connector.ts` is the
    public API for the author of a connector.
-6. `testkit/` and `testkit.ts`: mock fetch, fake clock, fixture loader, contract suite and live suite, published as
+6. `testkit/` and `testkit.ts`: mock fetch, fake clock, fixture loader, contract suite and test data generator, published as
    `@gimble/server/testkit` so that anyone can build and check a connector. It imports only `index.ts` and `connector.ts`, as a
    connector's own test would, and nothing else in core imports it. Lint checks both.
 

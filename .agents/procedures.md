@@ -18,7 +18,8 @@ Every procedure starts and ends the same way:
    and the evidence, and wait for the owner's answer. The answer goes into the spec first, then into code.
 3. If the feature calls a vendor's API, read the vendor's own documentation for every specific first. Record each
    fact with its source URL in `.agents/vendor.md` of the connector's repository. A specific the documentation does not state is settled
-   by a live test against a sandbox before the feature counts as done.
+   by a call made by hand to a sandbox before the feature counts as done. The answer goes into the decisions there and into
+   the mocked tests. No test calls the vendor.
 4. Branch from `main`. For each small step: write the test, see it fail, make it pass, commit. Unit tests first,
    then contract tests, then the testkit's generic client where the connector contract is involved.
 5. Change the documentation the feature affects in the same pull request: `README.md`, the package READMEs,

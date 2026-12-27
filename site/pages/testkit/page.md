@@ -1,10 +1,8 @@
 ## How the testkit checks your connector {#what-it-does}
 
-The testkit uses a mock of `fetch` to replay recorded responses from the CRM without sending a request. A mock clock lets you move time forward without waiting.
+The testkit uses a mock of `fetch` to answer with mocked responses of the CRM without sending a request. A mock clock lets you move time forward without waiting.
 
 The connector contract says what gimble expects from your connector. The testkit reports each requirement your connector doesn't meet.
-
-The live suite runs the same checks against a real test account with the CRM provider.
 
 ## How to import the testkit {#how-to-get-it}
 
