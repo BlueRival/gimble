@@ -14,4 +14,4 @@ The HubSpot connector is on npm as `@gimble/hubspot`. Version 0.0.x is an early 
 
 ## HubSpot connector documentation {#read-more}
 
-[The connector's README](https://github.com/BlueRival/gimble-hubspot-connector#readme) lists every object and field, the scopes your app needs and the request limits. It also explains how to run the live test.
+[The connector's README](https://github.com/BlueRival/gimble-hubspot-connector#readme) lists every object and field, the scopes your app needs and the request limits.

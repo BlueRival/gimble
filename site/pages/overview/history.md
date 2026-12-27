@@ -1,3 +1,7 @@
+## 0.0.193 - 2026-12-27
+
+- Removed: `runLive`, `runLiveSuite`, `recordingFetch`, `scrubOf`, `browserSignIn` and `webhookReceiver` of `@gimble/server/testkit`. Test a connector against mocked answers with `runConnectorContract`.
+
 ## 0.0.192 - 2026-12-27
 
 - Internal: coverage has a floor of 90 percent of each kind, and the number of tests is no longer recorded.

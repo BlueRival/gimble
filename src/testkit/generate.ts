@@ -5,7 +5,7 @@ import { makers, type WritableType } from './makers.js';
 import { randomOf } from './random.js';
 import type { Context, Profile, Refs } from './values.js';
 
-// Sample records for a live run: what the connection lists as writable, filled with values that fit its field
+// Sample records for a test: what the connection lists as writable, filled with values that fit its field
 // definitions. One seed always gives the same values.
 
 export interface GenerateInput {
@@ -18,7 +18,7 @@ export interface GenerateInput {
   /** Milliseconds since 1970: dates are chosen around it. */
   readonly now: number;
   readonly refs?: Refs;
-  /** Put into the title field of the record, so the run can find what it made. */
+  /** Put into the title field of the record, so a test can find what it made. */
   readonly tag: string;
 }
 

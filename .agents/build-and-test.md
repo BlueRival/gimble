@@ -148,7 +148,7 @@ Layers:
    encoding, retry delay computation, limiter window math, refresh coordination with a mock `update`, each mapper with
    each fixture.
 2. Contract tests in `test/contract/`: core runtime with the testkit's fake connector; the testkit's checks, setup
-   loop and live suite on the real core runtime; the generator's 1000-seed sweep against the unified write schemas. Each real connector runs
+   loop on the real core runtime; the generator's 1000-seed sweep against the unified write schemas. Each real connector runs
    `runConnectorContract` with its fixtures in its own repository. A test that runs real pieces together, with no
    mock between them, is a contract test.
    Type tests in `test/types/` are compiled by `npm run lint`, never run: `model.ts` checks the inferred types of the
@@ -162,11 +162,11 @@ Layers:
    of the website's overview page runs in that project too, with the connector from npm. Then `npm run check:examples`: the three `examples/`
    projects import the built packages through their published entry
    points (strict TypeScript compile with library checks on, `node` ESM run, `node` CommonJS run).
-4. Live tests (`test/live/`, `npm run test:live`): none are in this repository. Those of `@gimble/storage-postgres` run
-   in its own repository against a real PostgreSQL, also in CI. Those of a connector are in its repository, opt-in,
-   against vendor sandboxes, and need the env vars its README names. Each calls the testkit's `runLiveSuite` (`connector-contract.md` section 10). They settle
-   unsettled specifics and record new fixtures (scrubbed). Never run in `npm test` or
-   in CI by default.
+4. `@gimble/storage-postgres` also tests against a real PostgreSQL, in its own repository and in CI. That is no vendor.
+
+No test calls a CRM vendor, in any repository. Every vendor answer in a test is a mock, written from the vendor's
+documentation or from a call made by hand to a sandbox (`connector-contract.md` section 9, `source`). Such a call is made
+only for what the documentation does not say, and its answer is written in the connector's decisions.
 
 Required cases for refresh coordination (core), each with a fake clock and a mock `update` that runs one at a time:
 
@@ -232,7 +232,7 @@ commit. `.github/pipeline.json` holds what is different here: the commands of th
 run on, how the packages are built, and the real run that installs both into an empty project. A change to the shared
 workflow is made in its own repository.
 
-Every action is pinned to a commit SHA. Pull request checks get no secrets; live tests do not run there.
+Every action is pinned to a commit SHA. Pull request checks get no secrets.
 
 ## 9. Release
 

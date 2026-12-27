@@ -55,7 +55,7 @@ milestone, in order, except that a connector milestone may start while the one b
   specific, open the vendor's official page named in the note and confirm it.
 - A specific marked "NOT STATED IN DOCS" or listed as unsettled in the connector's
   `.agents/decisions.md` is settled by a real
-  call against a sandbox, never by assumption. Until then the feature that depends on it is not done, and the
+  call to a sandbox, made by hand, never by assumption. The answer goes into the decisions, and into the mocked tests. Until then the feature that depends on it is not done, and the
   milestone report names it.
 - Each mapping module names, in a comment at its top, the vendor pages it was written from.
 
@@ -119,6 +119,9 @@ time, and the client works 100% with whatever part of the interface the new one 
   together, a few values that exercise every part of the contract), then the layer above.
 - About ten tests per unit: first what has failed, then what is likely to fail. Never test what cannot fail or
   what another test covers.
+- No test calls a vendor. Every call to a vendor in a test is mocked, in every repository of the project. Sandbox and
+  developer accounts are used only to fill in gaps in a vendor's API documentation, with calls made by hand outside the
+  repository.
 - Tests are fast: no network, no real timers, no sleeps. The clock and the network are injected mocks. A slow test
   is a defect.
 - Never rely on timing for order, in code or tests. One step waits for a signal that the step before it is done.
@@ -147,7 +150,7 @@ time, and the client works 100% with whatever part of the interface the new one 
   metadata is the only company named anywhere in the repo.
 - This repo is public. Apart from the publisher, nothing in it names a company, a customer, an account id, a host,
   or a business decision. Examples use invented names.
-- No secrets, tokens or real customer data in code, fixtures, logs or tests. Fixtures recorded from a sandbox are
+- No secrets, tokens or real customer data in code, fixtures, logs or tests. Fixtures written from a sandbox call are
   scrubbed of tokens, ids that identify a real tenant, names, emails, addresses and amounts that came from a
   person.
 - Nothing in this repo refers to a file that exists only on one person's machine.

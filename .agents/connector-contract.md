@@ -527,7 +527,7 @@ Fixture layout per connector: `test/fixtures/<version>/<object>/<case>.json` for
 `test/fixtures/<version>/settings.json` for the tenant settings, `test/fixtures/<version>/capabilities.json` for what
 `narrow` reads, `test/fixtures/<version>/setup.json` for the sign-in, and `test/fixtures/<version>/changes.json` for
 the changes. Every fixture names its source.
-Sandbox fixtures are scrubbed (see AGENTS.md). One call's fixture:
+Fixtures written from a call made by hand to a sandbox are scrubbed (see AGENTS.md). One call's fixture:
 
 ```ts
 {
@@ -563,40 +563,26 @@ setup?, changes? } }`, and checks each file with a zod schema. A file outside th
   that fails its schema are faults; if there is any, it throws a `UsageError` that lists every fault with its file and
   the place in the file. `runConnectorContract` takes that value and never reads files itself.
 
-## 10. Live suite and test data generator
+## 10. Test data generator
 
-`@gimble/server/testkit` also exports `runLiveSuite({ crm, seed, profile?, clock?, log?, record? })`, `recordingFetch`,
-`scrubOf`, `runLive` and `generate`. A connector's `test/live/` file opens a `Crm` on a sandbox connection and calls
-`runLiveSuite` once, which `runLive` does for it; see Running against a sandbox below. The live suite is the generic
-client of section 9 check 9, run against the real CRM instead of the mock fetch, with values from the generator. It
-takes no connector-specific argument.
-
-- `profile` is the generator profile, `plain` when absent.
-- `clock` paces the waits for eventual search and `listDeleted`; the system clock when absent. Unit tests of the suite
-  pass a mock clock.
-- `record` saves each call as a call fixture; see Recording below.
-- `log` receives one line with the seed and run tag at the start, and one line per problem; `console.log` when absent.
-- It resolves to `{ passed, seed, tag, problems }`. Each problem names the object type, the step (`start`, `create`,
-  `update`, `search`, `list`, `delete`, `list_deleted`, `unsupported` or `cleanup`) and a message. Expected failures
-  of the CRM are problems, never throws.
+`@gimble/server/testkit` also exports `generate`, which makes sample records for a connector's tests against mocked
+answers. `profile` is `plain` when absent.
 
 The generator:
 
 - Makes values for every unified object the connection lists in `capabilities()`, for every field listed there, and
   for every custom field in the connection's field definitions. It never makes a value for a field the connection
   does not list, and never writes a read-only field.
-- Is deterministic: a seeded generator inside the testkit, no `Math.random`. The same seed gives the same values. The
-  seed is printed at the start of the run and in every failure, so a failure can be run again exactly.
+- Is deterministic: a seeded generator inside the testkit, no `Math.random`. The same seed gives the same values.
 - Makes readable values from built-in word lists (ASCII source, invented and common words): first and last names,
   company names, deal titles, task subjects, sentences for notes. No dependency for this.
 - Keeps every value fictional: email addresses at `example.com`, `example.org` and `example.net` (reserved by
-  RFC 2606), with the time of the run in it, because a CRM may refuse an address it already has, phone numbers in the range 555-0100 to 555-0199, web sites under `example.com`, invented
+  RFC 2606), with the time given as `now` in it, phone numbers in the range 555-0100 to 555-0199, web sites under `example.com`, invented
   street names.
 - Makes values per field type: text and textarea of several lengths up to the definition's `maxLength` (255 when it
   has none); number, percent and money as decimal strings with at most the definition's `decimals` (2 when it has
-  none); dates and date-times inside one year around the run; `enum` and `multi_enum`
-  only from the field's options; `reference` and `user` only to records the run created or users the connection
-  lists; boolean both ways.
+  none); dates and date-times inside one year around `now`; `enum` and `multi_enum`
+  only from the field's options; `reference` and `user` only to the records and users given as `refs`; boolean both ways.
 - Makes values for unified fields from one table of value makers in the testkit, typed as a mapped type over core's
   object schemas, so the compiler fails when a unified field has no maker. The schemas stay the one source of each
   field's shape; the table only chooses sample values.
@@ -608,95 +594,6 @@ The generator:
   empty value, `done` or `taskStatus` of a task but never both, because only the CRM knows which statuses are done, a
   lost reason only with a lost stage, a call from a minute to less than a day long, and the
   outcome of a call only when it is outbound.
-
-What the live suite does, for each listed object and operation, in order:
-
-1. Create a record with every writable listed field, then `get` it and compare field by field: text exactly, decimals
-   by value, enums by option key, dates by date. The kind of an email address or a phone number may come back as
-   `other`, for a CRM that does not keep it. The kind of an address may come back as any kind, for a CRM with fixed
-   places for addresses. A phone number is compared by its digits, and a website
-   without its scheme and the slash at its end. A user nobody wrote as an attendee is ignored: a CRM may add the one who
-   made the meeting. An attendee may come back without the name. A deal written to a won or lost stage is compared by its `outcome`,
-   because a CRM may keep the real stage beside it, and not by its close date, which is then the day it was closed. Links
-   nobody wrote are ignored: a CRM may add the contact and company of a linked deal. The record that the create returned is compared in the same way.
-2. Update a part of the fields, and compare the record it returned and what `get` gives.
-3. Find it by `search` on each listed search field. Where `searchConsistency` is `eventual`, it asks again until the
-   record appears or a deadline passes; it waits for the record, not for a fixed time.
-4. Find it by `list`, walking pages.
-5. After steps 1 to 4 ran for every object, delete the records, newest first, so a record is deleted before the records
-   it points at. After each delete, check that `get` returns `not_found`, and, where listed, that `listDeleted` returns
-   it, asking again until a deadline passes.
-6. Call one operation the connection does not list, and check it returns `unsupported`. That no request was sent is
-   checked by section 9 check 9 against the mock fetch; a live run cannot see the requests.
-
-Safety of the sandbox:
-
-- Every record the suite creates carries a run tag, `gimble-live-<seed>-<start time>`, in its name or subject. The
-  suite only updates and deletes records it created in this run, by the ids it got back. It never changes a record it
-  did not create.
-- At the end it deletes every record it created, also after a failure or a throw. A record it cannot delete because
-  `delete` is not listed is reported as a `cleanup` problem with its id.
-- At the start, for each object that lists `list` and `delete`, it walks the first 20 pages of `list` and deletes the
-  records whose run tag is older than one day, which a crashed run left behind. It uses `list`, not `search`, because
-  a search by a tag fragment is not a search field every CRM offers.
-
-Recording: a live run can save each call it makes as a call fixture for section 9. The values are fictional by
-construction; ids that identify the tenant are still scrubbed. The library writes no files, so the caller wires it:
-
-- `recordingFetch(fetch)` wraps the fetch the caller passes to `connect`, and returns `{ fetch, take }`. `take()` gives
-  the exchanges sent since the last `take`, oldest first, and forgets them. An exchange is the request (method, the URL
-  without its query, the query, the body) and the response (status, headers without `set-cookie`, body). A body that
-  parses as JSON is kept as JSON and any other as text; an empty request body is left out. An exchange whose bodies or
-  query name an `access_token`, a `refresh_token` or a `client_secret` is never kept.
-- `runLiveSuite` takes `record: { take, save, scrub }`. Before each call it makes through an object of the `Crm`
-  (`users`, who are real people, `fields`, `capabilities` and `limits` are not recorded), it calls `take` and drops what
-  it gives; after the call it calls `take` again. When the call sent a request, it builds one call fixture: `source` is
-  `sandbox <date of the run>`, `operation` and `input` are the call's in the form of section 9, `request` is the first
-  exchange's, `responses` are every exchange's in order, and `expect` is how the call ended, without `customFields`.
-- `scrub(text)` gets the fixture as JSON text and returns it with the ids that identify the tenant replaced. The caller
-  writes it, because only the caller knows which ids those are. The suite hands the result to `save(file, fixture)`,
-  with `file` `<object>/live-<n>-<operation>.json` and `n` the number of the call in the run, three digits. The caller
-  writes it under the version's folder.
-- A fixture that does not fit the schema of section 9 after `scrub` is not saved, and the log gets one line that names
-  its file.
-- The suite makes one call at a time, so the exchanges of a call are its own. It reads `capabilities()` before its
-  first call, which loads the field definitions of every listed object into core's cache; the caller connects with a
-  `fieldCacheTtlMs` longer than the run, so no call reads them again. A request core sends inside a call for something other than the handler (the
-  tenant settings, pipelines before a deal write, a token refresh) is recorded with the call, and section 9 answers it
-  from another file, so that fixture does not replay. The caller runs `runConnectorContract` on the saved fixtures
-  before keeping them, which names each one that does not.
-
-Running against a sandbox: `runLive({ connector, options, inputs, signIn?, connectionFile?, receiver?, seed, fixtures?, fetch?, clock?, log? })` is what a
-connector's `test/live/` file calls.
-
-- It runs the connector's setup with `inputs` as the answers to its form. It resolves to `{ ok: false, message }` when
-  the setup fails.
-- A connector that signs in at the CRM's own page passes `signIn: await browserSignIn({ port, log? })`. It listens on
-  `http://localhost:<port>/callback`, logs the address a person opens, and gives core what the browser
-  brings back. It never logs that, because it holds the sign-in code.
-- With `connectionFile`, a path outside the repository or ignored by git, the first run saves the connection there and
-  the next ones use it, so nobody signs in again. Each token that the CRM renews is saved too. The file holds the
-  credentials of the account, and only its owner can read it. Deleting it makes the next run sign in.
-- It connects with a `fieldCacheTtlMs` of one day and calls `runLiveSuite` once.
-- With `fixtures`, the connector's fixture directory, it records the run: `save` writes each fixture to
-  `<fixtures>/<version of the connection>/<file>`, and `scrub` replaces the name of the account in its own address
-  (`scrubHosts` of the manifest's `allowedHosts`), every email address outside `example.com`, `.net` and `.org`
-  (`scrubEmails`), and then every input value, the tenant id and the tenant's name (`scrubOf`). A person reads the saved
-  files before they are committed. The connector's contract test then replays them in `npm test`, which names each one
-  that does not.
-- With `receiver: await webhookReceiver({ address, port, log? })` it also checks the changes of section 11. The receiver
-  listens on `http://localhost:<port>`, which the operator's public `address` forwards to. Before the suite, `runLive`
-  starts a watch on every object the connection reports changes of. When the watch has steps for a person, the receiver
-  logs them, with the secret of the watch, and waits until that person opens `/done` on it. Each request goes through
-  `receiveChanges` as it arrives. After the suite, every record it created, updated or deleted must have been reported
-  within five minutes, as far as the connection lists that kind of change. A change that did not come and a request that
-  could not be read are problems of the step `changes`. Then it stops the watch and closes the receiver.
-- It resolves to `{ ok: true, live }`, with the live suite's report.
-- `scrubOf(secrets)` replaces each secret where it stands alone, not inside a longer word or number: the n-th by
-  `secret-<n>`, or by a number of the same length when it is all digits, so the JSON still parses.
-- The `test/live/` file reads the token from an environment variable named in the connector's README, and fails at once
-  without sending a request when it is not set. `npm run test:live` in the connector's repository runs it; `npm test` and CI
-  never do.
 
 ## 11. Changes
 

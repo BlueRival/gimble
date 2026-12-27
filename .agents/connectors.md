@@ -2,7 +2,7 @@
 
 Decisions that hold for every connector. Those for one vendor are in the connector's own repository. Every fact in
 them must be confirmed against the vendor's official docs before it is coded (AGENTS.md, "Read the vendor's
-manual"). Items under "Unsettled" are settled by sandbox calls during that connector's milestone; until settled, the
+manual"). Items under "Unsettled" are settled by calls made by hand to a sandbox during that connector's milestone; until settled, the
 feature that depends on one is reported as not done. It may still be built when the docs state the specific
 (`roadmap.md`, the exception for connectors).
 
