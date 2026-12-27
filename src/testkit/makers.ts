@@ -197,7 +197,7 @@ export const makers: MakerTable = {
     direction,
     // Whole minutes, as instants are: a CRM may keep a call's length in hours and minutes.
     // At most a day, also in the hard profile: no call is longer, and CRMs refuse absurd lengths.
-    durationSeconds: (ctx) => 60 * Math.min(count(ctx, 60), 24 * 60),
+    durationSeconds: (ctx) => 60 * Math.min(count(ctx, 60), 24 * 60 - 1),
     outcome: vocabulary,
     phone,
   },
