@@ -36,37 +36,44 @@ export const FieldOption = z
   .readonly();
 export type FieldOption = z.infer<typeof FieldOption>;
 
-export const FieldDefinition = z
-  .strictObject({
-    objectType: ObjectType,
-    key: FieldKey,
-    label: z.string(),
-    type: FieldType,
-    /** True for a field the tenant added. */
-    custom: z.boolean(),
-    /** The name of the unified field this field backs, such as "closeDate". */
-    unifiedField: z.string().exactOptional(),
-    required: z.boolean(),
-    readOnly: z.boolean(),
-    /** Types `enum` and `multi_enum` only. */
-    options: z.array(FieldOption).readonly().exactOptional(),
-    /** Type `reference` only, when it points at unified objects. */
-    referenceTo: z.array(ObjectType).readonly().exactOptional(),
-    description: z.string().exactOptional(),
-    /** Types `text`, `textarea`, `email`, `phone` and `url` only: the most characters a value may have. */
-    maxLength: z.number().int().positive().exactOptional(),
-    /** Types `number`, `percent` and `money` only: the most digits a value may have after the decimal point. */
-    decimals: z.number().int().nonnegative().exactOptional(),
-  })
-  .refine((field) => field.maxLength === undefined || lengthTypes.has(field.type), {
-    path: ['maxLength'],
-    error: 'Only a field that holds text has a length.',
-  })
-  .refine((field) => field.decimals === undefined || decimalTypes.has(field.type), {
-    path: ['decimals'],
-    error: 'Only a field that holds a number has decimals.',
-  })
-  .readonly();
+/** The parts of a field definition. */
+export const fieldDefinitionShape = {
+  objectType: ObjectType,
+  key: FieldKey,
+  label: z.string(),
+  type: FieldType,
+  /** True for a field the tenant added. */
+  custom: z.boolean(),
+  /** The name of the unified field this field backs, such as "closeDate". */
+  unifiedField: z.string().exactOptional(),
+  required: z.boolean(),
+  readOnly: z.boolean(),
+  /** Types `enum` and `multi_enum` only. */
+  options: z.array(FieldOption).readonly().exactOptional(),
+  /** Type `reference` only, when it points at unified objects. */
+  referenceTo: z.array(ObjectType).readonly().exactOptional(),
+  description: z.string().exactOptional(),
+  /** Types `text`, `textarea`, `email`, `phone` and `url` only: the most characters a value may have. */
+  maxLength: z.number().int().positive().exactOptional(),
+  /** Types `number`, `percent` and `money` only: the most digits a value may have after the decimal point. */
+  decimals: z.number().int().nonnegative().exactOptional(),
+};
+
+type Limits = Readonly<{ type: FieldType; maxLength?: number; decimals?: number }>;
+
+/** A field definition schema that refuses a limit on a type of field it does not fit. */
+export const withLimits = <S extends z.ZodType<Limits>>(schema: S) =>
+  schema
+    .refine((field) => field.maxLength === undefined || lengthTypes.has(field.type), {
+      path: ['maxLength'],
+      error: 'Only a field that holds text has a length.',
+    })
+    .refine((field) => field.decimals === undefined || decimalTypes.has(field.type), {
+      path: ['decimals'],
+      error: 'Only a field that holds a number has decimals.',
+    });
+
+export const FieldDefinition = withLimits(z.strictObject(fieldDefinitionShape)).readonly();
 export type FieldDefinition = z.infer<typeof FieldDefinition>;
 
 const Reference = z.strictObject({ objectType: ObjectType.exactOptional(), id: RemoteId }).readonly();

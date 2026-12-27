@@ -1,8 +1,10 @@
 import type { z } from 'zod';
-import type { Failure, Outcome } from '../contract/outcome.js';
+import type { ConnectorField } from '../contract/connector.js';
+import type { Outcome } from '../contract/outcome.js';
 import { checkFieldsOnRead } from '../fields/check.js';
+import { richToText } from '../fields/rich.js';
 import type { Issue } from '../model/errors.js';
-import type { CustomFields, FieldDefinition } from '../model/fields.js';
+import type { CustomFields } from '../model/fields.js';
 import { type ObjectType, type Page, page } from '../model/operations.js';
 import type { RemoteId } from '../model/primitives.js';
 import { recheck } from './facts.js';
@@ -33,14 +35,28 @@ const unchecked: readonly Issue[] = [
   { path: 'customFields', message: 'The record was written, but its fields could not be checked.' },
 ];
 
-/** Checks custom fields against their definitions. `prefix` gives the start of the path of each record. */
-async function checkCustomFields(
-  { session, site, objectType, wrote }: Answered,
-  records: readonly Row[],
+/** The record with its custom fields as the application reads them: only those it asked for, and none as HTML. */
+function shown<R extends Row>(record: R, definitions: readonly ConnectorField[], keys: Answered['keys']): R {
+  const wanted = Object.entries({ ...record.customFields }).filter(([key]) => keys === undefined || keys.includes(key));
+  return { ...record, customFields: richToText(Object.fromEntries(wanted), definitions) };
+}
+
+/**
+ * Checks custom fields against their definitions, and gives what makes a record the one the application reads. `prefix`
+ * gives the start of the path of each record.
+ */
+async function readCustomFields<R extends Row>(
+  { session, site, objectType, wrote, keys }: Answered,
+  records: readonly R[],
   prefix: (index: number) => string,
-): Promise<Failure | undefined> {
-  if (records.every(({ customFields = {} }) => Object.keys(customFields).length === 0)) return undefined;
-  const problems = (definitions: readonly FieldDefinition[]): readonly Issue[] | undefined => {
+): Promise<Outcome<(record: R) => R>> {
+  if (records.every(({ customFields = {} }) => Object.keys(customFields).length === 0)) {
+    return { ok: true, value: (record) => record };
+  }
+  /** The definitions the records were checked against last. */
+  let fitting: readonly ConnectorField[] = [];
+  const problems = (definitions: readonly ConnectorField[]): readonly Issue[] | undefined => {
+    fitting = definitions;
     const issues = records.flatMap(({ customFields = {} }, index) =>
       checkFieldsOnRead(customFields, definitions).map((issue) => ({ ...issue, path: prefix(index) + issue.path })),
     );
@@ -48,14 +64,8 @@ async function checkCustomFields(
   };
   const checked = await recheck(session.facts.definitions, objectType, problems);
   if (!checked.ok) return wrote ? badOutput(site, unchecked) : checked;
-  return checked.value && badOutput(site, checked.value);
-}
-
-/** Leaves out the custom fields that were not asked for. */
-function pick<R extends Row>(record: R, keys: readonly string[] | undefined): R {
-  if (keys === undefined || record.customFields === undefined) return record;
-  const wanted = Object.entries(record.customFields).filter(([key]) => keys.includes(key));
-  return { ...record, customFields: Object.fromEntries(wanted) };
+  if (checked.value !== undefined) return badOutput(site, checked.value);
+  return { ok: true, value: (record) => shown(record, fitting, keys) };
 }
 
 export async function receiveRecord<R extends Row>(
@@ -65,8 +75,8 @@ export async function receiveRecord<R extends Row>(
 ): Promise<Outcome<R>> {
   const record = await received(answered.site, schema, outcome);
   if (!record.ok) return record;
-  const wrong = await checkCustomFields(answered, [record.value], () => '');
-  return wrong ?? { ok: true, value: pick(record.value, answered.keys) };
+  const read = await readCustomFields(answered, [record.value], () => '');
+  return read.ok ? { ok: true, value: read.value(record.value) } : read;
 }
 
 /** Checks a page of records. */
@@ -77,10 +87,8 @@ export async function receiveRecords<R extends Row>(
 ): Promise<Outcome<Page<R>>> {
   const listed = await received<Page<R>, Page<object>>(answered.site, page(schema), outcome);
   if (!listed.ok) return listed;
-  const { items } = listed.value;
-  const wrong = await checkCustomFields(answered, items, (index) => `items.${index}.`);
-  if (wrong !== undefined) return wrong;
-  return { ok: true, value: { ...listed.value, items: items.map((one) => pick(one, answered.keys)) } };
+  const read = await readCustomFields(answered, listed.value.items, (index) => `items.${index}.`);
+  return read.ok ? { ok: true, value: { ...listed.value, items: listed.value.items.map(read.value) } } : read;
 }
 
 /** Turns the position of the connector in a page into the cursor the application gets. */
