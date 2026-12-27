@@ -19,11 +19,21 @@ describe('differences', () => {
   test('takes the kind "other" for a kind the CRM cannot keep, and no other kind', () => {
     const written = { emails: [{ address: 'a@example.com', kind: 'work' }], due: { kind: 'date' } };
     expect(differences(written, { ...written, emails: [{ address: 'a@example.com', kind: 'other' }] })).toEqual([]);
+    const placed = { addresses: [{ kind: 'mailing', city: 'Lowhaven' }] };
+    expect(differences(placed, { addresses: [{ kind: 'billing', city: 'Lowhaven' }] })).toEqual([]);
+    expect(differences(placed, { addresses: [{ city: 'Lowhaven' }] })).toEqual(['addresses[0].kind is missing.']);
     const wrong = { emails: [{ address: 'a@example.com', kind: 'personal' }], due: { kind: 'other' } };
     expect(differences(written, wrong)).toEqual([
       'due.kind is "other", expected "date".',
       'emails[0].kind is "personal", expected "work".',
     ]);
+  });
+
+  test('a CRM may leave out the name of an attendee, but not give another one', () => {
+    const written = { attendees: [{ email: 'a@example.com', name: 'Ada' }] };
+    expect(differences(written, { attendees: [{ email: 'a@example.com' }] })).toEqual([]);
+    const other = { attendees: [{ email: 'a@example.com', name: 'Bo' }] };
+    expect(differences(written, other)).toEqual(['attendees[0].name is "Bo", expected "Ada".']);
   });
 
   test('compares decimals by value and instants by time', () => {

@@ -21,6 +21,7 @@ import {
   instant,
   instantAt,
   instantMs,
+  pastInstant,
   lengthOf,
   localDate,
   maybe,
@@ -191,7 +192,8 @@ export const makers: MakerTable = {
   },
   call: {
     ...activity,
-    at: instant,
+    // A call with a length and a result is over.
+    at: pastInstant,
     direction,
     // Whole minutes, as instants are: a CRM may keep a call's length in hours and minutes.
     // At most a day, also in the hard profile: no call is longer, and CRMs refuse absurd lengths.
@@ -208,5 +210,5 @@ export const makers: MakerTable = {
     attendees,
   },
   note: activity,
-  email: { ...activity, at: instant, direction, from: email, to: (ctx) => [email(ctx)], cc: () => [] },
+  email: { ...activity, at: pastInstant, direction, from: email, to: (ctx) => [email(ctx)], cc: () => [] },
 };

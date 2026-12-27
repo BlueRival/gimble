@@ -14,8 +14,12 @@ interface Pair {
 }
 
 const decimal = /^(-?)(\d+)(?:\.(\d*))?$/;
-/** The kind of an email address, a phone number or an address, by its path. */
-const contactKind = /^(?:emails|phones|addresses)\[\d+\]\.kind$/;
+/** The kind of an email address or a phone number, by its path. */
+const contactKind = /^(?:emails|phones)\[\d+\]\.kind$/;
+/** The kind of an address. A CRM with fixed places gives the place that it keeps the address in. */
+const addressKind = /^addresses\[\d+\]\.kind$/;
+/** The name of an attendee. A CRM may keep the email address only. */
+const attendeeName = /^attendees\[\d+\]\.name$/;
 const instant = /^\d{4}-\d{2}-\d{2}T/;
 
 export function isList(value: JsonValue | undefined): value is readonly JsonValue[] {
@@ -67,6 +71,7 @@ function sameScalars(expected: readonly Scalar[], actual: readonly JsonValue[]):
 /** A CRM that keeps no kinds of contact point, or not the written one, gives `other`. */
 function sameScalar(path: string, expected: Scalar, actual: JsonValue | undefined): boolean {
   if (actual === 'other' && contactKind.test(path)) return true;
+  if (typeof actual === 'string' && addressKind.test(path)) return true;
   return isScalar(actual) && keyOf(expected) === keyOf(actual);
 }
 
@@ -112,8 +117,9 @@ export function differences(expected: JsonObject, actual: JsonValue): readonly s
   const found: string[] = [];
   const stack: Pair[] = [{ path: '', expected, actual: withoutExtraLinks(expected, actual) }];
   for (let pair = stack.pop(); pair !== undefined; pair = stack.pop()) {
-    if (pair.actual === undefined) found.push(`${pair.path} is missing.`);
-    else if (!compare(pair, stack)) {
+    if (pair.actual === undefined) {
+      if (!attendeeName.test(pair.path)) found.push(`${pair.path} is missing.`);
+    } else if (!compare(pair, stack)) {
       found.push(`${pair.path} is ${JSON.stringify(pair.actual)}, expected ${JSON.stringify(pair.expected)}.`);
     }
   }

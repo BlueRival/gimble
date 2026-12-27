@@ -143,6 +143,20 @@ describe('generate', () => {
     }
   });
 
+  test('a call and an email are of the past, on the unit the connection keeps', () => {
+    for (const kind of ['call', 'email'] as const) {
+      const { now, capabilities } = input(kind);
+      const daily = { ...capabilities, timePrecision: 'day' as const };
+      const atOf = (record: JsonObject) => Date.parse(z.string().parse(record['at']));
+      for (let seed = 0; seed < 50; seed += 1) {
+        const at = atOf(generate(input(kind, { seed })).create);
+        expect(at).toBeLessThanOrEqual(now);
+        const day = atOf(generate(input(kind, { seed, capabilities: daily })).create);
+        expect([day <= now, day % 86_400_000]).toEqual([true, 0]);
+      }
+    }
+  });
+
   test('a call lasts a whole number of minutes in both profiles, as instants are on whole minutes', () => {
     for (let seed = 0; seed < 50; seed += 1) {
       const made = generate(input('call', { seed, profile: seed % 2 === 0 ? 'plain' : 'hard' }));

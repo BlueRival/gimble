@@ -177,6 +177,12 @@ export function instant(ctx: Context): Instant {
   return instantAt(instantMs(ctx, ctx.random));
 }
 
+/** A moment within the year before the run, for what has happened already. */
+export function pastInstant(ctx: Context): Instant {
+  const ms = instantMs(ctx, ctx.random);
+  return instantAt(ms > ctx.now ? ms - yearMinutes * minuteMs : ms);
+}
+
 export function localDate(ctx: Context): LocalDate {
   return LocalDate.parse(new Date(instantMs(ctx, ctx.random)).toISOString().slice(0, 10));
 }
