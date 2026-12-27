@@ -597,6 +597,7 @@ export const CustomFieldWrite = z.record(FieldKey, CustomFieldChange).readonly()
 - A value longer than `maxLength`, or with more digits after the point than `decimals`, returns `validation_failed`.
   The limits are not checked on read: a record the CRM already holds is never refused for them.
 - A `customFields` write changes only the keys it names.
+- `clear` on a `boolean` field leaves it empty, or false in a CRM whose yes or no fields are never empty.
 
 ## 8. Operations, queries, pages, capabilities
 

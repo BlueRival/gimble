@@ -1,3 +1,7 @@
+## 0.0.191 - 2026-12-27
+
+- Changed: the live suite accepts false for a cleared yes or no custom field, because some CRMs have no empty one.
+
 ## 0.0.190 - 2026-12-27
 
 - Fixed: a custom field that the CRM keeps as HTML is read and written as plain text once its connector marks it.
