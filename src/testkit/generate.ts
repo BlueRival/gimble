@@ -69,7 +69,7 @@ function customSlots(input: GenerateInput): readonly Slot[] {
     make: (ctx) => customMakers[definition.type](ctx, definition),
     definition,
     writable: () => true,
-    clearable: !definition.required,
+    clearable: !definition.required && definition.type !== 'unsupported',
   }));
 }
 
