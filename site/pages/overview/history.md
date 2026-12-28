@@ -1,3 +1,7 @@
+## 0.0.198 - 2026-12-28
+
+- `storageChecks` of the testkit checks that a storage tells groups and ids apart when they differ in case, accents or spaces, and keeps a group of 255 characters whole.
+
 ## 0.0.197 - 2026-12-28
 
 - Fixed: many calls of `disconnect` at the same time could wait for each other forever on a database.
