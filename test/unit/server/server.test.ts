@@ -133,24 +133,30 @@ describe('a request', () => {
     expect((await shown('POST', '/setups', { body: { target: 'none' } })).code).toBe('not_found');
   });
 
-  it.each(['setups', 'changes?target=crm'])(
-    'is refused by /%s when its body is too large, and read no further',
-    async (to) => {
-      const { a } = world({ input: { onChanges: vi.fn() } });
-      const chunk = new Uint8Array(300_000);
-      let sent = 0;
-      const body = new ReadableStream<Uint8Array>({
-        pull: (controller) => {
-          sent += 1;
-          controller.enqueue(chunk);
-        },
-      });
-      const headers = { origin: new URL(publicUrl).origin };
-      const request = new Request(`${publicUrl}/${to}`, { method: 'POST', headers, body, duplex: 'half' });
-      expect((await a.handle(request, pat)).status).toBe(413);
-      expect(sent).toBeLessThan(7);
-    },
-  );
+  // Stopping in the middle of a body closes the connection in Node.js, and the sender never sees the answer.
+  it.each([
+    { to: 'setups', what: 'a large one to its end', chunks: 20 },
+    { to: 'changes?target=crm', what: 'a large one to its end', chunks: 20 },
+    { to: 'changes?target=crm', what: 'an endless one to 16 MiB', chunks: Infinity },
+  ])('is refused by /$to when its body is too large, after reading $what', async ({ to, chunks }) => {
+    const { a } = world({ input: { onChanges: vi.fn() } });
+    let sent = 0;
+    const pull = (controller: ReadableStreamDefaultController<Uint8Array>) => {
+      if (sent === chunks) {
+        controller.close();
+        return;
+      }
+      sent += 1;
+      controller.enqueue(new Uint8Array(300_000));
+    };
+    const cancel = vi.fn(() => undefined);
+    const body = new ReadableStream<Uint8Array>({ pull, cancel });
+    const headers = { origin: new URL(publicUrl).origin };
+    const request = new Request(`${publicUrl}/${to}`, { method: 'POST', headers, body, duplex: 'half' });
+    expect((await a.handle(request, pat)).status).toBe(413);
+    expect(sent).toBeLessThan(60);
+    expect(cancel).toHaveBeenCalledTimes(chunks === Infinity ? 1 : 0);
+  });
 
   it('is answered when the routes are at the top of a host, without a cache', async () => {
     const top = world().server({ publicUrl: 'https://app.example.com/' });
