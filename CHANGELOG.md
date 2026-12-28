@@ -1,5 +1,9 @@
 # Change log
 
+## 0.0.195 - 2026-12-28
+
+- One page compares what gimble supports in each CRM: https://bluerival.com/oss/gimble/crms
+
 ## 0.0.194 - 2026-12-27
 
 - Added: for connectors, a request body that holds the access token.
