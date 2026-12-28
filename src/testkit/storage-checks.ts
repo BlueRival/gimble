@@ -115,12 +115,29 @@ async function listsByGroup(storage: Storage) {
   await added(storage, { group, collection: 'setup' });
   const query = { collection: 'connection', group } as const;
   const start = await storage.list({ ...query, limit: 2 });
-  must(start.map(({ id }) => id).join() === `${first},${second}`, 'list did not give the first two of an group by id.');
+  must(start.map(({ id }) => id).join() === `${first},${second}`, 'list did not give the first two of a group by id.');
   const rest = await storage.list({ ...query, limit: 2, after: second });
   must(rest.map(({ id }) => id).join() === third, 'list did not give what comes after an id.');
   const beforeFirst = first.slice(0, -1);
   const all = await storage.list({ collection: 'connection', group: undefined, limit: 1, after: beforeFirst });
   must(all[0]?.id === first, 'list did not give the entries of all groups.');
+}
+
+/** Texts that a database may take for one another, and one of 255 characters, the longest group, in many bytes. */
+const alike = ['acme', 'ACME', 'acm\u00e9', 'acme ', '\u4e00'.repeat(219)] as const;
+
+async function tellsNamesApart(storage: Storage) {
+  const start = randomUUID();
+  const names = alike.map((name) => start + name);
+  for (const id of names) {
+    must(await storage.insert(entryOf({ id, group: id })), 'insert took an id for another that is only like it.');
+  }
+  for (const id of names) {
+    const listed = await storage.list({ collection: 'connection', group: id, limit: names.length });
+    must(listed.map((entry) => entry.id).join() === id, 'list gave entries of a group that is only like it.');
+    const found = await storage.read({ collection: 'connection', id });
+    must(found?.id === id && found.group === id, 'read gave an entry whose id is only like it.');
+  }
 }
 
 const [before, until] = ['1970-01-01T00:00:00.003Z', '1970-01-02T00:00:00.000Z'] as const;
@@ -188,8 +205,8 @@ async function preparesAgain(storage: Storage) {
 
 /**
  * The rules of `Storage`, each with a check to run in a test of its own, one after another, on a storage that is
- * prepared. They cannot check a lock that is lost while
- * the work runs, nor two processes: a package for a database tests those itself.
+ * prepared. They cannot check a lock that is lost while the work runs, nor two processes: a package for a database
+ * tests those itself.
  */
 export const storageChecks: readonly StorageCheck[] = [
   { name: 'adds an entry once, and gives it back as it was', run: insertsOnce },
@@ -198,6 +215,7 @@ export const storageChecks: readonly StorageCheck[] = [
   { name: 'keeps the entry, and does not try again, when the work fails', run: keepsAfterError },
   { name: 'makes changes of one entry one at a time', run: changesOneAtATime },
   { name: 'lists the entries of one group by id', run: listsByGroup },
+  { name: 'tells groups and ids apart that differ in case, accents or spaces', run: tellsNamesApart },
   { name: 'claims the entries that are due, the earliest first', run: claimsDue },
   { name: 'gives an entry to one of many claims at once', run: claimsOnce },
   { name: 'claims around an entry that is being changed', run: claimsAroundChanges },

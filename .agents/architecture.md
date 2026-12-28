@@ -605,7 +605,8 @@ There are three parts, and the outer two do not know each other:
 - A package for a database implements `Storage`: `prepare`, `insert`, `read`, `change`, `list`, `claim` and `close`. It
   sees a collection, an id, a group, encrypted text and a time, and never what they mean. `change` runs its work alone on
   one key in every process and at most once. That work never calls the storage: each lock may hold a connection to the
-  database, and when all of them wait for one more, none ends. `storageChecks` of the testkit has one check for each rule.
+  database, and when all of them wait for one more, none ends. Ids and groups are compared exactly: case, accents and
+  spaces at the end count. `storageChecks` of the testkit has one check for each rule.
 
 Every package for a database has the same one function, `connect({ url })`, which gives a `Storage`. So an application
 changes its database by changing the import and the address. `prepare` makes the table or brings it up to date, and any
