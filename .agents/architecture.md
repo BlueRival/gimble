@@ -445,8 +445,8 @@ from the testkit and never wait in real time.
 
 ### 5.1 Search
 
-- `search({ field, value })` finds records by exact match on one indexed field. Version 1 supports `email` and
-  `phone` on contacts and leads, `domain` and `name` on companies, and `name` on deals. Each object's capability
+- `search({ field, value })` finds records by exact match on one indexed field. Version 1 supports `email`,
+  `phone` and `name` on contacts and leads, `domain` and `name` on companies, and `name` on deals. Each object's capability
   lists the fields its connector supports.
 - Vendors match differently (case, phone formats, eventual consistency of search indexes). The connector filters
   the vendor's result to exact matches by core's rules before returning it: emails compare case-insensitively,

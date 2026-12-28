@@ -1,3 +1,7 @@
+## 0.0.203 - 2026-12-28
+
+- Connectors for a CRM without a field for a company's domain can write it through the website.
+
 ## 0.0.202 - 2026-12-28
 
 - `server.open` gives a `Client`, without `changes`. To hear about changes on a stored connection, call `server.watch`.
