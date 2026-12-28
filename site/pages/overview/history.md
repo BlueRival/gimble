@@ -1,3 +1,7 @@
+## 0.0.201 - 2026-12-28
+
+- Everything one server opens for a CRM account now counts toward its rate limits together. `createServer` takes an optional `limiter`.
+
 ## 0.0.200 - 2026-12-28
 
 - Added: `routeChecks` in the testkit, for a package that serves the routes in another web framework.
