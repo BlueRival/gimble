@@ -3,7 +3,8 @@
 `@gimble/server/testkit` tests a gimble connector against the connector contract, without sending a request or waiting.
 
 It is for people who write a connector: the package that lets [gimble](https://www.npmjs.com/package/@gimble/server) talk to
-one CRM. An application that uses gimble does not need it.
+one CRM. It also tests a [storage](#storagechecks) for another database, and the [routes](#routechecks) for another web
+framework. An application that uses gimble does not need it.
 
 - **One suite for every connector:** the same checks run on each connector and on each version of it.
 - **No network:** the CRM's responses come from fixture files.
@@ -46,6 +47,8 @@ auth.verifyApiKey.' }`.
 | [`json`](#mockfetch-and-json)                   | Makes a JSON response for `mockFetch`.                                |
 | [`fakeClock`](#fakeclock)                       | A clock that moves only when the test moves it.                       |
 | [`generate`](#generate)                         | Makes sample records that fit what a connection supports.             |
+| [`storageChecks`](#storagechecks)               | What a `Storage` for `createServer` must do, one check for each rule. |
+| [`routeChecks`](#routechecks)                   | What the routes in a web framework must do, one check for each rule.  |
 
 ## Usage
 
@@ -143,3 +146,38 @@ const { create, update } = generate({
 `create` is the input of a new record and `update` is a change to it. They hold values only for fields the connection
 can write. The same input always gives the same values. Every email address, phone number and web site is from a range
 kept for examples. With `profile: 'hard'` the values have quotes, accents and the largest numbers a field takes.
+
+## storageChecks
+
+```javascript
+import { storageChecks } from '@gimble/server/testkit';
+
+test.each(storageChecks)('$name', ({ run }) => run(storage));
+```
+
+`storage` is your `Storage` on a real database, after its `prepare`. The database may hold other entries. Each check has a
+`name` and a `run`, which rejects with what is wrong.
+
+## routeChecks
+
+For a package that serves the routes of `createServer` in a web framework:
+
+```javascript
+import { routeChecks } from '@gimble/server/testkit';
+
+const start = async ({ server, findCaller }) => {
+  const app = fastify();
+  await app.register(
+    routes(server, (request) => findCaller(request.headers['x-user'])),
+    { prefix: '/crm' },
+  );
+  return { url: await app.listen({ port: 0 }), close: () => app.close() };
+};
+
+test.each(routeChecks)('$name', ({ run }) => run(start));
+```
+
+`start` starts an application with the routes under `/crm`, and gives its address and a function that stops it. The
+caller is whoever `findCaller` gives for the header `x-user`. The checks send real requests to this computer. They cover
+what a framework can get wrong: the address, several cookies, the bytes a CRM signed, large bodies, the caller and
+errors.
