@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Storage } from '../../../src/server.js';
+import type { Entry, Storage } from '../../../src/server.js';
 import { storageChecks } from '../../../src/testkit/storage-checks.js';
 import { memoryStorage } from '../../support/memory-storage.js';
 
@@ -8,6 +8,8 @@ const failed = async (storage: Storage) => {
   for (const { name, run } of storageChecks) await run(storage).catch(() => names.push(name));
   return names;
 };
+
+const exact = 'tells groups and ids apart that differ in case, accents or spaces';
 
 describe('storageChecks', () => {
   it.each(storageChecks)('pass a correct storage: $name', async ({ run }) => {
@@ -47,6 +49,30 @@ describe('storageChecks', () => {
       'gives an entry to one of many claims at once',
       'claims around an entry that is being changed',
     ]);
+  });
+
+  it.each([
+    ['case', (text: string) => text.toLowerCase()],
+    ['accents', (text: string) => text.normalize('NFD').replaceAll(/\p{M}/gu, '')],
+    ['spaces at the end', (text: string) => text.trimEnd()],
+  ])('refuse a storage whose search does not see %s', async (_, seen) => {
+    const { storage } = memoryStorage();
+    const all = { group: undefined, after: '', limit: 1_000_000 };
+    const loose: Storage = {
+      ...storage,
+      list: async ({ limit, ...query }) =>
+        (await storage.list({ ...query, ...all })).filter(({ group }) => seen(group) === seen(query.group ?? group)),
+    };
+    expect(await failed(loose)).toContain(exact);
+  });
+
+  it('refuse a storage that cuts a long group', async () => {
+    const { storage } = memoryStorage();
+    const cuts = {
+      ...storage,
+      insert: async (entry: Entry) => storage.insert({ ...entry, group: entry.group.slice(0, 200) }),
+    };
+    expect(await failed(cuts)).toEqual([exact]);
   });
 
   it('refuse a storage that runs the work for an entry that does not exist', async () => {
