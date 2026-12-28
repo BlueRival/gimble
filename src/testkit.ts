@@ -20,3 +20,5 @@ export type { WritableType } from './testkit/makers.js';
 export type { Profile, Refs } from './testkit/values.js';
 export { storageChecks } from './testkit/storage-checks.js';
 export type { StorageCheck } from './testkit/storage-checks.js';
+export { routeChecks } from './testkit/route-checks.js';
+export type { RouteCheck, RouteSetup, StartApplication, StartedApplication } from './testkit/route-checks.js';

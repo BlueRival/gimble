@@ -597,7 +597,8 @@ here.
 There are three parts, and the outer two do not know each other:
 
 - A package for a web framework turns the framework's request into a `Request`, says who the caller is, and sends the
-  `Response`. It decides nothing.
+  `Response`. It decides nothing. `routeChecks` of the testkit has one check for each thing a framework can get wrong:
+  the address, several cookies, the bytes a CRM signed, large bodies, the caller and errors.
   `@gimble/express` has one function, `routes(app, findCaller)`, for Express 5. It streams the body on unread, because a
   CRM signs its bytes. When a body parser has read it already, the request fails with a `UsageError` that says to add the
   routes first; bytes that `express.raw()` read are taken.
@@ -632,8 +633,9 @@ Rules:
 - A setup belongs to the person who started it, and ends after 30 minutes. For anyone else it does not exist, and
   neither does a connection of another group.
 - The answers to a step are taken under the lock of the setup, so a sign-in code is sent to the CRM once.
-- A body of more than 1 MiB is answered with 413, without reading the rest of it. `/changes` is open to anyone, so a
-  sender must not decide how much memory a request takes.
+- A body of more than 1 MiB is answered with 413. `/changes` is open to anyone, so a sender must not decide how much
+  memory a request takes: what is over the limit is read and thrown away. It is read, up to 16 MiB, because a sender
+  whose connection ends in the middle never sees the answer.
 - A request that changes something must have the `Origin` of `publicUrl`. No address is taken from a header.
 - The refresh of a connection is saved inside `change` (section 3.4).
 - `disconnect` ends the sign-in at the CRM first. When the CRM cannot be reached, the connection stays and the error is
