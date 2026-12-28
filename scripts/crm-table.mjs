@@ -59,7 +59,7 @@ const linkable = ['company', 'contact', 'lead', 'deal'];
 
 /** Which fields a CRM lacks: the names, by what another CRM can do with them and this one cannot. */
 const fieldGaps = (missing) => {
-  const [unread, unset, unchanged] = [readable, settable, changeable].map(missing);
+  const [unread, unset, unchanged] = [readable, settable, changeable].map((valuesOf) => missing(valuesOf));
   const both = unset.filter((name) => unchanged.includes(name));
   return {
     absent: unread,
