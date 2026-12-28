@@ -59,8 +59,8 @@ There are two audiences, with separate interfaces:
 
 - The operator's part of the application chooses the connector and its options, and uses `inspect`, `change`, the
   limiter, the logger and the hooks. Only here may a vendor, a connector option or an API version be named.
-- The client is all other application code. It sees setup steps, saved values it treats as opaque, and the `Crm`.
-  Nothing there names or reveals the vendor, except the labels people read.
+- The client side is all other application code. It sees setup steps, saved values it treats as opaque, and a `Client`
+  (section 3.6). Nothing there names or reveals the vendor, except the labels people read.
 
 ### 3.1 Functions
 
@@ -264,10 +264,15 @@ section 3):
 - The list of targets a user picks from is the application's own, with its own labels. `connector.manifest.displayName`
   is a default label.
 
-### 3.6 The `Crm` object (client view)
+### 3.6 The client
 
-`connect` returns a `Crm`. The type is the same for every connection, and nothing on it tells which connector is behind
-it.
+A client is one connection, opened: how the code of an application reads and writes the records of one customer's CRM
+account. It knows nothing of sign-in, storage or the requests a CRM sends. The type is the same for every connection,
+and nothing on it tells which connector is behind it.
+
+`server.open` (section 10) returns a `Client`. `connect` returns a `Crm`: a `Client` that also has `changes` (section 9),
+for an application that stores its connections and watches itself. A watch that was not started through the server would
+be unknown to it, so its clients have no `changes`. Code that takes a `Client` works with both.
 
 ```ts
 const opened = await gimble.connect({ ...target, connection: saved, update });
@@ -302,7 +307,7 @@ interface LeadApi extends ObjectApi<Lead, In<typeof LeadCreate>, In<typeof LeadU
   convert(id: string, input: In<typeof LeadConvert>): Promise<Result<LeadConvertResult>>;
 }
 
-interface Crm {
+interface Client {
   readonly users: ObjectApi<User, never, never>;
   readonly companies: ObjectApi<Company, In<typeof CompanyCreate>, In<typeof CompanyUpdate>>;
   readonly contacts: ObjectApi<Contact, In<typeof ContactCreate>, In<typeof ContactUpdate>>;
@@ -318,15 +323,16 @@ interface Crm {
     list(objectType: ObjectType): Promise<Result<readonly FieldDefinition[]>>;
     refresh(objectType: ObjectType): void;
   };
-  readonly changes: ChangesApi; // section 9
   close(): Promise<void>; // section 3.3
   capabilities(): Promise<Result<Capabilities>>;
   limits(): Promise<Result<readonly QuotaReading[]>>; // the last known remaining quota; empty when not known
 }
+interface Crm extends Client {
+  readonly changes: ChangesApi; // section 9
+}
 ```
 
-- `Crm` has `users`, `companies`, `contacts`, `leads`, `deals`, `pipelines`, `tasks`, `calls`, `meetings`, `notes`,
-  `emails`, `fields`, `changes`, `capabilities()`, `limits()` and `close()`. All are always present.
+- All of these are always present.
 - Every object type has the same operation set: `list`, `all` (async iterator over every page), `get`, `create`,
   `update`, `delete`, `search`, `listDeleted`. Leads also have `convert`. Every method always exists. One the
   connector does not support returns `unsupported` before anything is sent.
@@ -526,7 +532,7 @@ A CRM can tell the application that records have changed, by sending a request t
 application starts a watch on a connection, and passes every request it receives to one function.
 
 ```ts
-interface Crm {
+interface Crm extends Client {
   readonly changes: {
     watch(input: { address: string; objectTypes: readonly ObjectType[]; replaces?: string }): Promise<Result<Watch>>;
     stop(input: { watch: string }): Promise<Result<void>>;
@@ -578,7 +584,7 @@ createServer({ publicUrl, returnTo, storage, keys, target, limiter?, onChanges?,
 
 interface Server {
   handle(request: Request, caller: { user: string; group: string } | undefined): Promise<Response>;
-  open(i: { group: string; connectionId: string }): Promise<Result<Crm>>;
+  open(i: { group: string; connectionId: string }): Promise<Result<Client>>;
   connections(i: { group: string; after?: string }): Promise<readonly ConnectionInfo[]>;
   allConnections(i?: { after?: string }): Promise<readonly ConnectionInfo[]>;
   disconnect(i: { group: string; connectionId: string; force?: boolean }): Promise<Ended<void>>;

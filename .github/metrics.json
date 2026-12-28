@@ -3,13 +3,13 @@
     "lines": 99.8,
     "branches": 98.29,
     "functions": 99.82,
-    "statements": 99.43
+    "statements": 99.44
   },
-  "testSeconds": 3.9,
+  "testSeconds": 3.7,
   "lintWarnings": 0,
   "vulnerabilities": 0,
   "size": {
-    "bytes": 3115290,
+    "bytes": 3117416,
     "ceiling": 25682113,
     "comparables": [
       {

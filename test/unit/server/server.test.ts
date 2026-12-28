@@ -241,6 +241,14 @@ describe('the clients of one connection', () => {
     expect(await second).toBe(worked);
   });
 
+  it('read and write, and start no watch, because the server would not know it', async () => {
+    const { a, signIn } = world();
+    const opened = await a.open({ group: 'acme', connectionId: await signIn('c-1') });
+    const parts = opened.ok ? Object.keys(opened.value) : [];
+    expect(parts).toContain('companies');
+    expect(parts).not.toContain('changes');
+  });
+
   it('ask the limiter that the application gives', async () => {
     const { fetch } = mockFetch(() => json(200, {}));
     const acquire = vi.fn(async () => Promise.resolve(() => undefined));

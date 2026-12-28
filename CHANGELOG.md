@@ -1,5 +1,9 @@
 # Change log
 
+## 0.0.202 - 2026-12-28
+
+- `server.open` gives a `Client`, without `changes`. To hear about changes on a stored connection, call `server.watch`.
+
 ## 0.0.201 - 2026-12-28
 
 - Everything one server opens for a CRM account now counts toward its rate limits together. `createServer` takes an optional `limiter`.

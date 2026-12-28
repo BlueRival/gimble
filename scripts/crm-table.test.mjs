@@ -27,13 +27,13 @@ describe('the table of what each CRM supports', () => {
     expect(row(html, 'all')).toEqual(['yes', 'yes']);
     expect(row(html, 'create')).toEqual(['yes', 'no']);
     expect(html).toContain('<a href="#full">FULL</a>');
-    expect(html).toContain('<code>crm.contacts</code>');
+    expect(html).toContain('<code>client.contacts</code>');
   });
 
   it('leaves out a function and an object that no CRM has', () => {
     const html = beside({});
     expect(row(html, 'convert')).toEqual([]);
-    expect(html).not.toContain('crm.leads');
+    expect(html).not.toContain('client.leads');
   });
 
   it('explains the fields a CRM lacks in one note, with its number in each cell the lack touches', () => {
@@ -64,11 +64,11 @@ describe('the table of what each CRM supports', () => {
 
   it('explains the limits of a search, a list of deleted records and the changes', () => {
     const html = beside({ searchFields: ['email'], deletedWindowDays: 15 }, { contact: ['created'] });
-    for (const label of ['search', 'listDeleted', 'changes.watch'])
+    for (const label of ['search', 'listDeleted', 'server.watch'])
       expect([label, row(html, label)]).toEqual([label, ['yes', 'part']]);
     expect(html).toContain('<code>search</code> finds by <code>email</code>, not by <code>name</code>.');
     expect(html).toContain('<code>listDeleted</code> goes back 15 days.');
-    expect(html).toContain("<code>changes.watch</code> doesn't report records that are deleted.");
+    expect(html).toContain("<code>server.watch</code> doesn't report records that are deleted.");
   });
 
   it('gives the two options rows of their own, and leaves the functions as they are', () => {

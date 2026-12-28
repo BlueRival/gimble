@@ -80,9 +80,12 @@ dist/                  build output, not committed
 ```
 
 `homepage` is the page of that package: `https://bluerival.com/oss/gimble` for core, and
-`https://bluerival.com/oss/gimble/<name>` for every other package, where `<name>` is the package name without the
-scope. The connectors and `@gimble/express` share one page, and each has its part of it: `@gimble/hubspot` has
-`https://bluerival.com/oss/gimble/crms#hubspot`.
+a part of a page, under the package's name without the scope, for every other package:
+
+- Connectors and web frameworks are on `https://bluerival.com/oss/gimble/crms`, such as `crms#hubspot`.
+- Databases are on `https://bluerival.com/oss/gimble/server`, such as `server#storage-postgres`.
+
+`https://bluerival.com/oss/gimble/client` describes the client. It is the page of no package.
 
 Core has a second entry `./connector` for the connector contract, so hosts do not see connector-only exports in
 autocomplete.
