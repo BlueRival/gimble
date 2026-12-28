@@ -127,7 +127,7 @@ export function world({ accounts = ['t-1'], setup, auth: ownAuth, locks = true, 
     return made;
   };
   const [a, b] = [server(), server()];
-  return { ...browserOf(a), a, b, clock, count, end, keys, rows, running, server, target };
+  return { ...browserOf(a), a, b, clock, count, end, keys, rows, running, server, storage, target };
 }
 
 interface Sent {

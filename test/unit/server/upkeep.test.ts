@@ -100,6 +100,20 @@ describe('the upkeep of a server', () => {
     expect(onSignInNeeded).toHaveBeenCalledTimes(2);
   });
 
+  it('goes on when the storage fails, and logs why', async () => {
+    const { clock, running, storage } = world();
+    const logged = Promise.withResolvers<object>();
+    const error: Logger['error'] = (event, fields) => {
+      logged.resolve({ event, ...fields });
+    };
+    const claim = async () => Promise.reject(new Error('The database is away.'));
+    const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error };
+    const one = running({ logger, storage: { ...storage, claim } });
+    clock.advance(hourMs);
+    expect(await logged.promise).toEqual({ event: 'maintenance_failed', reason: 'Error: The database is away.' });
+    await one.close();
+  });
+
   it('is not held up by one connection that fails, and logs why', async () => {
     const { clock, server, signIn, target } = world();
     await signIn('c-1');

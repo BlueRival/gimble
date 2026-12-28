@@ -32,7 +32,7 @@ export interface Environment {
 const longestTimerMs = 2 ** 31 - 1;
 
 /** `started` gets each timer when it is set. */
-const clockOf = (started: (timer: NodeJS.Timeout) => void): Clock => ({
+const clockOf = (started?: (timer: NodeJS.Timeout) => void): Clock => ({
   now: () => Date.now(),
   sleep: (ms, signal) =>
     new Promise((resolve) => {
@@ -46,12 +46,12 @@ const clockOf = (started: (timer: NodeJS.Timeout) => void): Clock => ({
         resolve();
       };
       const timer = setTimeout(wake, Math.min(ms, longestTimerMs));
-      started(timer);
+      started?.(timer);
       signal?.addEventListener('abort', wake);
     }),
 });
 
-export const systemClock = clockOf(() => undefined);
+export const systemClock = clockOf();
 /** A clock for work that must not keep the process alive. */
 export const backgroundClock = clockOf((timer) => timer.unref());
 

@@ -30,6 +30,8 @@ const same = (a: Entry | undefined, b: Entry) =>
   [a.collection, a.id, a.group, a.value, a.dueAt].join('\n') ===
     [b.collection, b.id, b.group, b.value, b.dueAt].join('\n');
 
+const has = (entries: readonly Entry[], { id }: Entry) => entries.some((entry) => entry.id === id);
+
 /** An entry that is in the storage. */
 async function added(storage: Storage, more: Partial<Entry> = {}): Promise<Entry> {
   const entry = entryOf(more);
@@ -133,9 +135,7 @@ async function claimsDue(storage: Storage) {
   await added(storage, { collection: 'setup', dueAt: early });
   const one = await storage.claim({ ...due, limit: 1 });
   must(one.length === 1, 'claim did not keep to its limit.');
-  const mine = [...one, ...(await storage.claim({ ...due, limit: 1000 }))].filter(({ id }) =>
-    own.some((entry) => entry.id === id),
-  );
+  const mine = [...one, ...(await storage.claim({ ...due, limit: 1000 }))].filter((entry) => has(own, entry));
   must(
     mine.map(({ id }) => id).join() === [first.id, second.id].join(),
     'claim did not give the entries before a time, the earliest first.',
@@ -143,7 +143,7 @@ async function claimsDue(storage: Storage) {
   must(same(mine[0], { ...first, dueAt: until }), 'claim did not give an entry as it is afterwards.');
   must(same(await storage.read(first), { ...first, dueAt: until }), 'claim did not save the later time.');
   const again = await storage.claim({ ...due, limit: 1000 });
-  must(!again.some(({ id }) => own.some((one) => one.id === id)), 'claim gave an entry a second time.');
+  must(!own.some((entry) => has(again, entry)), 'claim gave an entry a second time.');
   for (const entry of own) await storage.change(entry, forget);
 }
 
@@ -175,7 +175,7 @@ async function claimsAroundChanges(storage: Storage) {
     during = await storage.claim({ ...due, limit: 1000 });
     return current;
   });
-  must(!during.some(({ id }) => id === entry.id), 'claim gave an entry that change was working on.');
+  must(!has(during, entry), 'claim gave an entry that change was working on.');
   must(same(await storage.read(entry), entry), 'claim changed an entry that change was working on.');
   await storage.change(entry, forget);
 }
