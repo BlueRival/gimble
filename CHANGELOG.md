@@ -1,5 +1,9 @@
 # Change log
 
+## 0.0.199 - 2026-12-28
+
+- A request whose body is too large gets its answer, 413, where the connection was closed before.
+
 ## 0.0.198 - 2026-12-28
 
 - `storageChecks` of the testkit checks that a storage tells groups and ids apart when they differ in case, accents or spaces, and keeps a group of 255 characters whole.
