@@ -1,0 +1,9 @@
+schema: 2
+type: content
+label: CRMs
+title: CRM Connectors for gimble - BlueRival
+description: Compare what gimble can do in Salesforce, HubSpot, Pipedrive, Zoho CRM, Dynamics 365 Sales and Freshsales, function by function.
+hero:
+  title: CRM Connectors for gimble
+  lead: gimble connects to six CRMs, and each one can do a little more or less than the others. The table shows which functions your app can use in each.
+styles: [crms.css]

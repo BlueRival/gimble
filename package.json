@@ -105,13 +105,20 @@
     "prepare": "git config core.hooksPath .githooks || true",
     "check:packed": "node scripts/check-packed.mjs",
     "check:examples": "node examples/esm/index.mjs && node examples/cjs/index.cjs && tsc -p examples/typescript",
-    "pointer": "node scripts/make-pointer.mjs"
+    "pointer": "node scripts/make-pointer.mjs",
+    "crms": "node scripts/write-crms.mjs"
   },
   "dependencies": {
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.6",
+    "@gimble/dynamics-365": "^0.0.7",
+    "@gimble/freshsales": "^0.0.10",
+    "@gimble/hubspot": "^0.0.17",
+    "@gimble/pipedrive": "^0.0.13",
+    "@gimble/salesforce": "^0.0.16",
+    "@gimble/zoho-crm": "^0.0.12",
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
     "fast-check": "^5.0.1",
