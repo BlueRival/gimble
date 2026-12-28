@@ -79,7 +79,7 @@ Each connector's README says how to set it up: what to register with the vendor,
 | [`revoke`](#revoke)                 | Ends the sign-in at the CRM.                                         |
 | [`receiveChanges`](#receivechanges) | Reads a request in which a CRM says that records have changed.       |
 | [`createLimiter`](#createlimiter)   | Makes a rate limiter that handles of the same account can share.     |
-| [`createApp`](#createapp)           | Sign-in routes and stored connections for your server. Optional.     |
+| [`createServer`](#createserver)     | Sign-in routes and stored connections for your server. Optional.     |
 | [`UsageError`](#usageerror)         | The error thrown when gimble is used in a way that can never work.   |
 
 ## Usage
@@ -214,24 +214,28 @@ const crm = await connect({ connector, options, connection: saved, update, limit
 Makes a limiter that counts requests in memory. Pass the same limiter to every handle of one CRM account in a
 process, so they share its rate limits. It does not count across processes.
 
-## createApp
+## createServer
 
-The other functions leave the web pages and the database to you. `createApp` does that part: it answers the requests of
-a sign-in, and it encrypts and stores the connections. It is optional, and has its own entry point.
+The other functions leave the web pages and the database to you. `createServer` does that part: it answers the requests
+of a sign-in, encrypts and stores the connections, and keeps their sign-ins alive. It is optional.
 
 ```ts
-import { createApp } from '@gimble/server/app';
+import { createServer } from '@gimble/server';
+import { connect } from '@gimble/storage-postgres';
 
-const app = createApp({
+const storage = connect({ url: process.env.DATABASE_URL });
+await storage.prepare();
+
+const server = createServer({
   publicUrl: 'https://app.example.com/crm',
   returnTo: 'https://app.example.com/settings',
   storage,
   keys: [key],
-  target: async (name, owner) => targets[name],
+  target: async (name, group) => targets[name],
 });
 
-const response = await app.handle(request, { user: 'user-1', owner: 'customer-1' });
-const opened = await app.open({ owner: 'customer-1', connectionId });
+const response = await server.handle(request, { user: 'user-1', group: 'customer-1' });
+const opened = await server.open({ group: 'customer-1', connectionId });
 ```
 
 - `publicUrl` is the address your server passes to `handle`. Register `<publicUrl>/callback` with the CRM as the redirect
@@ -242,9 +246,9 @@ const opened = await app.open({ owner: 'customer-1', connectionId });
   `@gimble/server/testkit`.
 - `keys` are `Uint8Array`s of 32 random bytes. The first encrypts and all of them decrypt. To change the key, put the new
   one first and keep the old one. Without its key a stored connection is lost, so keep the keys outside the database.
-- `target` gives the connector and options for a name, or `undefined` when that customer may not use it.
-- `handle` takes a web `Request` and the person who is signed in to your application, or `undefined` for nobody. The
-  person's `owner` is the customer that the connections belong to.
+- `target` gives the connector and options for a name, or `undefined` when that group may not use it.
+- `handle` takes a web `Request` and the person who is signed in to your application, or `undefined` for nobody. `group`
+  is any id of yours, such as a tenant. The connection that the person makes belongs to it.
   With Express, [`@gimble/express`](https://github.com/BlueRival/gimble-express#readme) calls it.
 
 | Request                   | What it does                                                            |
@@ -253,33 +257,39 @@ const opened = await app.open({ owner: 'customer-1', connectionId });
 | `GET /setups/:id`         | Gives the step a setup is at.                                           |
 | `POST /setups/:id`        | Takes the answers to a form and gives the next step.                    |
 | `GET /callback`           | Takes the browser back from the CRM.                                    |
-| `GET /connections`        | Lists the connections of the customer.                                  |
+| `GET /connections`        | Lists the connections of the group.                                     |
 | `POST /changes`           | Takes the changes a CRM reports, when you pass `onChanges`.             |
 | `DELETE /connections/:id` | Ends the sign-in at the CRM and deletes the connection.                 |
+
+`server.connections({ group })` gives the connections of one group, 100 at a time, and `after` takes the last id of a page
+to give the next one. `server.allConnections()` gives those of all groups, for a page that only you see.
 
 A connection stays when the CRM cannot be reached to end its sign-in. Add `?force=true` to delete it anyway.
 
 When customers bring a client id of their own, store it with
-`app.options.set({ owner, target: 'crm', options: { clientId, clientSecret } })`. It is checked with the connector,
-encrypted, and passed to your `target` function as its third argument, `own`. `app.options.list({ owner })` gives the
-names of the targets, and `app.options.delete({ owner, target })` removes the options of one. Connections made with a
+`server.options.set({ group, target: 'crm', options: { clientId, clientSecret } })`. It is checked with the connector,
+encrypted, and passed to your `target` function as its third argument, `own`. `server.options.list({ group })` gives the
+names of the targets, and `server.options.delete({ group, target })` removes the options of one. Connections made with a
 client id need the same one to stay alive.
 
-To hear about changes, pass `onChanges` to `createApp` and start a watch:
+To hear about changes, pass `onChanges` to `createServer` and start a watch:
 
 ```ts
-const app = createApp({ ...settings, onChanges: async ({ owner, connectionId, changes }) => store(changes) });
-const started = await app.watch({ owner: 'customer-1', connectionId, objectTypes: ['contact', 'deal'] });
+const server = createServer({ ...settings, onChanges: async ({ group, connectionId, changes }) => store(changes) });
+const started = await server.watch({ group: 'customer-1', connectionId, objectTypes: ['contact', 'deal'] });
 ```
 
 The CRM then calls `POST <publicUrl>/changes`, which must be reachable from the internet. Pass these requests to `handle`
 with their body unread. `onChanges` stores the changes and leaves longer work for later. When it throws, the CRM is told
 to send them again. [`receiveChanges`](#receivechanges) says what a change holds and what `steps` are.
-`app.unwatch({ owner, connectionId })` ends the watch. For a CRM that has one address for all accounts, set
+`server.unwatch({ group, connectionId })` ends the watch. For a CRM that has one address for all accounts, set
 `<publicUrl>/changes?target=<name>` as that address in your app at the CRM.
 
-Call `app.maintain()` about once an hour. It renews connections that were not used for a week, replaces
-watches before they end, deletes setups that ended, and names the connections that need a person to sign in again.
+The server renews connections that nobody used for a week, starts watches again before they end, and deletes setups that
+ended. It does so by itself, and one process or many can share the work through the storage. Pass `onSignInNeeded` to hear
+of a connection that works again only after a person signs in. `await server.close()` ends this work.
+
+On a host that stops your process between requests, call `server.maintain()` about once an hour.
 
 ## UsageError
 

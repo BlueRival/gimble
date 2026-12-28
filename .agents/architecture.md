@@ -3,7 +3,7 @@
 ## 1. Packages
 
 One package, `@gimble/server`, at the root of this repository. Each connector is a package in a repository of its own (`connectors.md`), and so are the
-packages around `createApp` (section 10): `@gimble/express` in https://github.com/BlueRival/gimble-express and
+packages around `createServer` (section 10): `@gimble/express` in https://github.com/BlueRival/gimble-express and
 `@gimble/storage-postgres` in https://github.com/BlueRival/gimble-storage-postgres.
 
 | Package          | Folder     | Contents                                                                                                                                                                                           |
@@ -48,11 +48,11 @@ The library is code only. It has no data of its own:
 
 - Nothing is kept at module level, and importing a package does nothing. There is no library object to create first.
   State lives in memory in a `Crm`, or in an object the application created and passed in, such as a limiter.
-- The library never reads or writes a database, file or environment variable. Only the optional layer of section 10 has
+- The library never reads or writes a database, file or environment variable. Only the server of section 10 has
   an interface for a database, which the application implements or takes from a package. The
   application passes in everything a handle needs, and receives everything worth keeping as a return value or through
   the `update` function it passed in.
-- The library has no ids for the application's customers or connections and no list of either. Which customer may use
+- Outside section 10, the library has no ids for the application's customers or connections and no list of either. Which customer may use
   which connection is the application's own data and its own check.
 
 There are two audiences, with separate interfaces:
@@ -223,7 +223,8 @@ A refresh answer without a new refresh token keeps the old one (RFC 6749 section
 time is refreshed only after the vendor refuses it.
 
 Some CRMs end a sign-in that is not used for weeks. `renew` refreshes the access token when it has ended, the same way,
-and reads no record. An application calls it now and then for connections nobody uses.
+and reads no record. An application calls it now and then for connections nobody uses, and the server of section 10 does so
+by itself.
 
 The refresh HTTP timeout is 20 s by default, so a lock held by `update` lasts no longer than that plus one save.
 
@@ -566,25 +567,32 @@ receiveChanges({ ...target, request, findWatch }): Promise<Result<readonly Recor
   until its `endsAt`, or for a day, because requests for it can still arrive. When the old one cannot be stopped, the
   new one still counts, and the operator is told.
 
-## 10. The optional layer for an application's server
+## 10. The server
 
-`@gimble/server/app` holds what most applications write themselves around section 3: sign-in routes and stored
-connections. Nothing else in the library uses it, and an application can do without it. It adds no dependency.
+`createServer` is how people and CRMs reach a connection: sign-in, the requests a CRM sends, and the upkeep of stored
+connections. The storage behind it holds credentials and helps to rotate them, nothing else. It is built on section 3,
+nothing else in the library uses it, and an application can do without it. It adds no dependency.
 
 ```ts
-createApp({ publicUrl, returnTo, storage, keys, target, onChanges?, ...runtime }): App;
+createServer({ publicUrl, returnTo, storage, keys, target, onChanges?, onSignInNeeded?, ...runtime }): Server;
 
-interface App {
-  handle(request: Request, caller: { user: string; owner: string } | undefined): Promise<Response>;
-  open(i: { owner: string; connectionId: string }): Promise<Result<Crm>>;
-  connections(i: { owner: string; after?: string }): Promise<readonly ConnectionInfo[]>;
-  disconnect(i: { owner: string; connectionId: string; force?: boolean }): Promise<Ended<void>>;
-  watch(i: { owner: string; connectionId: string; objectTypes: readonly ObjectType[] }): Promise<Ended<{ endsAt?; steps? }>>;
-  unwatch(i: { owner: string; connectionId: string }): Promise<Ended<void>>;
+interface Server {
+  handle(request: Request, caller: { user: string; group: string } | undefined): Promise<Response>;
+  open(i: { group: string; connectionId: string }): Promise<Result<Crm>>;
+  connections(i: { group: string; after?: string }): Promise<readonly ConnectionInfo[]>;
+  allConnections(i?: { after?: string }): Promise<readonly ConnectionInfo[]>;
+  disconnect(i: { group: string; connectionId: string; force?: boolean }): Promise<Ended<void>>;
+  watch(i: { group: string; connectionId: string; objectTypes: readonly ObjectType[] }): Promise<Ended<{ endsAt?; steps? }>>;
+  unwatch(i: { group: string; connectionId: string }): Promise<Ended<void>>;
   options: { set(i): Promise<Ended>; list(i): Promise<readonly string[]>; delete(i): Promise<boolean> };
-  maintain(): Promise<{ renewed: number; signInNeeded: readonly Owned[]; failed: readonly Owned[]; watchesFailed: readonly Owned[] }>;
+  maintain(): Promise<Maintained>;
+  close(): Promise<void>;
 }
 ```
+
+A group is any id the application gives, such as a tenant. Every connection is in one group, which the application names
+when a person starts a setup. In the unified model `owner` is the person a record belongs to, so that word is not used
+here.
 
 There are three parts, and the outer two do not know each other:
 
@@ -593,13 +601,14 @@ There are three parts, and the outer two do not know each other:
   `@gimble/express` has one function, `routes(app, findCaller)`, for Express 5. It streams the body on unread, because a
   CRM signs its bytes. When a body parser has read it already, the request fails with a `UsageError` that says to add the
   routes first; bytes that `express.raw()` read are taken.
-- `createApp` holds every rule: who may do what, what is encrypted, when something ends.
-- A package for a database implements `Storage`: `insert`, `read`, `change`, `list` and `due`. It sees a collection, an
-  id, an owner, encrypted text and a time, and never what they mean. `change` runs its work alone on one key in every
-  process and at most once. `storageChecks` of the testkit has one check for each rule.
-  `@gimble/storage-postgres` runs `change` in a transaction that locks the row (`SELECT ... FOR UPDATE`) and closes the
-  connection when anything fails, which undoes the transaction. The application makes the table, from `createTable()`, and
-  passes its own `pg` pool. Each `change` holds one connection of the pool while a CRM answers.
+- `createServer` holds every rule: who may do what, what is encrypted, when something ends.
+- A package for a database implements `Storage`: `prepare`, `insert`, `read`, `change`, `list`, `claim` and `close`. It
+  sees a collection, an id, a group, encrypted text and a time, and never what they mean. `change` runs its work alone on
+  one key in every process and at most once. `storageChecks` of the testkit has one check for each rule.
+
+Every package for a database has the same one function, `connect({ url })`, which gives a `Storage`. So an application
+changes its database by changing the import and the address. `prepare` makes the table or brings it up to date, and any
+number of processes may call it at once. The application calls it, and `close`, because the storage is its own.
 
 Routes, under `publicUrl`:
 
@@ -609,17 +618,17 @@ Routes, under `publicUrl`:
 | `GET /setups/:id`         | The step a setup is at.                                                                                |
 | `POST /setups/:id`        | Takes the answers to a form.                                                                           |
 | `GET /callback`           | Takes the browser back from the CRM, and sends it to `returnTo` with `connection`, `setup` or `error`. |
-| `GET /connections`        | The connections of the caller's customer, 100 at a time; `?after=` an id gives the next ones.          |
+| `GET /connections`        | The connections of the caller's group, 100 at a time; `?after=` an id gives the next ones.             |
 | `DELETE /connections/:id` | Disconnects. `?force=true` deletes even when the CRM cannot be told.                                   |
 | `POST /changes`           | Takes the changes that a CRM reports, when there is an `onChanges`.                                    |
 
 Rules:
 
-- Everything stored is encrypted with AES-256-GCM and bound to its collection, id and owner, so a value copied to
+- Everything stored is encrypted with AES-256-GCM and bound to its collection, id and group, so a value copied to
   another row does not open. The first key encrypts and all of them decrypt, so keys can be changed.
 - An answer never holds a token, a saved connection or a saved setup. Every answer says `no-store`.
 - A setup belongs to the person who started it, and ends after 30 minutes. For anyone else it does not exist, and
-  neither does a connection of another customer.
+  neither does a connection of another group.
 - The answers to a step are taken under the lock of the setup, so a sign-in code is sent to the CRM once.
 - A body of more than 1 MiB is answered with 413, without reading the rest of it. `/changes` is open to anyone, so a
   sender must not decide how much memory a request takes.
@@ -635,12 +644,31 @@ Rules:
 - `POST /changes` receives the requests of section 9 and is the one route without a caller: the request proves itself. It
   answers 200 after `onChanges` has stored the changes, 401 without a valid proof, and 500 otherwise, so the CRM sends
   them again. Without `onChanges` there is no such route, and `watch` throws.
-- A connection has one watch. A new one takes its place, and requests for the old one count for another day. `maintain`
-  replaces a watch when half its time is over. One server takes each watch, and a failure is tried again after an hour.
+- A connection has one watch. A new one takes its place, and requests for the old one count for another day. The upkeep
+  replaces a watch when half its time is over, and tries again after an hour when that fails.
 - When a CRM calls one address for all accounts, that address is `<publicUrl>/changes?target=<name>`. Every connection
-  that watches the account gets the changes. `target` is called without an owner for it, so options that a customer
+  that watches the account gets the changes. `target` is called without a group for it, so options that a customer
   brought cannot be used there.
 - `disconnect` ends the watch first, then the sign-in.
-- `maintain` renews connections that were not refreshed for 7 days, and deletes setups that ended. A connection that
-  fails is tried again after a day. It looks at 100 of each at a time and starts no timer: the application calls it.
+- `allConnections` is for the operator. It is a function of its own, so that a missing group can never show one customer
+  the connections of another.
 - An error of the storage is thrown to the caller, because only the application can say what it means.
+
+### 10.1 Upkeep
+
+A server does its upkeep by itself, from `createServer` to `close`. The application calls nothing.
+
+- One round renews connections that were not refreshed for 7 days, replaces watches, and deletes setups that ended. A
+  connection that fails is tried again after a day. A round takes at most 100 of each, 5 at a time.
+- Processes coordinate through the storage alone. `claim` takes a few entries that are due and moves their time forward in
+  the same step, so no two processes get the same one. When a process ends in the middle of its work, the claim runs out
+  (10 minutes for a connection, an hour for a watch) and another process takes the entry.
+- The first round comes after a minute. After a round without work the wait doubles, up to an hour, and after a round with
+  work it is a minute again. A random part of each wait, up to half, is left out. So a million idle processes ask the
+  storage a few hundred times a second, and one process alone still looks at least once an hour.
+- `onSignInNeeded` hears of a connection that works again only after a person signs in. It is called before that is noted,
+  so an application that throws hears of it again.
+- One entry that fails holds up no other. It is named in the operator's log as `maintenance_failed`, and so is a round
+  that failed because the storage did.
+- The timer never keeps a process alive. A host that stops the process between requests runs no timers, so there the
+  application calls `maintain` about once an hour. Both can run at once.
