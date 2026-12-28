@@ -4,7 +4,7 @@ import type { ErrorCode } from '../model/errors.js';
 import { parseJson } from '../runtime/parse.js';
 import { inMemory } from './body.js';
 import { listConnections } from './connections.js';
-import type { ServerContext, Caller, Ended, ShownStep } from './context.js';
+import { checkGroup, type ServerContext, type Caller, type Ended, type ShownStep } from './context.js';
 import { receive } from './incoming.js';
 import { disconnectAll } from './watches.js';
 import { answerSetup, beginSetup, readSetup, StartRequest } from './setups.js';
@@ -133,6 +133,7 @@ export async function handle(ctx: ServerContext, request: Request, caller: Calle
   const matched = find(method, path);
   if (matched === undefined) return reply(noRoute);
   if (caller === undefined) return matched.run === cameBack ? back(ctx, noCaller) : reply(noCaller);
+  checkGroup(caller.group);
   if (method !== 'GET' && request.headers.get('origin') !== own.origin) return reply(otherSite);
   return withBody(request, async (read) => matched.run({ ctx, caller, request: read, query, id: matched.id }));
 }

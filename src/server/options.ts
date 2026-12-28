@@ -4,7 +4,7 @@ import type { JsonObject, JsonValue } from '../contract/json.js';
 import { fail } from '../contract/outcome.js';
 import { UsageError } from '../contract/usage-error.js';
 import type { Target } from '../runtime/connect.js';
-import { type ServerContext, type Ended, never } from './context.js';
+import { checkGroup, type ServerContext, type Ended, never } from './context.js';
 import type { EntryKey } from './storage.js';
 
 /** A target of one customer. */
@@ -68,6 +68,7 @@ export function optionsStore({ input, vault }: ServerContext): OptionsStore {
   const { storage } = input;
   return {
     set: async ({ group, target: name, options }) => {
+      checkGroup(group);
       const target = await input.target(name, group, options);
       if (target === undefined) return noTarget;
       const fault = faultOf(target);

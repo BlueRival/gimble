@@ -39,6 +39,7 @@ export interface Storage {
    * key in every process, from the read until the result is saved for good. It runs `work` at most once, and never
    * again after a failure. It gives false, without `work`, when there is no such entry. When `work` throws, the entry
    * stays as it was and `change` rejects with the same error. When the lock is lost, it saves nothing and rejects.
+   * `work` never calls the storage: each lock may hold a connection to the database, and the pool of those has an end.
    */
   change: (key: EntryKey, work: (current: Entry) => Promise<EntryContent | undefined>) => Promise<boolean>;
   /** The entries of one group, or of all of them for undefined, sorted by id, that come after the id `after`. */

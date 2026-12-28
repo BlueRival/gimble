@@ -590,7 +590,7 @@ interface Server {
 }
 ```
 
-A group is any id the application gives, such as a tenant. Every connection is in one group, which the application names
+A group is any id of 1 to 255 characters that the application gives, such as a tenant. Every connection is in one group, which the application names
 when a person starts a setup. In the unified model `owner` is the person a record belongs to, so that word is not used
 here.
 
@@ -604,7 +604,8 @@ There are three parts, and the outer two do not know each other:
 - `createServer` holds every rule: who may do what, what is encrypted, when something ends.
 - A package for a database implements `Storage`: `prepare`, `insert`, `read`, `change`, `list`, `claim` and `close`. It
   sees a collection, an id, a group, encrypted text and a time, and never what they mean. `change` runs its work alone on
-  one key in every process and at most once. `storageChecks` of the testkit has one check for each rule.
+  one key in every process and at most once. That work never calls the storage: each lock may hold a connection to the
+  database, and when all of them wait for one more, none ends. `storageChecks` of the testkit has one check for each rule.
 
 Every package for a database has the same one function, `connect({ url })`, which gives a `Storage`. So an application
 changes its database by changing the import and the address. `prepare` makes the table or brings it up to date, and any
