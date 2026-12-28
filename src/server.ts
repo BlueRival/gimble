@@ -11,6 +11,7 @@ import { startCycle } from './server/cycle.js';
 import { maintain, type Maintained } from './server/maintain.js';
 import { createVault } from './server/vault.js';
 import type { Crm } from './runtime/api.js';
+import { createLimiter } from './runtime/limiter.js';
 import { finish } from './runtime/report.js';
 import { backgroundClock, createEnvironment, systemClock } from './runtime/environment.js';
 
@@ -54,7 +55,7 @@ export interface Server {
 const pageSize = 100;
 
 function contextOf(input: ServerInput): ServerContext {
-  const { publicUrl, returnTo, storage: _, keys, target: __, onChanges: ___, ...runtime } = input;
+  const { publicUrl, returnTo, storage: _, keys, target: __, onChanges: ___, limiter, ...runtime } = input;
   if (!URL.canParse(publicUrl) || !URL.canParse(returnTo)) {
     throw new UsageError('Give publicUrl and returnTo as whole addresses, such as https://app.example.com/crm.');
   }
@@ -62,6 +63,7 @@ function contextOf(input: ServerInput): ServerContext {
   return {
     input: { ...input, publicUrl: publicUrl.replace(/\/$/, '') },
     runtime,
+    limiter: limiter ?? createLimiter({ clock }),
     vault: createVault(keys),
     in: (ms) => new Date(clock.now() + ms).toISOString(),
   };

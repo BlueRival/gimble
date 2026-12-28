@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
-import type { ConnectorAuth, ConnectorSetup } from '../../src/contract/connector.js';
+import type { ConnectorAuth, ConnectorManifest, ConnectorSetup, ObjectHandlers } from '../../src/contract/connector.js';
 import { fail } from '../../src/contract/outcome.js';
 import { Instant, TenantId } from '../../src/model/primitives.js';
 import { type Caller, createServer, type Server, type ServerInput } from '../../src/server.js';
@@ -77,6 +77,8 @@ interface Parts {
   readonly setup?: Partial<ConnectorSetup>;
   readonly auth?: Partial<ConnectorAuth>;
   readonly locks?: boolean;
+  readonly company?: ObjectHandlers['company'];
+  readonly limits?: ConnectorManifest['limits'];
   readonly input?: Partial<ServerInput>;
 }
 
@@ -105,15 +107,16 @@ function browserOf(a: Server) {
 }
 
 /** Two servers of one application, in front of one storage and one CRM. */
-export function world({ accounts = ['t-1'], setup, auth: ownAuth, locks = true, input }: Parts = {}) {
+export function world({ accounts = ['t-1'], setup, auth: ownAuth, locks = true, input, ...crm }: Parts = {}) {
   const clock = fakeClock();
   const { auth, count, end } = vendor(clock, accounts);
   const { rows, storage } = memoryStorage({ locks });
-  const objects = { company: { get: async () => fail('not_found', 'No such record.') } };
-  const versions = { v2: mockVersion({ features: mockFeatures('company'), objects }) };
+  const { company = { get: async () => fail('not_found', 'No such record.') }, limits = [] } = crm;
+  const versions = { v2: mockVersion({ features: mockFeatures('company'), objects: { company } }) };
   const connector = mockConnector({
     auth: { ...auth, ...ownAuth },
     versions,
+    manifest: { limits },
     setup: { ...mockConnector().configure({}).setup, ...setup },
   });
   const target = async (name: string) => Promise.resolve(name === 'crm' ? { connector, options: {} } : undefined);

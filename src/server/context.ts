@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { JsonObject } from '../contract/json.js';
 import type { ClassifiedError } from '../contract/outcome.js';
 import { UsageError } from '../contract/usage-error.js';
+import type { Limiter } from '../contract/services.js';
 import type { RecordChange } from '../model/changes.js';
 import { InputField } from '../model/setup.js';
 import type { Target } from '../runtime/connect.js';
@@ -23,6 +24,8 @@ export interface ServerInput extends Runtime {
   /** The page of the application that the browser goes to after a sign-in. */
   readonly returnTo: string;
   readonly storage: Storage;
+  /** Counts the requests to each CRM account. Defaults to one that counts what this server sends, in memory. */
+  readonly limiter?: Limiter;
   /** Keys of 32 random bytes. The first encrypts, and all of them decrypt. */
   readonly keys: readonly Uint8Array[];
   /**
@@ -70,6 +73,8 @@ export const never = '9999-12-31T23:59:59.999Z';
 export interface ServerContext {
   readonly input: ServerInput;
   readonly runtime: Runtime;
+  /** One for everything that is sent, so that all clients of an account stay within its limits together. */
+  readonly limiter: Limiter;
   readonly vault: Vault;
   /** The time in so many milliseconds, as a storage sorts it. */
   readonly in: (ms: number) => string;
