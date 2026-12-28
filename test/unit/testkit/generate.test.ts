@@ -21,6 +21,19 @@ describe('generate', () => {
     expect(Object.keys(made.update.changes)).toEqual(['name']);
   });
 
+  test('the domain of a company is the one of its website, when both are created or changed', () => {
+    const fields = { domain: field(), website: field() };
+    for (let seed = 0; seed < 20; seed += 1) {
+      const capabilities = { ...features({ fields }), operations: [] };
+      const { create, update } = generate(input('company', { seed, capabilities, fields: [] }));
+      for (const made of [create, update.changes]) {
+        const { domain, website } = z.object({ domain: z.string(), website: z.string() }).parse(made);
+        expect(website).toBe(`https://${domain}/`);
+      }
+      expect(update.changes['domain']).not.toBe(create['domain']);
+    }
+  });
+
   test('a task due is of a kind the connection lists, and of either kind when none are listed', () => {
     const due = (dueKinds?: readonly ['date' | 'instant', ...('date' | 'instant')[]]) => {
       const kinds = dueKinds === undefined ? {} : { dueKinds };

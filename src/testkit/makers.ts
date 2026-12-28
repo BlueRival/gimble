@@ -15,6 +15,7 @@ import {
   type Context,
   count,
   decimal,
+  domain,
   email,
   firstName,
   fit,
@@ -157,8 +158,8 @@ const firstNameOf = (kind: 'contact' | 'lead') => (ctx: Context) => fit(firstNam
 export const makers: MakerTable = {
   company: {
     name: (ctx) => tagged(ctx, companyName(ctx)),
-    domain: (ctx) => `${ctx.random.pick(nouns)}${ctx.random.int(100)}.example.com`,
-    website: url,
+    domain: (ctx) => domain(ctx.shared('site')),
+    website: (ctx) => url(ctx, ctx.shared('site')),
     industry: vocabulary,
     description: text,
     employeeCount: (ctx) => count(ctx, 5000),

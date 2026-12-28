@@ -134,8 +134,11 @@ export function phone({ random }: Context): string {
   return `+1 201-555-01${String(random.int(100)).padStart(2, '0')}`;
 }
 
-export function url(ctx: Context): string {
-  return fit(`https://${ctx.random.pick(nouns)}${ctx.random.int(100)}.example.com/`, lengthOf(ctx));
+export const domain = (random: Random) => `${random.pick(nouns)}${random.int(100)}.example.com`;
+
+/** The address of a site, which another field shares when it uses the same `random`. */
+export function url(ctx: Context, random = ctx.random): string {
+  return fit(`https://${domain(random)}/`, lengthOf(ctx));
 }
 
 /** Both ways: a boolean has one value on create and the other on update. */

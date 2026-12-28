@@ -287,6 +287,11 @@ Rules for handlers:
   reads and sends its HTML as it is. Core turns it into plain text for the application, and plain text into HTML before
   the handler gets the write. HTML that shows no text is no value.
 - A `clear` of a boolean custom field is sent as false when the vendor has no empty one.
+- A vendor with a field for a company's website and none for its domain gives `domain` from the website, and its
+  connector passes every write through core's `domainToWebsite`. A `domain` alone is written as the website, and takes
+  the place of the address that was there. With both, they must name the same domain, else the write is
+  `validation_failed`. A `clear` of either one empties both. Such a `domain` is
+  declared like `website`, with `writtenThrough: 'website'`.
 - A connector whose vendor keeps a body as HTML uses core's `textToHtml` to send `body`, and `bodyOf` to read `body` and
   `bodyHtml`, so a plain body is the same text in every CRM.
 
