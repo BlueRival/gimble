@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { JsonObject } from '../contract/json.js';
 import type { ClassifiedError } from '../contract/outcome.js';
+import { UsageError } from '../contract/usage-error.js';
 import type { RecordChange } from '../model/changes.js';
 import { InputField } from '../model/setup.js';
 import type { Target } from '../runtime/connect.js';
@@ -12,7 +13,7 @@ import type { Vault } from './vault.js';
 export interface Caller {
   /** The person. A setup can be finished only by the person who started it. */
   readonly user: string;
-  /** The id that connections are grouped by, such as the tenant or company the person works for. */
+  /** The id that connections are grouped by, such as the person's tenant or company. 1 to 255 characters. */
   readonly group: string;
 }
 
@@ -55,6 +56,11 @@ export interface ConnectionRef {
 /** The records of one connection that a CRM says have changed. */
 export interface ReceivedChanges extends ConnectionRef {
   readonly changes: readonly RecordChange[];
+}
+
+/** Throws unless an entry can be saved for this group: a database limits what an index holds. */
+export function checkGroup(group: string): void {
+  if (group.length === 0 || group.length > 255) throw new UsageError('Give a group id of 1 to 255 characters.');
 }
 
 /** The due time of what does not end. */

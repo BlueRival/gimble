@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { fail, type Outcome } from '../contract/outcome.js';
-import { connect, type ConnectInput, renew } from '../runtime/connect.js';
+import { connect, type ConnectInput, renew, type Target } from '../runtime/connect.js';
 import { inspect, revoke } from '../runtime/manage.js';
 import { type ServerContext, type Ended, type ConnectionRef, StoredConnection } from './context.js';
 import { targetFor } from './options.js';
@@ -143,12 +143,10 @@ export function accountOf(target: Parameters<typeof inspect>[0]): string | undef
 const isOver = (ended: Ended<void>) => ended.ok || ['unsupported', 'auth_required'].includes(ended.error.code);
 
 /** Ends the sign-in of a stored connection at the CRM. */
-async function endSignIn(ctx: ServerContext, entry: Entry): Promise<Ended<void>> {
+async function endSignIn(ctx: ServerContext, entry: Entry, target: Ended<Target>): Promise<Ended<void>> {
   const stored = ctx.vault.open(entry, StoredConnection);
   if (!stored.ok) return stored;
-  const target = await targetFor(ctx, stored.value.target, entry.group);
-  if (!target.ok) return target;
-  return revoke({ ...ctx.runtime, ...target.value, connection: stored.value.connection });
+  return target.ok ? revoke({ ...ctx.runtime, ...target.value, connection: stored.value.connection }) : target;
 }
 
 /**
@@ -158,10 +156,14 @@ async function endSignIn(ctx: ServerContext, entry: Entry): Promise<Ended<void>>
 export async function disconnect(ctx: ServerContext, owned: ConnectionRef, force: boolean): Promise<Ended<void>> {
   const { storage } = ctx.input;
   const key = keyOf(owned.connectionId);
-  if ((await storage.read(key))?.group !== owned.group) return missing;
+  const entry = await storage.read(key);
+  if (entry?.group !== owned.group) return missing;
+  const stored = ctx.vault.open(entry, StoredConnection);
+  // Before the lock, because it reads the storage, and the application may read its own database for it.
+  const target = stored.ok ? await targetFor(ctx, stored.value.target, owned.group) : stored;
   let result: Ended<void> = missing;
   await storage.change(key, async (current) => {
-    const ended = await endSignIn(ctx, current);
+    const ended = await endSignIn(ctx, current, target);
     const deletes = force || isOver(ended);
     result = deletes ? { ok: true, value: undefined } : ended;
     return deletes ? undefined : current;

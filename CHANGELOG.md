@@ -1,5 +1,10 @@
 # Change log
 
+## 0.0.197 - 2026-12-28
+
+- Fixed: many calls of `disconnect` at the same time could wait for each other forever on a database.
+- Changed: `createServer` refuses a group id that is empty or has more than 255 characters.
+
 ## 0.0.196 - 2026-12-28
 
 - Changed: `createApp` is now `createServer`, exported by `@gimble/server`. `@gimble/server/app` is gone.

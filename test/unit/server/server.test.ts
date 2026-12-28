@@ -306,4 +306,14 @@ describe('createServer', () => {
     expect(() => server({ keys: [randomBytes(16)] })).toThrow(/32/);
     expect(() => server({ returnTo: '/settings' })).toThrow(UsageError);
   });
+
+  it('refuses a group id that a database could not hold or look up', async () => {
+    const { a, send } = world();
+    const target = { target: 'crm', options: {} };
+    for (const group of ['', 'g'.repeat(256)]) {
+      await expect(send('GET', '/connections', { caller: { user: 'pat', group } })).rejects.toThrow(UsageError);
+      await expect(a.options.set({ group, ...target })).rejects.toThrow('1 to 255 characters');
+    }
+    expect((await send('GET', '/connections', { caller: { user: 'pat', group: 'g'.repeat(255) } })).status).toBe(200);
+  });
 });

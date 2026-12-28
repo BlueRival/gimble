@@ -248,7 +248,7 @@ const opened = await server.open({ group: 'customer-1', connectionId });
   one first and keep the old one. Without its key a stored connection is lost, so keep the keys outside the database.
 - `target` gives the connector and options for a name, or `undefined` when that group may not use it.
 - `handle` takes a web `Request` and the person who is signed in to your application, or `undefined` for nobody. `group`
-  is any id of yours, such as a tenant. The connection that the person makes belongs to it.
+  is any id of yours of 1 to 255 characters, such as a tenant. The connection that the person makes belongs to it.
   With Express, [`@gimble/express`](https://github.com/BlueRival/gimble-express#readme) calls it.
 
 | Request                   | What it does                                                            |
