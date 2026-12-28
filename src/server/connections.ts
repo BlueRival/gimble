@@ -2,13 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { fail, type Outcome } from '../contract/outcome.js';
 import { connect, type ConnectInput, renew } from '../runtime/connect.js';
 import { inspect, revoke } from '../runtime/manage.js';
-import { type AppContext, type Ended, type Owned, StoredConnection } from './context.js';
+import { type ServerContext, type Ended, type ConnectionRef, StoredConnection } from './context.js';
 import { targetFor } from './options.js';
 import type { Entry, EntryKey } from './storage.js';
 
-/** A connection as its owner may see it. */
-export interface ConnectionInfo {
-  readonly connectionId: string;
+/** A connection, without its credentials. */
+export interface ConnectionInfo extends ConnectionRef {
   readonly target: string;
   /** The name of the account at the CRM. Absent when the CRM gives none. */
   readonly account?: string;
@@ -31,17 +30,20 @@ interface Held {
 }
 
 /** Reads a connection of this customer. One of another customer does not exist. */
-export async function heldBy({ input, vault }: AppContext, { owner, connectionId }: Owned): Promise<Outcome<Held>> {
+export async function heldBy(
+  { input, vault }: ServerContext,
+  { group, connectionId }: ConnectionRef,
+): Promise<Outcome<Held>> {
   const entry = await input.storage.read(keyOf(connectionId));
-  if (entry?.owner !== owner) return missing;
+  if (entry?.group !== group) return missing;
   const stored = vault.open(entry, StoredConnection);
   return stored.ok ? { ok: true, value: { entry, stored: stored.value } } : stored;
 }
 
 /** Changes what is stored about a connection. Gives false when there is no such connection. */
 export async function amend(
-  { input, vault }: AppContext,
-  { connectionId }: Owned,
+  { input, vault }: ServerContext,
+  { connectionId }: ConnectionRef,
   edit: (stored: StoredConnection) => StoredConnection,
 ): Promise<boolean> {
   return input.storage.change(keyOf(connectionId), async (current) => {
@@ -52,7 +54,7 @@ export async function amend(
 }
 
 export interface NewConnection {
-  readonly owner: string;
+  readonly group: string;
   readonly target: string;
   readonly connection: string;
   readonly account: string | undefined;
@@ -61,10 +63,10 @@ export interface NewConnection {
 }
 
 /** Saves a connection that a setup made, and gives its id. */
-export async function keep(ctx: AppContext, made: NewConnection): Promise<Outcome<string>> {
-  const { owner, target, connection, account, replaces } = made;
+export async function keep(ctx: ServerContext, made: NewConnection): Promise<Outcome<string>> {
+  const { group, target, connection, account, replaces } = made;
   const { storage } = ctx.input;
-  const place = { ...keyOf(replaces ?? randomUUID()), owner };
+  const place = { ...keyOf(replaces ?? randomUUID()), group };
   const stored: StoredConnection = {
     target,
     connection,
@@ -85,11 +87,11 @@ export async function keep(ctx: AppContext, made: NewConnection): Promise<Outcom
 }
 
 /** The connection with a refresh that is saved under the lock of the storage. */
-async function inputFor(ctx: AppContext, owned: Owned): Promise<Outcome<ConnectInput>> {
+async function inputFor(ctx: ServerContext, owned: ConnectionRef): Promise<Outcome<ConnectInput>> {
   const held = await heldBy(ctx, owned);
   if (!held.ok) return held;
   const { entry, stored } = held.value;
-  const target = await targetFor(ctx, stored.target, owned.owner);
+  const target = await targetFor(ctx, stored.target, owned.group);
   if (!target.ok) return target;
   const update: ConnectInput['update'] = async (work) => {
     let saved: string | undefined;
@@ -109,24 +111,25 @@ async function inputFor(ctx: AppContext, owned: Owned): Promise<Outcome<ConnectI
   return { ok: true, value: { ...ctx.runtime, ...target.value, connection, connectionId, update } };
 }
 
-export async function openConnection(ctx: AppContext, owned: Owned) {
+export async function openConnection(ctx: ServerContext, owned: ConnectionRef) {
   const input = await inputFor(ctx, owned);
   return input.ok ? connect(input.value) : input;
 }
 
 export async function listConnections(
-  { input, vault, runtime }: AppContext,
-  query: { readonly owner: string; readonly after?: string; readonly limit: number },
+  { input, vault, runtime }: ServerContext,
+  query: { readonly group: string | undefined; readonly after?: string; readonly limit: number },
 ): Promise<readonly ConnectionInfo[]> {
   const entries = await input.storage.list({ collection: 'connection', ...query });
-  return entries.flatMap(({ id: connectionId, ...rest }) => {
-    const stored = vault.open({ id: connectionId, ...rest }, StoredConnection);
+  return entries.flatMap((entry) => {
+    const { id: connectionId, group } = entry;
+    const stored = vault.open(entry, StoredConnection);
     if (!stored.ok) {
       runtime.logger?.warn('stored_connection_unreadable', { connectionId });
       return [];
     }
     const { connection: _, watchId: __, ...shown } = stored.value;
-    return [{ connectionId, ...shown }];
+    return [{ group, connectionId, ...shown }];
   });
 }
 
@@ -140,10 +143,10 @@ export function accountOf(target: Parameters<typeof inspect>[0]): string | undef
 const isOver = (ended: Ended<void>) => ended.ok || ['unsupported', 'auth_required'].includes(ended.error.code);
 
 /** Ends the sign-in of a stored connection at the CRM. */
-async function endSignIn(ctx: AppContext, entry: Entry): Promise<Ended<void>> {
+async function endSignIn(ctx: ServerContext, entry: Entry): Promise<Ended<void>> {
   const stored = ctx.vault.open(entry, StoredConnection);
   if (!stored.ok) return stored;
-  const target = await targetFor(ctx, stored.value.target, entry.owner);
+  const target = await targetFor(ctx, stored.value.target, entry.group);
   if (!target.ok) return target;
   return revoke({ ...ctx.runtime, ...target.value, connection: stored.value.connection });
 }
@@ -152,10 +155,10 @@ async function endSignIn(ctx: AppContext, entry: Entry): Promise<Ended<void>> {
  * Ends the sign-in at the CRM and deletes the connection. When the CRM cannot end it, the connection stays, unless
  * `force` is set.
  */
-export async function disconnect(ctx: AppContext, owned: Owned, force: boolean): Promise<Ended<void>> {
+export async function disconnect(ctx: ServerContext, owned: ConnectionRef, force: boolean): Promise<Ended<void>> {
   const { storage } = ctx.input;
   const key = keyOf(owned.connectionId);
-  if ((await storage.read(key))?.owner !== owned.owner) return missing;
+  if ((await storage.read(key))?.group !== owned.group) return missing;
   let result: Ended<void> = missing;
   await storage.change(key, async (current) => {
     const ended = await endSignIn(ctx, current);
@@ -169,12 +172,20 @@ export async function disconnect(ctx: AppContext, owned: Owned, force: boolean):
 /** What one connection needs after an attempt to renew it. */
 export type Renewal = 'renewed' | 'sign_in_needed' | 'failed';
 
+/** Whether it was noted before that a person must sign in. */
+function isKnown({ vault }: ServerContext, entry: Entry): boolean {
+  const stored = vault.open(entry, StoredConnection);
+  return stored.ok && stored.value.signInNeeded;
+}
+
 /** Renews one connection, and notes when to look at it again and whether a person must sign in. */
-export async function renewConnection(ctx: AppContext, entry: Entry): Promise<Renewal> {
-  const owned = { owner: entry.owner, connectionId: entry.id };
+export async function renewConnection(ctx: ServerContext, entry: Entry): Promise<Renewal> {
+  const owned = { group: entry.group, connectionId: entry.id };
   const input = await inputFor(ctx, owned);
   const got = input.ok ? await renew(input.value) : input;
   const signInNeeded = !got.ok && got.error.code === 'auth_required';
+  // Before it is noted, so that the application hears of it again when it could not take it.
+  if (signInNeeded && !isKnown(ctx, entry)) await ctx.input.onSignInNeeded?.(owned);
   await ctx.input.storage.change(entry, async (current) => {
     const now = ctx.vault.open(current, StoredConnection);
     const dueAt = ctx.in(got.ok ? idleMs : retryMs);

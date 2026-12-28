@@ -1,6 +1,6 @@
 {
   "name": "@gimble/server",
-  "version": "0.0.195",
+  "version": "0.0.196",
   "type": "module",
   "description": "One TypeScript interface for many CRM systems. Early preview.",
   "keywords": [
@@ -25,9 +25,6 @@
   "types": "./dist/cjs/index.d.ts",
   "typesVersions": {
     "*": {
-      "app": [
-        "./dist/cjs/app.d.ts"
-      ],
       "connector": [
         "./dist/cjs/connector.d.ts"
       ],
@@ -45,16 +42,6 @@
       "require": {
         "types": "./dist/cjs/index.d.ts",
         "default": "./dist/cjs/index.js"
-      }
-    },
-    "./app": {
-      "import": {
-        "types": "./dist/esm/app.d.ts",
-        "default": "./dist/esm/app.js"
-      },
-      "require": {
-        "types": "./dist/cjs/app.d.ts",
-        "default": "./dist/cjs/app.js"
       }
     },
     "./connector": {

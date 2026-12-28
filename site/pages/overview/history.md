@@ -1,3 +1,11 @@
+## 0.0.196 - 2026-12-28
+
+- Changed: `createApp` is now `createServer`, exported by `@gimble/server`. `@gimble/server/app` is gone.
+- Changed: a connection belongs to a `group`, which was called `owner`.
+- Changed: `Storage` has `claim` in place of `due`, and `prepare` and `close`.
+- Added: a server keeps its sign-ins alive by itself, with one process or many. `close` ends that.
+- Added: `onSignInNeeded`, and `allConnections` for the operator.
+
 ## 0.0.195 - 2026-12-28
 
 - One page compares what gimble supports in each CRM: https://bluerival.com/oss/gimble/crms

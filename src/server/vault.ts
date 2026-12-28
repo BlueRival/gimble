@@ -5,7 +5,7 @@ import { UsageError } from '../contract/usage-error.js';
 import { parseJson } from '../runtime/parse.js';
 import type { Entry } from './storage.js';
 
-type Place = Pick<Entry, 'collection' | 'id' | 'owner'>;
+type Place = Pick<Entry, 'collection' | 'id' | 'group'>;
 
 /** Encrypts what is stored. A value opens only in the entry it was made for. */
 export interface Vault {
@@ -16,7 +16,7 @@ export interface Vault {
 const [algorithm, ivBytes, tagBytes, keyBytes] = ['aes-256-gcm', 12, 16, 32] as const;
 const closed = fail('internal', 'A stored value cannot be opened. Check that its key is still among the keys.');
 
-const boundTo = ({ collection, id, owner }: Place) => Buffer.from(JSON.stringify([collection, id, owner]));
+const boundTo = ({ collection, id, group }: Place) => Buffer.from(JSON.stringify([collection, id, group]));
 
 function decrypted(key: Uint8Array, sealed: Buffer, place: Place): string | undefined {
   const [iv, tag] = [sealed.subarray(0, ivBytes), sealed.subarray(ivBytes, ivBytes + tagBytes)];

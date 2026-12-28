@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { type AppInput, createApp } from '../../../src/app.js';
+import { type ServerInput, createServer } from '../../../src/server.js';
 import type { ChangesHandler, WatchChanges } from '../../../src/contract/changes.js';
 import { fail } from '../../../src/contract/outcome.js';
 import { UsageError } from '../../../src/contract/usage-error.js';
@@ -21,7 +21,7 @@ interface Parts {
   readonly changes?: ChangesHandler;
   readonly status?: () => number;
   readonly isAllowed?: () => boolean;
-  readonly input?: Partial<AppInput>;
+  readonly input?: Partial<ServerInput>;
 }
 
 /** Two servers of an application whose customers connect with a key, and are all in the account t-1. */
@@ -39,14 +39,16 @@ function world({ changes = watchChanges(), status = () => 200, isAllowed = () =>
         Promise.resolve({ ok: true, value: { credentials: { kind: 'api_key', apiKey, attributes }, tenants } }),
     },
   });
-  const onChanges = vi.fn<NonNullable<AppInput['onChanges']>>(async () => Promise.resolve());
+  const onChanges = vi.fn<NonNullable<ServerInput['onChanges']>>(async () => Promise.resolve());
   const target = async () => Promise.resolve(isAllowed() ? { connector, options: {} } : undefined);
   const base = { publicUrl, returnTo: publicUrl, storage, keys: [randomBytes(32)], target, clock, fetch: web.fetch };
-  const [a, b] = [createApp({ ...base, onChanges, ...input }), createApp({ ...base, onChanges, ...input })];
-  const signIn = async (owner: string, body: object = { target: 'crm' }) => {
+  const [a, b] = [createServer({ ...base, onChanges, ...input }), createServer({ ...base, onChanges, ...input })];
+  // A test says when there is upkeep.
+  void Promise.all([a.close(), b.close()]);
+  const signIn = async (group: string, body: object = { target: 'crm' }) => {
     const init = { method: 'POST', headers: { origin: 'https://app.example.com' }, body: JSON.stringify(body) };
-    const got = await a.handle(new Request(`${publicUrl}/setups`, init), { user: 'pat', owner });
-    return { owner, connectionId: Ready.parse(await got.json()).connectionId };
+    const got = await a.handle(new Request(`${publicUrl}/setups`, init), { user: 'pat', group });
+    return { group, connectionId: Ready.parse(await got.json()).connectionId };
   };
   /** The address and secret of each watch the CRM was asked for. */
   const hooks = () =>
@@ -55,7 +57,7 @@ function world({ changes = watchChanges(), status = () => 200, isAllowed = () =>
 }
 
 /** The CRM sends a request, which reaches the server under a name of its own inside the network. */
-async function send(app: ReturnType<typeof createApp>, address: string, secret: string) {
+async function send(app: ReturnType<typeof createServer>, address: string, secret: string) {
   const url = address.replace('https://app.example.com', 'http://10.0.0.1:8080');
   const init = { method: 'POST', headers: { 'X-Secret': secret }, body: '[]' };
   return (await app.handle(new Request(url, init), undefined)).status;
@@ -79,7 +81,9 @@ describe('a watch', () => {
     expect(await send(b, address, secret)).toBe(200);
     expect(onChanges).toHaveBeenCalledExactlyOnceWith({ ...own, changes: [{ ...updated, tenantId: 't-1' }] });
     expect(JSON.stringify([...rows.values()])).not.toContain(secret);
-    expect(await a.connections(own)).toEqual([{ connectionId: own.connectionId, target: 'crm', signInNeeded: false }]);
+    expect(await a.connections(own)).toEqual([
+      { group: 'acme', connectionId: own.connectionId, target: 'crm', signInNeeded: false },
+    ]);
   });
 
   it('refuses a request without its secret, or for a watch or target that does not exist', async () => {
@@ -223,11 +227,11 @@ describe('a watch', () => {
   it('is refused for a connection of another customer, and for objects without changes', async () => {
     const { a, rows, signIn } = world();
     const { connectionId } = await signIn('acme');
-    const other = await a.watch({ owner: 'globex', connectionId, ...companies });
+    const other = await a.watch({ group: 'globex', connectionId, ...companies });
     expect(other).toMatchObject({ ok: false, error: { code: 'not_found' } });
-    expect((await a.unwatch({ owner: 'globex', connectionId })).ok).toBe(false);
-    expect((await a.disconnect({ owner: 'globex', connectionId, force: true })).ok).toBe(false);
-    const none = await a.watch({ owner: 'acme', connectionId, objectTypes: ['task'] });
+    expect((await a.unwatch({ group: 'globex', connectionId })).ok).toBe(false);
+    expect((await a.disconnect({ group: 'globex', connectionId, force: true })).ok).toBe(false);
+    const none = await a.watch({ group: 'acme', connectionId, objectTypes: ['task'] });
     expect(none).toMatchObject({ ok: false, error: { code: 'unsupported' } });
     expect(rows.size).toBe(1);
   });

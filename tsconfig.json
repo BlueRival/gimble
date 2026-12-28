@@ -3,7 +3,6 @@
   "compilerOptions": {
     "paths": {
       "@gimble/server": ["./src/index.ts"],
-      "@gimble/server/app": ["./src/app.ts"],
       "@gimble/server/connector": ["./src/connector.ts"],
       "@gimble/server/testkit": ["./src/testkit.ts"]
     }

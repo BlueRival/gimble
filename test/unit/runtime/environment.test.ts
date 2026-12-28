@@ -1,5 +1,6 @@
+import { getActiveResourcesInfo } from 'node:process';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { systemClock } from '../../../src/runtime/environment.js';
+import { backgroundClock, systemClock } from '../../../src/runtime/environment.js';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -22,5 +23,21 @@ describe('systemClock.sleep', () => {
     controller.abort();
     await slept;
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('backgroundClock.sleep', () => {
+  // Node lists only the timers that keep the process alive.
+  const timers = () => getActiveResourcesInfo().filter((name) => name === 'Timeout').length;
+
+  it('does not keep the process alive, unlike the clock of the system', async () => {
+    const controller = new AbortController();
+    const before = timers();
+    const background = backgroundClock.sleep(60_000, controller.signal);
+    expect(timers()).toBe(before);
+    const other = systemClock.sleep(60_000, controller.signal);
+    expect(timers()).toBe(before + 1);
+    controller.abort();
+    await Promise.all([background, other]);
   });
 });

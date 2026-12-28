@@ -4,7 +4,7 @@ import type { ErrorCode } from '../model/errors.js';
 import { parseJson } from '../runtime/parse.js';
 import { inMemory } from './body.js';
 import { listConnections } from './connections.js';
-import type { AppContext, Caller, Ended, ShownStep } from './context.js';
+import type { ServerContext, Caller, Ended, ShownStep } from './context.js';
 import { receive } from './incoming.js';
 import { disconnectAll } from './watches.js';
 import { answerSetup, beginSetup, readSetup, StartRequest } from './setups.js';
@@ -44,7 +44,7 @@ async function withBody(request: Request, next: (request: Request) => Promise<Re
 
 /** One request, once it is known who sends it and that it comes from the application's own pages. */
 interface Asked {
-  readonly ctx: AppContext;
+  readonly ctx: ServerContext;
   readonly caller: Caller;
   readonly request: Request;
   readonly query: URLSearchParams;
@@ -64,14 +64,15 @@ async function answered({ ctx, caller, request, id: setupId }: Asked): Promise<R
   return reply(answers.ok ? await answerSetup(ctx, caller, { setupId, answers: answers.value }) : unreadable);
 }
 
-async function listed({ ctx, caller: { owner }, query }: Asked): Promise<Response> {
+async function listed({ ctx, caller: { group }, query }: Asked): Promise<Response> {
   const after = query.get('after');
-  const connections = await listConnections(ctx, { owner, limit: pageSize, ...(after === null ? {} : { after }) });
-  return answer(200, { connections });
+  const connections = await listConnections(ctx, { group, limit: pageSize, ...(after === null ? {} : { after }) });
+  // The id of the group is the application's own, and the page has no use for it.
+  return answer(200, { connections: connections.map(({ group: _, ...shown }) => shown) });
 }
 
 /** Where the browser goes after a sign-in: the page of the application, told what came of it. */
-function back({ input }: AppContext, ended: Ended<ShownStep>): Response {
+function back({ input }: ServerContext, ended: Ended<ShownStep>): Response {
   const to = new URL(input.returnTo);
   if (!ended.ok) to.searchParams.set('error', ended.error.code);
   else if (ended.value.kind === 'ready') to.searchParams.set('connection', ended.value.connectionId);
@@ -85,8 +86,8 @@ async function cameBack({ ctx, caller, query }: Asked): Promise<Response> {
   return back(ctx, await answerSetup(ctx, caller, { setupId: query.get('state') ?? '', answers }));
 }
 
-async function disconnected({ ctx, caller: { owner }, query, id: connectionId }: Asked): Promise<Response> {
-  const ended = await disconnectAll(ctx, { owner, connectionId }, query.get('force') === 'true');
+async function disconnected({ ctx, caller: { group }, query, id: connectionId }: Asked): Promise<Response> {
+  const ended = await disconnectAll(ctx, { group, connectionId }, query.get('force') === 'true');
   return ended.ok ? answer(200, {}) : reply(ended);
 }
 
@@ -106,7 +107,7 @@ interface Place {
   readonly query: URLSearchParams;
 }
 
-function placeOf({ input }: AppContext, { url }: Request): Place {
+function placeOf({ input }: ServerContext, { url }: Request): Place {
   const own = new URL(input.publicUrl);
   const { pathname, searchParams: query } = new URL(url);
   const base = own.pathname === '/' ? '' : own.pathname;
@@ -121,11 +122,11 @@ function find(method: string, path: string) {
 }
 
 /** Whether a CRM reports changes, to an application that takes them. */
-const isReport = ({ input }: AppContext, method: string, path: string) =>
+const isReport = ({ input }: ServerContext, method: string, path: string) =>
   method === 'POST' && path === '/changes' && input.onChanges !== undefined;
 
 /** Answers one request. The address comes from the settings, never from a header, which the sender can choose. */
-export async function handle(ctx: AppContext, request: Request, caller: Caller | undefined): Promise<Response> {
+export async function handle(ctx: ServerContext, request: Request, caller: Caller | undefined): Promise<Response> {
   const { own, path, query } = placeOf(ctx, request);
   const { method } = request;
   if (isReport(ctx, method, path)) return withBody(request, async (read) => receive(ctx, read));

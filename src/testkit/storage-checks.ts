@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { setImmediate } from 'node:timers/promises';
-import type { Entry, Storage } from '../app.js';
+import type { Entry, Storage } from '../index.js';
 
 /** One rule that every storage keeps. `run` rejects with what is wrong. */
 export interface StorageCheck {
@@ -15,7 +15,7 @@ const later = '2026-01-31T09:00:00.000Z';
 const entryOf = (more: Partial<Entry> = {}): Entry => ({
   collection: 'connection',
   id: randomUUID(),
-  owner: randomUUID(),
+  group: randomUUID(),
   value: 'first',
   dueAt: later,
   ...more,
@@ -27,8 +27,10 @@ function must(holds: boolean, otherwise: string): void {
 
 const same = (a: Entry | undefined, b: Entry) =>
   a !== undefined &&
-  [a.collection, a.id, a.owner, a.value, a.dueAt].join('\n') ===
-    [b.collection, b.id, b.owner, b.value, b.dueAt].join('\n');
+  [a.collection, a.id, a.group, a.value, a.dueAt].join('\n') ===
+    [b.collection, b.id, b.group, b.value, b.dueAt].join('\n');
+
+const has = (entries: readonly Entry[], { id }: Entry) => entries.some((entry) => entry.id === id);
 
 /** An entry that is in the storage. */
 async function added(storage: Storage, more: Partial<Entry> = {}): Promise<Entry> {
@@ -105,33 +107,88 @@ async function changesOneAtATime(storage: Storage) {
   must(kept === writers, `${String(writers)} changes at once kept ${String(kept)} of their results.`);
 }
 
-async function listsByOwner(storage: Storage) {
-  const owner = randomUUID();
+async function listsByGroup(storage: Storage) {
+  const group = randomUUID();
   const [first, second, third] = [`a${randomUUID()}`, `b${randomUUID()}`, `c${randomUUID()}`] as const;
-  for (const id of [third, second, first]) await added(storage, { id, owner });
+  for (const id of [third, second, first]) await added(storage, { id, group });
   await added(storage);
-  await added(storage, { owner, collection: 'setup' });
-  const query = { collection: 'connection', owner } as const;
+  await added(storage, { group, collection: 'setup' });
+  const query = { collection: 'connection', group } as const;
   const start = await storage.list({ ...query, limit: 2 });
-  must(start.map(({ id }) => id).join() === `${first},${second}`, 'list did not give the first two of an owner by id.');
+  must(start.map(({ id }) => id).join() === `${first},${second}`, 'list did not give the first two of an group by id.');
   const rest = await storage.list({ ...query, limit: 2, after: second });
   must(rest.map(({ id }) => id).join() === third, 'list did not give what comes after an id.');
+  const beforeFirst = first.slice(0, -1);
+  const all = await storage.list({ collection: 'connection', group: undefined, limit: 1, after: beforeFirst });
+  must(all[0]?.id === first, 'list did not give the entries of all groups.');
 }
 
-async function findsDue(storage: Storage) {
-  const times = ['1970-01-01T00:00:00.001Z', '1970-01-01T00:00:00.002Z', '1970-01-01T00:00:00.003Z'] as const;
+const [before, until] = ['1970-01-01T00:00:00.003Z', '1970-01-02T00:00:00.000Z'] as const;
+const due = { collection: 'connection', before, until } as const;
+const forget = async () => Promise.resolve(undefined);
+
+async function claimsDue(storage: Storage) {
+  const last = await added(storage, { dueAt: before });
+  const second = await added(storage, { dueAt: '1970-01-01T00:00:00.002Z' });
+  const first = await added(storage, { dueAt: '1970-01-01T00:00:00.001Z' });
+  const own = [first, second, last];
+  await added(storage, { collection: 'setup', dueAt: early });
+  const one = await storage.claim({ ...due, limit: 1 });
+  must(one.length === 1, 'claim did not keep to its limit.');
+  const mine = [...one, ...(await storage.claim({ ...due, limit: 1000 }))].filter((entry) => has(own, entry));
+  must(
+    mine.map(({ id }) => id).join() === [first.id, second.id].join(),
+    'claim did not give the entries before a time, the earliest first.',
+  );
+  must(same(mine[0], { ...first, dueAt: until }), 'claim did not give an entry as it is afterwards.');
+  must(same(await storage.read(first), { ...first, dueAt: until }), 'claim did not save the later time.');
+  const again = await storage.claim({ ...due, limit: 1000 });
+  must(!own.some((entry) => has(again, entry)), 'claim gave an entry a second time.');
+  for (const entry of own) await storage.change(entry, forget);
+}
+
+const claimers = 8;
+
+async function claimsOnce(storage: Storage) {
   const own: Entry[] = [];
-  for (const dueAt of times.toReversed()) own.unshift(await added(storage, { dueAt }));
-  const due = await storage.due({ collection: 'connection', before: times[2], limit: 1000 });
-  const found = due.filter(({ id }) => own.some((one) => one.id === id)).map(({ dueAt }) => dueAt);
-  must(found.join() === times.slice(0, 2).join(), 'due did not give the entries before a time, the earliest first.');
-  const one = await storage.due({ collection: 'connection', before: later, limit: 1 });
-  must(one.length === 1, 'due did not keep to its limit.');
-  for (const entry of own) await storage.change(entry, async () => Promise.resolve(undefined));
+  for (let made = 0; made < 40; made += 1) own.push(await added(storage, { dueAt: early }));
+  const taken = await Promise.all(
+    Array.from({ length: claimers }, async () => {
+      const mine: string[] = [];
+      // Another claimer can hold what is left, so an empty answer is no proof that nothing is due.
+      for (let turn = 0; turn < 20; turn += 1)
+        mine.push(...(await storage.claim({ ...due, limit: 5 })).map(({ id }) => id));
+      return mine;
+    }),
+  );
+  const ids = taken.flat();
+  const times = own.map(({ id }) => ids.filter((other) => other === id).length);
+  must(!times.some((count) => count > 1), 'Two claims at once gave the same entry.');
+  must(!times.includes(0), 'Claims at once left out an entry that was due.');
+  for (const entry of own) await storage.change(entry, forget);
+}
+
+async function claimsAroundChanges(storage: Storage) {
+  const entry = await added(storage, { dueAt: early });
+  let during: readonly Entry[] = [];
+  await storage.change(entry, async (current) => {
+    during = await storage.claim({ ...due, limit: 1000 });
+    return current;
+  });
+  must(!has(during, entry), 'claim gave an entry that change was working on.');
+  must(same(await storage.read(entry), entry), 'claim changed an entry that change was working on.');
+  await storage.change(entry, forget);
+}
+
+async function preparesAgain(storage: Storage) {
+  const entry = await added(storage);
+  await Promise.all([storage.prepare(), storage.prepare()]);
+  must(same(await storage.read(entry), entry), 'An entry is not the same after prepare was called again.');
 }
 
 /**
- * The rules of `Storage`, each with a check to run in a test of its own. They cannot check a lock that is lost while
+ * The rules of `Storage`, each with a check to run in a test of its own, one after another, on a storage that is
+ * prepared. They cannot check a lock that is lost while
  * the work runs, nor two processes: a package for a database tests those itself.
  */
 export const storageChecks: readonly StorageCheck[] = [
@@ -140,6 +197,9 @@ export const storageChecks: readonly StorageCheck[] = [
   { name: 'changes nothing when there is no entry', run: leavesMissingAlone },
   { name: 'keeps the entry, and does not try again, when the work fails', run: keepsAfterError },
   { name: 'makes changes of one entry one at a time', run: changesOneAtATime },
-  { name: 'lists the entries of one owner by id', run: listsByOwner },
-  { name: 'finds the entries that are due, the earliest first', run: findsDue },
+  { name: 'lists the entries of one group by id', run: listsByGroup },
+  { name: 'claims the entries that are due, the earliest first', run: claimsDue },
+  { name: 'gives an entry to one of many claims at once', run: claimsOnce },
+  { name: 'claims around an entry that is being changed', run: claimsAroundChanges },
+  { name: 'keeps the entries when it is prepared again', run: preparesAgain },
 ];

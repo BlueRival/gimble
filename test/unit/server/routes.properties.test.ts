@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import * as fc from 'fast-check';
 import { describe, expect, it, vi } from 'vitest';
-import { createApp } from '../../../src/app.js';
+import { createServer } from '../../../src/server.js';
 import { memoryStorage } from '../../support/memory-storage.js';
 
 const publicUrl = 'https://app.example.com/crm';
@@ -11,7 +11,7 @@ describe('handle', () => {
   it('answers any request with a refusal and stores nothing, whatever its path, query and body are', async () => {
     const { rows, storage } = memoryStorage();
     const target = async () => Promise.resolve(undefined);
-    const app = createApp({ publicUrl, returnTo: publicUrl, storage, keys: [randomBytes(32)], target });
+    const app = createServer({ publicUrl, returnTo: publicUrl, storage, keys: [randomBytes(32)], target });
     const place = fc.constantFrom('/setups', '/setups/', '/connections/', '/callback', '/');
     const body = fc.oneof(
       fc.string(),
@@ -23,7 +23,7 @@ describe('handle', () => {
       fc.property(sent, fc.webQueryParameters(), async ({ method, place: start, rest, body: text }, query) => {
         const url = `${publicUrl}${start}${rest}?${query}`;
         const headers = { origin: 'https://app.example.com' };
-        const got = await app.handle(new Request(url, { method, headers, body: text }), { user: 'u', owner: 'o' });
+        const got = await app.handle(new Request(url, { method, headers, body: text }), { user: 'u', group: 'o' });
         expect([404, 422]).toContain(got.status);
         expect(rows.size).toBe(0);
       }),
@@ -34,10 +34,10 @@ describe('handle', () => {
   it('sends the browser back to the application only, whatever the CRM page adds to the address', async () => {
     const target = async () => Promise.resolve(undefined);
     const { storage } = memoryStorage();
-    const app = createApp({ publicUrl, returnTo: publicUrl, storage, keys: [randomBytes(32)], target });
+    const app = createServer({ publicUrl, returnTo: publicUrl, storage, keys: [randomBytes(32)], target });
     await fc.assert(
       fc.property(fc.webQueryParameters(), async (query) => {
-        const got = await app.handle(new Request(`${publicUrl}/callback?${query}`), { user: 'u', owner: 'o' });
+        const got = await app.handle(new Request(`${publicUrl}/callback?${query}`), { user: 'u', group: 'o' });
         expect(got.headers.get('location')).toBe(`${publicUrl}?error=not_found`);
       }),
       settings,
@@ -48,7 +48,7 @@ describe('handle', () => {
     const target = async () => Promise.resolve(undefined);
     const { rows, storage } = memoryStorage();
     const onChanges = vi.fn();
-    const app = createApp({ publicUrl, returnTo: publicUrl, storage, keys: [randomBytes(32)], target, onChanges });
+    const app = createServer({ publicUrl, returnTo: publicUrl, storage, keys: [randomBytes(32)], target, onChanges });
     await fc.assert(
       fc.property(fc.webQueryParameters(), fc.uint8Array(), async (query, bytes) => {
         const url = `${publicUrl}/changes?target=crm&${query}`;
