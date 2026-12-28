@@ -12,11 +12,11 @@ import type { Vault } from './vault.js';
 export interface Caller {
   /** The person. A setup can be finished only by the person who started it. */
   readonly user: string;
-  /** The customer that connections belong to, such as the company the person works for. */
-  readonly owner: string;
+  /** The id that connections are grouped by, such as the tenant or company the person works for. */
+  readonly group: string;
 }
 
-export interface AppInput extends Runtime {
+export interface ServerInput extends Runtime {
   /** The address the routes are under, as the browser sees it, such as `https://app.example.com/crm`. */
   readonly publicUrl: string;
   /** The page of the application that the browser goes to after a sign-in. */
@@ -27,11 +27,11 @@ export interface AppInput extends Runtime {
   /**
    * Gives the connector and options of a target, or undefined when this customer may not use it. `own` holds the
    * options stored for this customer with `options.set`, for the application to combine with its own.
-   * `owner` is undefined for a request that a CRM sends for all customers at once.
+   * `group` is undefined for a request that a CRM sends for all customers at once.
    */
   readonly target: (
     name: string,
-    owner: string | undefined,
+    group: string | undefined,
     own: JsonObject | undefined,
   ) => Promise<Target | undefined>;
   /**
@@ -39,16 +39,21 @@ export interface AppInput extends Runtime {
    * takes long after it. The same change can arrive twice. Needed only for `watch`.
    */
   readonly onChanges?: ((received: ReceivedChanges) => Promise<void>) | undefined;
+  /**
+   * Hears of a connection that works again only after a person signs in, so the application can ask that person. It is
+   * called once for each such connection, or again when it throws.
+   */
+  readonly onSignInNeeded?: ((connection: ConnectionRef) => Promise<void>) | undefined;
 }
 
-/** One connection of one customer. */
-export interface Owned {
-  readonly owner: string;
+/** Names one connection of one group. */
+export interface ConnectionRef {
+  readonly group: string;
   readonly connectionId: string;
 }
 
 /** The records of one connection that a CRM says have changed. */
-export interface ReceivedChanges extends Owned {
+export interface ReceivedChanges extends ConnectionRef {
   readonly changes: readonly RecordChange[];
 }
 
@@ -56,8 +61,8 @@ export interface ReceivedChanges extends Owned {
 export const never = '9999-12-31T23:59:59.999Z';
 
 /** What the parts of the shared layer have in common. */
-export interface AppContext {
-  readonly input: AppInput;
+export interface ServerContext {
+  readonly input: ServerInput;
   readonly runtime: Runtime;
   readonly vault: Vault;
   /** The time in so many milliseconds, as a storage sorts it. */

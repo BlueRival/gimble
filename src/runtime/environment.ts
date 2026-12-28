@@ -31,7 +31,8 @@ export interface Environment {
 // Node fires a timer at once when its delay is longer than this.
 const longestTimerMs = 2 ** 31 - 1;
 
-export const systemClock: Clock = {
+/** `started` gets each timer when it is set. */
+const clockOf = (started: (timer: NodeJS.Timeout) => void): Clock => ({
   now: () => Date.now(),
   sleep: (ms, signal) =>
     new Promise((resolve) => {
@@ -45,9 +46,14 @@ export const systemClock: Clock = {
         resolve();
       };
       const timer = setTimeout(wake, Math.min(ms, longestTimerMs));
+      started(timer);
       signal?.addEventListener('abort', wake);
     }),
-};
+});
+
+export const systemClock = clockOf(() => undefined);
+/** A clock for work that must not keep the process alive. */
+export const backgroundClock = clockOf((timer) => timer.unref());
 
 const systemRandom: Random = {
   id: () => randomBytes(32).toString('base64url'),

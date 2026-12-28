@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Storage } from '../../../src/app.js';
+import type { Storage } from '../../../src/server.js';
 import { storageChecks } from '../../../src/testkit/storage-checks.js';
 import { memoryStorage } from '../../support/memory-storage.js';
 
@@ -36,14 +36,27 @@ describe('storageChecks', () => {
     expect(await failed(overwrites)).toEqual(['adds an entry once, and gives it back as it was']);
   });
 
+  it('refuse a storage that only reads what is due', async () => {
+    const { rows, storage } = memoryStorage();
+    const reads: Storage = {
+      ...storage,
+      claim: async ({ before }) => Promise.resolve([...rows.values()].filter(({ dueAt }) => dueAt < before)),
+    };
+    expect(await failed(reads)).toEqual([
+      'claims the entries that are due, the earliest first',
+      'gives an entry to one of many claims at once',
+      'claims around an entry that is being changed',
+    ]);
+  });
+
   it('refuse a storage that runs the work for an entry that does not exist', async () => {
     const { storage } = memoryStorage();
     const invents: Storage = {
       ...storage,
       change: async (key, work) => {
         if (await storage.change(key, work)) return true;
-        const content = await work({ ...key, owner: '', value: '', dueAt: '' });
-        return content !== undefined && storage.insert({ ...key, owner: '', ...content });
+        const content = await work({ ...key, group: '', value: '', dueAt: '' });
+        return content !== undefined && storage.insert({ ...key, group: '', ...content });
       },
     };
     expect(await failed(invents)).toEqual(['changes nothing when there is no entry']);

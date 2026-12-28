@@ -58,3 +58,5 @@ export { receiveChanges } from './runtime/receive.js';
 export type { ReceivedRequest, ReceiveInput } from './runtime/receive.js';
 export { continueSetup, startSetup } from './runtime/setup.js';
 export type { ContinueSetupInput, StartSetupInput } from './runtime/setup.js';
+export { createServer } from './server.js';
+export type * from './server.js';
