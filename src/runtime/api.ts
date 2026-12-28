@@ -83,8 +83,11 @@ export interface ChangesApi {
   stop: (input: { readonly watch: string }) => Promise<Result<void>>;
 }
 
-/** One open connection to the CRM account of a customer. It looks the same whichever CRM is behind it. */
-export interface Crm {
+/**
+ * One connection, opened: reads and writes the records of one customer's CRM account. It looks the same whichever CRM
+ * is behind it, and knows nothing of how the customer signed in.
+ */
+export interface Client {
   readonly users: ApiOf<'user'>;
   readonly companies: ApiOf<'company'>;
   readonly contacts: ApiOf<'contact'>;
@@ -97,11 +100,15 @@ export interface Crm {
   readonly notes: ApiOf<'note'>;
   readonly emails: ApiOf<'email'>;
   readonly fields: FieldsApi;
-  readonly changes: ChangesApi;
   /** What works on this connection. Anything that is not in it returns `unsupported`. */
   capabilities: () => Promise<Result<Capabilities>>;
   /** The last quota readings that the CRM sent. Empty when it has not sent any. */
   limits: () => Promise<Result<readonly QuotaReading[]>>;
   /** Ends the calls in flight and forgets everything. Resolves once a token refresh that was already sent is saved. */
   close: () => Promise<void>;
+}
+
+/** What `connect` gives an application that stores its connections itself: a client, and the watches of the account. */
+export interface Crm extends Client {
+  readonly changes: ChangesApi;
 }

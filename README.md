@@ -38,13 +38,13 @@ Runs on Node.js 22.12 or newer. The package `gimble` is a short name for this on
 
 ## Quick start
 
-This function lists contacts on any connection, whichever CRM is behind it:
+A client is one connection to a customer's CRM account, opened. This function lists contacts, whichever CRM is behind it:
 
 ```ts
-import type { Crm } from '@gimble/server';
+import type { Client } from '@gimble/server';
 
-async function firstContactNames(crm: Crm): Promise<string[]> {
-  const page = await crm.contacts.list({ pageSize: 2 });
+async function firstContactNames(client: Client): Promise<string[]> {
+  const page = await client.contacts.list({ pageSize: 2 });
   // page: { ok: true, value: { items: [{ name: 'Ada Example', ... }, ...], nextCursor: '...' } }
   if (!page.ok) return [];
   return page.value.items.map((contact) => contact.name);
@@ -72,7 +72,7 @@ Each connector's README says how to set it up: what to register with the vendor,
 | ----------------------------------- | -------------------------------------------------------------------- |
 | [`startSetup`](#startsetup)         | Starts to link a customer's CRM account and gives the first step.    |
 | [`continueSetup`](#continuesetup)   | Takes the answers to a step and gives the next, until it is `ready`. |
-| [`connect`](#connect)               | Opens a saved connection and gives a `Crm` handle.                   |
+| [`connect`](#connect)               | Opens a saved connection and gives a client for it.                  |
 | [`inspect`](#inspect)               | Tells what is in a saved connection, without its credentials.        |
 | [`change`](#change)                 | Gives a saved connection with another connector version or limits.   |
 | [`renew`](#renew)                   | Keeps the sign-in of an unused connection alive.                     |
@@ -93,7 +93,7 @@ const { connect, startSetup } = require('@gimble/server');
 ```
 
 Every record, input and result type is exported, with the zod schema of the same name: for example `Contact`,
-`ContactCreate`, `CrmError`, `Capabilities` and `SetupStep`. `Crm` is the type of a connection handle. Connector
+`ContactCreate`, `CrmError`, `Capabilities` and `SetupStep`. `Client` is the type of an open connection. Connector
 authors import from `@gimble/server/connector`, and test with
 [`gimble/testkit`](https://github.com/BlueRival/gimble/blob/main/docs/testkit.md).
 
@@ -134,7 +134,8 @@ const opened = await connect({
 // { ok: true, value: crm }
 ```
 
-Opens a saved connection and sends nothing. `update` runs `work` on the newest saved connection and saves what it
+Opens a saved connection and sends nothing. The value is a `Crm`: a `Client`, and [`changes`](#receivechanges) to start
+a watch. With [`createServer`](#createserver) you call `server.open` instead. `update` runs `work` on the newest saved connection and saves what it
 returns, one at a time per connection, so a token refresh is never lost. Optional: `fetch`, `clock`, `logger`,
 `hooks`, `limiter` and `fieldCacheTtlMs` (10 minutes by default). Call `crm.close()` when done with the handle.
 
@@ -236,6 +237,7 @@ const server = createServer({
 
 const response = await server.handle(request, { user: 'user-1', group: 'customer-1' });
 const opened = await server.open({ group: 'customer-1', connectionId });
+if (opened.ok) await opened.value.contacts.list();
 ```
 
 - `publicUrl` is the address your server passes to `handle`. Register `<publicUrl>/callback` with the CRM as the redirect

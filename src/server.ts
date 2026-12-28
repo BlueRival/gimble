@@ -10,7 +10,7 @@ import { disconnectAll, endWatch, type StartedWatch, startWatch, type WatchReque
 import { startCycle } from './server/cycle.js';
 import { maintain, type Maintained } from './server/maintain.js';
 import { createVault } from './server/vault.js';
-import type { Crm } from './runtime/api.js';
+import type { Client } from './runtime/api.js';
 import { createLimiter } from './runtime/limiter.js';
 import { finish } from './runtime/report.js';
 import { backgroundClock, createEnvironment, systemClock } from './runtime/environment.js';
@@ -25,8 +25,8 @@ export type { Collection, Entry, EntryContent, EntryKey, Storage } from './serve
 export interface Server {
   /** Answers a request to one of the routes. `caller` is undefined when nobody is signed in to the application. */
   handle: (request: Request, caller: Caller | undefined) => Promise<Response>;
-  /** Opens a stored connection of a group. Close the `Crm` when the work is done. */
-  open: (connection: ConnectionRef) => Promise<Result<Crm>>;
+  /** Opens a stored connection of a group, to read and write its records. Close the client when the work is done. */
+  open: (connection: ConnectionRef) => Promise<Result<Client>>;
   /** The connections of a group, sorted by id, 100 at a time. `after` is the last id of the page before. */
   connections: (query: { readonly group: string; readonly after?: string }) => Promise<readonly ConnectionInfo[]>;
   /** The connections of all groups, in the same way. Show them only to the operator of the application. */
@@ -69,9 +69,13 @@ function contextOf(input: ServerInput): ServerContext {
   };
 }
 
-async function opened(ctx: ServerContext, owned: ConnectionRef): Promise<Result<Crm>> {
+async function opened(ctx: ServerContext, owned: ConnectionRef): Promise<Result<Client>> {
   const got = await openConnection(ctx, owned);
-  if (got.ok) return got;
+  if (got.ok) {
+    // `watch` starts watches, because the server must know each one to take its requests.
+    const { changes: _, ...client } = got.value;
+    return { ok: true, value: client };
+  }
   const origin = { connectorId: 'unknown', version: 'unknown', connectionId: owned.connectionId };
   return finish({ env: createEnvironment(ctx.runtime), origin, operation: 'open' }, got);
 }
