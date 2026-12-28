@@ -1,5 +1,9 @@
 # Change log
 
+## 0.0.200 - 2026-12-28
+
+- Added: `routeChecks` in the testkit, for a package that serves the routes in another web framework.
+
 ## 0.0.199 - 2026-12-28
 
 - A request whose body is too large gets its answer, 413, where the connection was closed before.
