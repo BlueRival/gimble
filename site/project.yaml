@@ -8,7 +8,16 @@ tag_line: gimble is a TypeScript library that unifies access to CRM providers, s
 summary: Your app uses one TypeScript interface to read and write your customers' CRM data. You need a separate connector for each CRM, including HubSpot and Pipedrive.
 repository: https://github.com/BlueRival/gimble
 license: MIT
-pages: [server, salesforce, hubspot, pipedrive, zoho-crm, dynamics-365, freshsales, express, storage-postgres, testkit]
+pages: [crms, server, storage-postgres, testkit]
+# Each CRM had a page of its own until they became one.
+moved:
+  salesforce: crms#salesforce
+  hubspot: crms#hubspot
+  pipedrive: crms#pipedrive
+  zoho-crm: crms#zoho-crm
+  dynamics-365: crms#dynamics-365
+  freshsales: crms#freshsales
+  express: crms#express
 badges:
   - text: Release
     picture: https://github.com/BlueRival/gimble/actions/workflows/release.yml/badge.svg
@@ -33,31 +42,38 @@ needs_package: true
 packages:
   - package: '@gimble/hubspot'
     use: Connects gimble to HubSpot.
-    page: hubspot
+    page: crms
+    anchor: hubspot
     repository: https://github.com/BlueRival/gimble-hubspot-connector
   - package: '@gimble/salesforce'
     use: Connects gimble to Salesforce.
-    page: salesforce
+    page: crms
+    anchor: salesforce
     repository: https://github.com/BlueRival/gimble-salesforce-connector
   - package: '@gimble/pipedrive'
     use: Connects gimble to Pipedrive.
-    page: pipedrive
+    page: crms
+    anchor: pipedrive
     repository: https://github.com/BlueRival/gimble-pipedrive-connector
   - package: '@gimble/zoho-crm'
     use: Connects gimble to Zoho CRM.
-    page: zoho-crm
+    page: crms
+    anchor: zoho-crm
     repository: https://github.com/BlueRival/gimble-zoho-crm-connector
   - package: '@gimble/dynamics-365'
     use: Connects gimble to Dynamics 365 Sales.
-    page: dynamics-365
+    page: crms
+    anchor: dynamics-365
     repository: https://github.com/BlueRival/gimble-dynamics-365-connector
   - package: '@gimble/freshsales'
     use: Connects gimble to Freshsales.
-    page: freshsales
+    page: crms
+    anchor: freshsales
     repository: https://github.com/BlueRival/gimble-freshsales-connector
   - package: '@gimble/express'
     use: Serves the sign-in routes of gimble in an Express application.
-    page: express
+    page: crms
+    anchor: express
     repository: https://github.com/BlueRival/gimble-express
   - package: '@gimble/storage-postgres'
     use: Keeps the CRM connections of gimble in a PostgreSQL database.

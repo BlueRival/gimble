@@ -4,7 +4,7 @@
 import { parse } from 'yaml';
 import { z } from 'zod';
 import { emailSubjectFaults, markupFaults, wordingFaults } from './page-text.mjs';
-import { packageFaults } from './site-packages.mjs';
+import { movedFaults, packageFaults } from './site-packages.mjs';
 import { softenedFaults } from './softened.mjs';
 
 const line = z.string().min(1);
@@ -23,6 +23,9 @@ const pageName = z
   .string()
   .regex(/^[a-z][a-z0-9-]*$/, 'lower case letters, digits and hyphens, starting with a letter')
   .refine((name) => !['overview', '_assets'].includes(name), 'overview and _assets are never a further page');
+const place = z
+  .string()
+  .regex(/^[a-z][a-z0-9-]*(#[A-Za-z0-9_-]+)?$/, 'a page of the project, such as guide, or a part of one: guide#start');
 const httpsAddress = z.url({ protocol: /^https$/ });
 const categories = [
   'access',
@@ -63,6 +66,7 @@ const projectFields = {
   first_released: z.int().optional(),
   requirements: z.record(line, line).optional(),
   pages: z.array(pageName).refine(unique, 'a page is listed twice').optional(),
+  moved: z.record(pageName, place).optional(),
   badges: z.array(badge).min(1).optional(),
   ...loads,
 };
@@ -71,6 +75,7 @@ const furtherPackage = z.strictObject({
   package: npmName,
   use: line,
   page: pageName,
+  anchor: pageName.optional(),
   repository: httpsAddress.optional(),
   requirements: z.record(line, line).optional(),
 });
@@ -286,6 +291,7 @@ export const siteFaults = (files) => {
   return [
     ...projectProblems,
     ...(projectProblems.length === 0 ? packageFaults(parse(project), (page) => typeOf(files, page)) : []),
+    ...(projectProblems.length === 0 ? movedFaults(parse(project)) : []),
     ...unknownFiles(files),
     ...missing,
     ...noOverview,

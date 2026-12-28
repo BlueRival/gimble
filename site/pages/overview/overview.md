@@ -8,7 +8,7 @@ Your app uses the same TypeScript types across CRMs for users, companies, contac
 
 ### Connectors
 
-Each CRM has its own connector package, such as `@gimble/hubspot` for HubSpot. Your app passes the connector to gimble. Only the connector needs to know the vendor's API.
+Each CRM has its own connector package, such as `@gimble/hubspot` for HubSpot. Your app passes the connector to gimble. Only the connector needs to know the vendor's API. [Compare what each CRM supports](/oss/gimble/crms)
 
 ### What each connection supports
 
@@ -20,8 +20,8 @@ Your app stores each connection and passes it to gimble when needed. The library
 
 ## Release status and testing
 
-You can install gimble and its connectors from npm. They are early previews at version 0.0.x, and their interface will change. We check the HubSpot and Pipedrive connectors against test accounts.
+You can install gimble and its connectors from npm. They are early previews at version 0.0.x, and their interface will change. We've checked five of the six connectors by hand against test accounts.
 
-The connectors for Salesforce, Zoho CRM, Dynamics 365 Sales and Freshsales are untested: we haven't run any of them against a real account yet.
+The connector for Dynamics 365 Sales hasn't run against a real environment yet.
 
 [Read the documentation](https://github.com/BlueRival/gimble#readme)

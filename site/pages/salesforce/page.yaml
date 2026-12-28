@@ -1,8 +1,0 @@
-schema: 2
-type: content
-label: Salesforce
-title: The Salesforce Connector for gimble - BlueRival
-description: With gimble, your app reads and writes Salesforce records through the same TypeScript interface it uses for other CRMs. Not yet tested against a real org.
-hero:
-  title: The Salesforce Connector for gimble
-  lead: Your app can read and write records in a customer's Salesforce org with the same TypeScript code it uses for other CRMs. We haven't tested this connector against a real org yet.

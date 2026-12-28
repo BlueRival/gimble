@@ -1,0 +1,97 @@
+/* The table of what each CRM supports. Each answer is a word and a color, so it reads without the color too. */
+.gimble-support {
+  margin-block: 24px 40px;
+}
+.gimble-support table {
+  width: 100%;
+  min-width: 960px;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.gimble-support :is(th, td) {
+  padding: 8px 12px;
+  border-block-end: 1px solid var(--br-color-border-subtle);
+  text-align: start;
+  vertical-align: middle;
+}
+.gimble-support thead th:first-child {
+  width: 22%;
+}
+.gimble-support th {
+  color: var(--br-color-text-primary);
+  font-weight: var(--br-font-weight-semibold);
+}
+.gimble-support tbody th[scope='row'] {
+  font-weight: var(--br-font-weight-regular);
+}
+.gimble-support thead th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  border-block-end-color: var(--br-color-border-default);
+  background: var(--br-color-brand-ink);
+}
+.gimble-support .gimble-object th {
+  padding-block-start: 28px;
+  border-block-end-color: var(--br-color-border-default);
+  font-size: 17px;
+}
+.gimble-support td {
+  border-inline-start: 2px solid var(--br-color-brand-ink);
+  white-space: nowrap;
+}
+.gimble-yes {
+  background: rgb(22 169 121 / 22%);
+  color: var(--br-color-green-20);
+}
+.gimble-part {
+  background: rgb(245 197 66 / 20%);
+  color: var(--br-color-brand-yellow);
+}
+.gimble-no {
+  background: rgb(251 105 98 / 16%);
+  color: var(--br-color-red-20);
+}
+.gimble-part a {
+  margin-inline-start: 4px;
+  color: inherit;
+}
+.gimble-notes {
+  margin-block-start: 16px;
+  padding-inline-start: 2.5em;
+}
+.gimble-notes li {
+  margin-block-end: 10px;
+}
+.gimble-notes li:target {
+  background: rgb(245 197 66 / 20%);
+}
+/* A narrow screen scrolls the table sideways, and the names of the functions stay in view. */
+@media (width < 1000px) {
+  .gimble-support {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+  .gimble-support table {
+    min-width: 830px;
+  }
+  .gimble-support thead th {
+    position: static;
+  }
+  .gimble-support thead th:first-child {
+    width: 146px;
+  }
+  .gimble-support .gimble-object span {
+    position: sticky;
+    inset-inline-start: 12px;
+  }
+  .gimble-support tbody th[scope='row'],
+  .gimble-support thead th:first-child {
+    position: sticky;
+    inset-inline-start: 0;
+    background: var(--br-color-brand-ink);
+  }
+}

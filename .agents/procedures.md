@@ -23,7 +23,8 @@ Every procedure starts and ends the same way:
 4. Branch from `main`. For each small step: write the test, see it fail, make it pass, commit. Unit tests first,
    then contract tests, then the testkit's generic client where the connector contract is involved.
 5. Change the documentation the feature affects in the same pull request: `README.md`, the package READMEs,
-   `.agents/`, and `site/` when the website text changes.
+   `.agents/`, and `site/` when the website text changes. A new connector gets a section on `site/pages/crms`, an entry
+   in `packages` of `site/project.yaml`, and a line in `devDependencies`. `npm run crms` then writes its column.
 6. Run `npm run lint`, `npm test`, `npm run check:package` and `npm run metrics`.
 7. Open the pull request. The change log lists what a user will notice. Change scope: `minor`, or `major` when
    existing code can break.

@@ -34,6 +34,7 @@ Development (root `devDependencies`):
 | `@types/node`                   | Node types.                                                                                                                             |
 | `publint`                       | Checks package.json and exports of each built package.                                                                                  |
 | `@arethetypeswrong/cli`         | Checks types resolve for ESM and CommonJS consumers.                                                                                    |
+| The connector packages          | `npm run crms` writes the table on `site/pages/crms` from what each one declares, and a test fails when the two differ.                 |
 | `yaml`, `zod`                   | `scripts/site.mjs` checks `site/` against the website's folder format, with the YAML parser and schema library the website itself uses. |
 
 A dependency that a requirement of the project needs may be added in the change that needs it, as a row in this
@@ -80,7 +81,8 @@ dist/                  build output, not committed
 
 `homepage` is the page of that package: `https://bluerival.com/oss/gimble` for core, and
 `https://bluerival.com/oss/gimble/<name>` for every other package, where `<name>` is the package name without the
-scope (`@gimble/hubspot` has `https://bluerival.com/oss/gimble/hubspot`).
+scope. The connectors and `@gimble/express` share one page, and each has its part of it: `@gimble/hubspot` has
+`https://bluerival.com/oss/gimble/crms#hubspot`.
 
 Core has a second entry `./connector` for the connector contract, so hosts do not see connector-only exports in
 autocomplete.
