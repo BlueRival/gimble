@@ -574,7 +574,7 @@ connections. The storage behind it holds credentials and helps to rotate them, n
 nothing else in the library uses it, and an application can do without it. It adds no dependency.
 
 ```ts
-createServer({ publicUrl, returnTo, storage, keys, target, onChanges?, onSignInNeeded?, ...runtime }): Server;
+createServer({ publicUrl, returnTo, storage, keys, target, limiter?, onChanges?, onSignInNeeded?, ...runtime }): Server;
 
 interface Server {
   handle(request: Request, caller: { user: string; group: string } | undefined): Promise<Response>;
@@ -638,6 +638,8 @@ Rules:
   whose connection ends in the middle never sees the answer.
 - A request that changes something must have the `Origin` of `publicUrl`. No address is taken from a header.
 - The refresh of a connection is saved inside `change` (section 3.4).
+- A server has one limiter for everything it sends (section 4.3), its own in memory or the `limiter` it is given. So all
+  that is open for one account stays within its limits together, in one process.
 - `disconnect` ends the sign-in at the CRM first. When the CRM cannot be reached, the connection stays and the error is
   returned, unless `force` is set. A CRM that cannot end a sign-in, or has ended it already, is no obstacle.
 - A stored connection that no key opens is left out of the list and named in the operator's log. `force` deletes it.

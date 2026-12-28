@@ -264,6 +264,9 @@ const opened = await server.open({ group: 'customer-1', connectionId });
 `server.connections({ group })` gives the connections of one group, 100 at a time, and `after` takes the last id of a page
 to give the next one. `server.allConnections()` gives those of all groups, for a page that only you see.
 
+Everything that one server opens for a CRM account counts toward the rate limits of that account together. Several
+processes do not know of each other: pass a `limiter` of your own to `createServer` to count across them.
+
 A connection stays when the CRM cannot be reached to end its sign-in. Add `?force=true` to delete it anyway.
 
 When customers bring a client id of their own, store it with

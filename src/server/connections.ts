@@ -108,7 +108,8 @@ async function inputFor(ctx: ServerContext, owned: ConnectionRef): Promise<Outco
   };
   const { connection } = stored;
   const { connectionId } = owned;
-  return { ok: true, value: { ...ctx.runtime, ...target.value, connection, connectionId, update } };
+  const { limiter, runtime } = ctx;
+  return { ok: true, value: { ...runtime, ...target.value, limiter, connection, connectionId, update } };
 }
 
 export async function openConnection(ctx: ServerContext, owned: ConnectionRef) {

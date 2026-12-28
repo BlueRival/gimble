@@ -1,9 +1,11 @@
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import type { ConnectorAuth, ConnectorSetup } from '../../../src/contract/connector.js';
+import { z } from 'zod';
+import type { ConnectorAuth, ConnectorSetup, ObjectHandlers } from '../../../src/contract/connector.js';
 import { fail } from '../../../src/contract/outcome.js';
 import { UsageError } from '../../../src/contract/usage-error.js';
 import { TenantId } from '../../../src/model/primitives.js';
+import { json, mockFetch } from '../../../src/testkit/mock-fetch.js';
 import { hourMs, other, pat, eve, publicUrl, use, worked, world } from '../../support/server-world.js';
 import { mockConnector } from '../../support/mock-connector.js';
 
@@ -213,6 +215,39 @@ describe('a stored connection', () => {
     const [mine, theirs] = [rows.get(`connection/${id}`), rows.get(`connection/${second}`)];
     if (mine !== undefined && theirs !== undefined) rows.set(`connection/${id}`, { ...mine, value: theirs.value });
     expect(await a.connections({ group: 'acme' })).toHaveLength(1);
+  });
+});
+
+describe('the clients of one connection', () => {
+  const company: ObjectHandlers['company'] = {
+    get: async ({ http }) => {
+      const request = { operation: 'company.get', method: 'GET', url: 'https://api.example.com/1' } as const;
+      const sent = { ...request, retrySafe: true, auth: 'grant' } as const;
+      const answer = await http.json(sent, z.object({}), () => ({ kind: 'ok' }));
+      return answer.ok ? fail('not_found', 'No such record.') : answer;
+    },
+  };
+
+  it('share the limits of the CRM', async () => {
+    const { fetch, sent } = mockFetch(() => json(200, {}));
+    const limits = [{ kind: 'rate', scope: 'tenant', limit: 1, windowMs: 5_000 }] as const;
+    const { a, clock, signIn } = world({ company, limits, input: { fetch } });
+    const id = await signIn('c-1');
+    expect(await use(a, id)).toBe(worked);
+    const second = use(a, id);
+    await clock.whenSleeping(5_000);
+    expect(sent).toHaveLength(1);
+    clock.advance(5_000);
+    expect(await second).toBe(worked);
+  });
+
+  it('ask the limiter that the application gives', async () => {
+    const { fetch } = mockFetch(() => json(200, {}));
+    const acquire = vi.fn(async () => Promise.resolve(() => undefined));
+    const { a, signIn } = world({ company, input: { fetch, limiter: { acquire } } });
+    const id = await signIn('c-1');
+    expect(await use(a, id)).toBe(worked);
+    expect(acquire).toHaveBeenCalledTimes(1);
   });
 });
 
