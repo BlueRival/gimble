@@ -27,7 +27,7 @@ const functions = [
   ['delete', ['delete']],
   ['list_deleted', ['listDeleted']],
   ['convert', ['convert']],
-  ['changes', ['changes.watch']],
+  ['changes', ['server.watch']],
 ];
 
 const code = (name) => `<code>${name}</code>`;
@@ -133,7 +133,7 @@ const sharedLimits = [
   ({ missing }) => [
     ['changes'],
     missing((_, crm) => crm.changes?.[crm.type] ?? []),
-    (kinds) => `${code('changes.watch')} doesn't report records that are ${listed(kinds).replace(' and ', ' or ')}.`,
+    (kinds) => `${code('server.watch')} doesn't report records that are ${listed(kinds).replace(' and ', ' or ')}.`,
   ],
   ({ object }) => [
     ['expectedVersion'],
@@ -254,7 +254,7 @@ const row = (label, cells) => `<tr><th scope="row">${label}</th>${cells.join('')
 const objectRows = (crms, notes, [type, title, handle]) =>
   group(
     crms,
-    `${title} ${code(`crm.${handle}`)}`,
+    `${title} ${code(`client.${handle}`)}`,
     functions
       .filter(([operation]) => crms.some((crm) => has(crm, type, operation)))
       .map(([operation, names]) =>

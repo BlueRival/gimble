@@ -1,0 +1,15 @@
+schema: 2
+type: content
+label: Client
+title: The gimble client, one customer's CRM account in code - BlueRival
+description: Read and write the contacts, deals and custom fields of a customer's CRM account from your own code, whichever CRM the customer uses.
+hero:
+  title: The gimble client
+  lead: One customer keeps deals in HubSpot, the next in Salesforce, and your report needs both. A client is one customer's CRM account, opened for your code, and it looks the same for every CRM.
+  contents:
+    - { id: open }
+    - { id: read }
+    - { id: write }
+    - { id: custom-fields }
+    - { id: support }
+    - { id: errors }

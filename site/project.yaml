@@ -8,8 +8,8 @@ tag_line: gimble is a TypeScript library that unifies access to CRM providers, s
 summary: Your app uses one TypeScript interface to read and write your customers' CRM data. You need a separate connector for each CRM, including HubSpot and Pipedrive.
 repository: https://github.com/BlueRival/gimble
 license: MIT
-pages: [crms, server, storage-postgres, testkit]
-# Each CRM had a page of its own until they became one.
+pages: [crms, server, client, testkit]
+# Each CRM and each database had a page of its own until they became one.
 moved:
   salesforce: crms#salesforce
   hubspot: crms#hubspot
@@ -18,6 +18,7 @@ moved:
   dynamics-365: crms#dynamics-365
   freshsales: crms#freshsales
   express: crms#express
+  storage-postgres: server#storage-postgres
 badges:
   - text: Release
     picture: https://github.com/BlueRival/gimble/actions/workflows/release.yml/badge.svg
@@ -77,8 +78,10 @@ packages:
     repository: https://github.com/BlueRival/gimble-express
   - package: '@gimble/storage-postgres'
     use: Keeps the CRM connections of gimble in a PostgreSQL database.
-    page: storage-postgres
+    page: server
+    anchor: storage-postgres
     repository: https://github.com/BlueRival/gimble-storage-postgres
   - package: '@gimble/server'
     use: Holds the part of gimble that is the same for every CRM. The package gimble passes it on.
     page: server
+    anchor: server
