@@ -1,3 +1,7 @@
+## 0.0.207 - 2026-12-29
+
+- The table of what each CRM supports shows the newest connector releases: lead conversion in HubSpot, and the time a deal was closed in Zoho CRM and Dynamics 365 Sales.
+
 ## 0.0.206 - 2026-12-29
 
 - Site: the table of functions by CRM shows what the current connector releases support.
