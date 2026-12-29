@@ -1,5 +1,5 @@
 // Writes pointer/package.json and pointer/LICENSE. The package `gimble` holds no code: each file in pointer/ passes on
-// one entry point of @gimble/server. Its manifest is made from package.json, so both have one version, and `gimble`
+// one entry point of @gimble/core. Its manifest is made from package.json, so both have one version, and `gimble`
 // depends on that same version.
 
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';

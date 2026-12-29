@@ -1,5 +1,5 @@
-import { FieldDefinition, type Issue, type ListQuery } from '@gimble/server';
-import { type CallContext, type Connector, type JsonObject, SignedIn } from '@gimble/server/connector';
+import { FieldDefinition, type Issue, type ListQuery } from '@gimble/core';
+import { type CallContext, type Connector, type JsonObject, SignedIn } from '@gimble/core/connector';
 import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
 import { type CheckName, runConnectorContract } from '../../../src/testkit/contract.js';

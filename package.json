@@ -1,6 +1,6 @@
 {
-  "name": "@gimble/server",
-  "version": "0.0.203",
+  "name": "@gimble/core",
+  "version": "0.0.204",
   "type": "module",
   "description": "One TypeScript interface for many CRM systems. Early preview.",
   "keywords": [
@@ -11,7 +11,7 @@
     "contacts",
     "deals"
   ],
-  "homepage": "https://bluerival.com/oss/gimble/server",
+  "homepage": "https://bluerival.com/oss/gimble/core",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/BlueRival/gimble.git"

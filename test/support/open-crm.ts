@@ -11,9 +11,9 @@ import { saveConnection } from '../../src/runtime/saved.js';
 import { oauthConnection } from '../samples/connections.js';
 import { definition } from '../samples/fields.js';
 import { features } from '../samples/features.js';
-import { fakeClock } from '@gimble/server/testkit';
+import { fakeClock } from '@gimble/core/testkit';
 import { mockConnector, mockVersion } from './mock-connector.js';
-import { json, mockFetch } from '@gimble/server/testkit';
+import { json, mockFetch } from '@gimble/core/testkit';
 import { mockStore } from './mock-store.js';
 
 interface Parts extends Partial<ConnectInput> {

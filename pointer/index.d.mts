@@ -1,1 +1,1 @@
-export * from '@gimble/server';
+export * from '@gimble/core';

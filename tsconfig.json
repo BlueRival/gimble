@@ -2,9 +2,9 @@
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "paths": {
-      "@gimble/server": ["./src/index.ts"],
-      "@gimble/server/connector": ["./src/connector.ts"],
-      "@gimble/server/testkit": ["./src/testkit.ts"]
+      "@gimble/core": ["./src/index.ts"],
+      "@gimble/core/connector": ["./src/connector.ts"],
+      "@gimble/core/testkit": ["./src/testkit.ts"]
     }
   },
   "include": ["src", "test"]

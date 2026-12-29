@@ -1,4 +1,4 @@
-# @gimble/server
+# @gimble/core
 
 <img src="https://bluerival.com/oss/gimble/_assets/_mascot/icon_center_300.png" alt="The gimble gibbon" width="180" align="right">
 
@@ -6,7 +6,7 @@
 [![codecov](https://codecov.io/gh/BlueRival/gimble/branch/main/graph/badge.svg)](https://codecov.io/gh/BlueRival/gimble)
 [![Quality Gate Status](https://sonarqube.us/api/project_badges/measure?project=BlueRival_gimble2&metric=alert_status)](https://sonarqube.us/summary/new_code?id=BlueRival_gimble2)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/BlueRival/gimble/badge)](https://scorecard.dev/viewer/?uri=github.com/BlueRival/gimble)
-[![Socket Badge](https://badge.socket.dev/npm/package/@gimble/server)](https://badge.socket.dev/npm/package/@gimble/server)
+[![Socket Badge](https://badge.socket.dev/npm/package/@gimble/core)](https://badge.socket.dev/npm/package/@gimble/core)
 
 **gimble reads and writes your customers' CRM data through one set of types, so the same code works whichever CRM
 each customer uses.**
@@ -31,7 +31,7 @@ change. The six connectors are on npm too. Five are checked by hand against test
 ## Install
 
 ```sh
-npm install @gimble/server
+npm install @gimble/core
 ```
 
 Runs on Node.js 22.12 or newer. The package `gimble` is a short name for this one: it passes on the same functions.
@@ -41,7 +41,7 @@ Runs on Node.js 22.12 or newer. The package `gimble` is a short name for this on
 A client is one connection to a customer's CRM account, opened. This function lists contacts, whichever CRM is behind it:
 
 ```ts
-import type { Client } from '@gimble/server';
+import type { Client } from '@gimble/core';
 
 async function firstContactNames(client: Client): Promise<string[]> {
   const page = await client.contacts.list({ pageSize: 2 });
@@ -85,16 +85,16 @@ Each connector's README says how to set it up: what to register with the vendor,
 ## Usage
 
 ```ts
-import { connect, startSetup } from '@gimble/server';
+import { connect, startSetup } from '@gimble/core';
 ```
 
 ```js
-const { connect, startSetup } = require('@gimble/server');
+const { connect, startSetup } = require('@gimble/core');
 ```
 
 Every record, input and result type is exported, with the zod schema of the same name: for example `Contact`,
 `ContactCreate`, `CrmError`, `Capabilities` and `SetupStep`. `Client` is the type of an open connection. Connector
-authors import from `@gimble/server/connector`, and test with
+authors import from `@gimble/core/connector`, and test with
 [`gimble/testkit`](https://github.com/BlueRival/gimble/blob/main/docs/testkit.md).
 
 Every function that can fail for an expected reason returns a `Result`: `{ ok: true, value }`, or
@@ -221,7 +221,7 @@ The other functions leave the web pages and the database to you. `createServer` 
 of a sign-in, encrypts and stores the connections, and keeps their sign-ins alive. It is optional.
 
 ```ts
-import { createServer } from '@gimble/server';
+import { createServer } from '@gimble/core';
 import { connect } from '@gimble/storage-postgres';
 
 const storage = connect({ url: process.env.DATABASE_URL });
@@ -245,7 +245,7 @@ if (opened.ok) await opened.value.contacts.list();
 - `storage` keeps text in your database.
   [`@gimble/storage-postgres`](https://github.com/BlueRival/gimble-storage-postgres#readme) does so
   in PostgreSQL. For another database, write one with the `Storage` type, and test it with `storageChecks` from
-  `@gimble/server/testkit`.
+  `@gimble/core/testkit`.
 - `keys` are `Uint8Array`s of 32 random bytes. The first encrypts and all of them decrypt. To change the key, put the new
   one first and keep the old one. Without its key a stored connection is lost, so keep the keys outside the database.
 - `target` gives the connector and options for a name, or `undefined` when that group may not use it.

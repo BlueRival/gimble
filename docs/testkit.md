@@ -1,8 +1,8 @@
-# @gimble/server/testkit
+# @gimble/core/testkit
 
-`@gimble/server/testkit` tests a gimble connector against the connector contract, without sending a request or waiting.
+`@gimble/core/testkit` tests a gimble connector against the connector contract, without sending a request or waiting.
 
-It is for people who write a connector: the package that lets [gimble](https://www.npmjs.com/package/@gimble/server) talk to
+It is for people who write a connector: the package that lets [gimble](https://www.npmjs.com/package/@gimble/core) talk to
 one CRM. It also tests a [storage](#storagechecks) for another database, and the [routes](#routechecks) for another web
 framework. An application that uses gimble does not need it.
 
@@ -11,7 +11,7 @@ framework. An application that uses gimble does not need it.
 - **No waiting:** retries and rate limits run on a mock clock.
 - **Any test framework:** the suite returns a report, and your test asserts on it.
 
-It is part of the `@gimble/server` package, so there is nothing more to install. An application that does not import it does not
+It is part of the `@gimble/core` package, so there is nothing more to install. An application that does not import it does not
 load it.
 
 ## Quick start
@@ -20,7 +20,7 @@ This is the whole contract test of a connector, here with vitest:
 
 ```javascript
 import { fileURLToPath } from 'node:url';
-import { contractChecks, loadFixtures, runConnectorContract } from '@gimble/server/testkit';
+import { contractChecks, loadFixtures, runConnectorContract } from '@gimble/core/testkit';
 import { expect, test } from 'vitest';
 import { myCrm } from '../src/index.js';
 
@@ -150,7 +150,7 @@ kept for examples. With `profile: 'hard'` the values have quotes, accents and th
 ## storageChecks
 
 ```javascript
-import { storageChecks } from '@gimble/server/testkit';
+import { storageChecks } from '@gimble/core/testkit';
 
 test.each(storageChecks)('$name', ({ run }) => run(storage));
 ```
@@ -163,7 +163,7 @@ test.each(storageChecks)('$name', ({ run }) => run(storage));
 For a package that serves the routes of `createServer` in a web framework:
 
 ```javascript
-import { routeChecks } from '@gimble/server/testkit';
+import { routeChecks } from '@gimble/core/testkit';
 
 const start = async ({ server, findCaller }) => {
   const app = fastify();

@@ -6,7 +6,7 @@ The connector contract says what gimble expects from your connector. The testkit
 
 ## How to import the testkit {#how-to-get-it}
 
-The testkit comes with the `@gimble/server` package on npm. Import it from `@gimble/server/testkit`.
+The testkit comes with the `@gimble/core` package on npm. Import it from `@gimble/core/testkit`.
 
 ## Examples and connector requirements {#read-more}
 

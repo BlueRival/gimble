@@ -1,4 +1,4 @@
-import { Capabilities, CrmError, ObjectType, Operation } from '@gimble/server';
+import { Capabilities, CrmError, ObjectType, Operation } from '@gimble/core';
 import { describe, expect, test } from 'vitest';
 import { unlistedCalls, unlistedProblems, unusedOperations } from '../../../src/testkit/generic-client.js';
 import type { CallOf, Ended } from '../../../src/testkit/run-call.js';

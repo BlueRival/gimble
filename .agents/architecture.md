@@ -2,19 +2,19 @@
 
 ## 1. Packages
 
-One package, `@gimble/server`, at the root of this repository. Each connector is a package in a repository of its own (`connectors.md`), and so are the
+One package, `@gimble/core`, at the root of this repository. Each connector is a package in a repository of its own (`connectors.md`), and so are the
 packages around `createServer` (section 10): `@gimble/express` in https://github.com/BlueRival/gimble-express and
 `@gimble/storage-postgres` in https://github.com/BlueRival/gimble-storage-postgres.
 
-| Package          | Folder     | Contents                                                                                                                                                                                           |
-| ---------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@gimble/server` | `src/`     | Unified model (schemas and types), runtime (setup, connections, auth coordination, HTTP, limits, retries, pagination), field metadata and custom field conversion. Runtime dependency: `zod` only. |
-| `gimble`         | `pointer/` | No code. Passes on everything `@gimble/server` exports, at the same version. `scripts/make-pointer.mjs` makes its `package.json` from the root one.                                                |
+| Package        | Folder     | Contents                                                                                                                                                                                           |
+| -------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@gimble/core` | `src/`     | Unified model (schemas and types), runtime (setup, connections, auth coordination, HTTP, limits, retries, pagination), field metadata and custom field conversion. Runtime dependency: `zod` only. |
+| `gimble`       | `pointer/` | No code. Passes on everything `@gimble/core` exports, at the same version. `scripts/make-pointer.mjs` makes its `package.json` from the root one.                                                  |
 
-Connectors depend on `@gimble/server` as a peer dependency, so a host has one copy of core and of zod.
+Connectors depend on `@gimble/core` as a peer dependency, so a host has one copy of core and of zod.
 
 Every package with code is published in the `@gimble` npm scope, which the npm organization `gimble` owns. The unscoped
-name `gimble` points to `@gimble/server`: both are released together, and `gimble` depends on that same version. So an
+name `gimble` points to `@gimble/core`: both are released together, and `gimble` depends on that same version. So an
 application that installs both, or a connector beside `gimble`, has one copy of core. `npm run check:packed` checks it.
 
 `examples/` holds three tiny consumer projects (TypeScript, JavaScript ESM, JavaScript CommonJS) that import the
@@ -35,7 +35,7 @@ Lower layers never import higher ones.
 5. `index.ts`: the public API. The functions of section 3.1 and the exported types and schemas. `connector.ts` is the
    public API for the author of a connector.
 6. `testkit/` and `testkit.ts`: mock fetch, fake clock, fixture loader, contract suite and test data generator, published as
-   `@gimble/server/testkit` so that anyone can build and check a connector. It imports only `index.ts` and `connector.ts`, as a
+   `@gimble/core/testkit` so that anyone can build and check a connector. It imports only `index.ts` and `connector.ts`, as a
    connector's own test would, and nothing else in core imports it. Lint checks both.
 
 ## 3. Runtime objects
@@ -64,11 +64,11 @@ There are two audiences, with separate interfaces:
 
 ### 3.1 Functions
 
-`@gimble/server` exports plain functions by name. A function is named for what it does, never for the library. A consumer
+`@gimble/core` exports plain functions by name. A function is named for what it does, never for the library. A consumer
 imports the package as a namespace, or renames the import.
 
 ```ts
-import * as gimble from '@gimble/server';
+import * as gimble from '@gimble/core';
 import { hubspot } from '@gimble/hubspot';
 import { salesforce } from '@gimble/salesforce';
 
@@ -103,7 +103,7 @@ interface ConnectInput extends Target, Runtime {
 }
 
 interface Functions {
-  // each member is a named export of `@gimble/server`
+  // each member is a named export of `@gimble/core`
   startSetup(i: Target & Runtime & { returnUrl: string; connection?: string }): Promise<Result<SetupStep>>;
   continueSetup(
     i: Target &

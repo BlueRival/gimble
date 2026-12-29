@@ -1,5 +1,5 @@
-import { CustomFieldWrite, RemoteId } from '@gimble/server';
-import { type JsonObject, type JsonValue, optionalFields } from '@gimble/server/connector';
+import { CustomFieldWrite, RemoteId } from '@gimble/core';
+import { type JsonObject, type JsonValue, optionalFields } from '@gimble/core/connector';
 import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
 import { generate } from '../../../src/testkit/generate.js';

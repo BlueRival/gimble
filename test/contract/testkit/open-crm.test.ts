@@ -1,6 +1,6 @@
-import { Credentials, SignedIn } from '@gimble/server/connector';
-import { SetupStep } from '@gimble/server';
-import type { ConfiguredConnector, Connector, ConnectorManifest, FieldsContext } from '@gimble/server/connector';
+import { Credentials, SignedIn } from '@gimble/core/connector';
+import { SetupStep } from '@gimble/core';
+import type { ConfiguredConnector, Connector, ConnectorManifest, FieldsContext } from '@gimble/core/connector';
 import { describe, expect, test } from 'vitest';
 import type { SetupFixture } from '../../../src/testkit/fixtures.js';
 import { answersOf, openCrm } from '../../../src/testkit/open-crm.js';
