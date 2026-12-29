@@ -83,7 +83,7 @@ dist/                  build output, not committed
 a part of a page, under the package's name without the scope, for every other package:
 
 - Connectors and web frameworks are on `https://bluerival.com/oss/gimble/crms`, such as `crms#hubspot`.
-- Databases are on `https://bluerival.com/oss/gimble/server`, such as `server#storage-postgres`.
+- Databases are on `https://bluerival.com/oss/gimble/core`, such as `core#storage-postgres`.
 
 `https://bluerival.com/oss/gimble/client` describes the client. It is the page of no package.
 

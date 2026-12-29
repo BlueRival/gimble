@@ -1,6 +1,6 @@
 schema: 2
 type: content
-label: Server
+label: Core
 title: The gimble server, how customers link their CRM - BlueRival
 description: Sign-in, stored connections, token renewal and webhooks for your customers' CRM accounts, inside your own Node.js server and database.
 hero:

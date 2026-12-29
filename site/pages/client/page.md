@@ -1,6 +1,6 @@
 ## Open a client {#open}
 
-A connection is one customer's CRM account, linked once by a person who signed in. [The server](/oss/gimble/server) handles that part. After it, a group and a connection id are all your code needs.
+A connection is one customer's CRM account, linked once by a person who signed in. [The server](/oss/gimble/core) handles that part. After it, a group and a connection id are all your code needs.
 
 ```javascript Open a client
 const connections = await server.connections({ group: 'customer-1' });
