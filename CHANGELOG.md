@@ -1,5 +1,9 @@
 # Change log
 
+## 0.0.206 - 2026-12-29
+
+- Site: the table of functions by CRM shows what the current connector releases support.
+
 ## 0.0.205 - 2026-12-29
 
 - README and site: the release status notes are gone from the opening text.
