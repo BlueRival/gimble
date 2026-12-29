@@ -1,3 +1,7 @@
+## 0.0.205 - 2026-12-29
+
+- README and site: the release status notes are gone from the opening text.
+
 ## 0.0.204 - 2026-12-29
 
 - Changed: the package `@gimble/server` is now `@gimble/core`. Install `@gimble/core` and import from it. `gimble` keeps working and passes on the same functions.

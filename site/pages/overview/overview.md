@@ -18,10 +18,8 @@ Each connection lists the operations it supports, so your code doesn't have to c
 
 Your app stores each connection and passes it to gimble when needed. The library has no database, files or settings of its own.
 
-## Release status and testing
+## Install
 
-You can install gimble and its connectors from npm. They are early previews at version 0.0.x, and their interface will change. We've checked five of the six connectors by hand against test accounts.
-
-The connector for Dynamics 365 Sales hasn't run against a real environment yet.
+You can install gimble and its connectors from npm.
 
 [Read the documentation](https://github.com/BlueRival/gimble#readme)

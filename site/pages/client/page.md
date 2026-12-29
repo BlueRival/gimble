@@ -101,4 +101,4 @@ A call that the CRM turned away for a moment is sent again before you see an err
 
 ## Without the server
 
-An app that stores its connections itself opens a client with `connect`. [The README](https://github.com/BlueRival/gimble#connect) describes it. gimble is an early preview at version 0.0.x, and its interface will change.
+An app that stores its connections itself opens a client with `connect`. [The README](https://github.com/BlueRival/gimble#connect) describes it.
