@@ -128,4 +128,4 @@ A storage is an object with seven functions. The testkit has [a check for each r
 npm install @gimble/core @gimble/hubspot
 ```
 
-It is an early preview at version 0.0.x, and its interface will change. [The README](https://github.com/BlueRival/gimble#readme) describes each function.
+[The README](https://github.com/BlueRival/gimble#readme) describes each function.

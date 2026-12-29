@@ -14,11 +14,11 @@ each customer uses.**
 [Documentation and examples](https://bluerival.com/oss/gimble) |
 [Change log](https://github.com/BlueRival/gimble/blob/main/CHANGELOG.md)
 
-gimble is for applications that link their customers' CRM accounts: users, companies, contacts, leads, deals,
-pipelines, tasks, notes, calls and meetings, custom fields included. This package is the part that is the same for
-every CRM. Each CRM has its own connector package. It is at version 0.0.x, and its interface will
-change. The six connectors are on npm too. Five are checked by hand against test accounts. The one for Dynamics 365 Sales
-**has not run against a real environment yet**.
+The next customer uses a different CRM than the last one, with its own API, its own sign-in and its own names for the
+same records. gimble is for applications that link their customers' CRM accounts: users, companies, contacts, leads,
+deals, pipelines, tasks, notes, calls and meetings, custom fields included. This package is the part that is the same
+for every CRM. Each CRM has its own connector package: Salesforce, HubSpot, Pipedrive, Zoho CRM, Dynamics 365 Sales and
+Freshsales are on npm.
 
 - **Typed:** every record, input and result has a TypeScript type and a zod schema that checks it at run time.
 - **No throws for expected outcomes:** not found, refused, rate limited and unsupported come back as results.
