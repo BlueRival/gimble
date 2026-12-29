@@ -1,3 +1,7 @@
+## 0.0.204 - 2026-12-29
+
+- Changed: the package `@gimble/server` is now `@gimble/core`. Install `@gimble/core` and import from it. `gimble` keeps working and passes on the same functions.
+
 ## 0.0.203 - 2026-12-28
 
 - Connectors for a CRM without a field for a company's domain can write it through the website.
