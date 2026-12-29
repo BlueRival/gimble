@@ -137,7 +137,7 @@ when one is approved (#14).
   vendor's name, because such text can reach the client. Comments and identifiers may. `manifest.ts` and `setup.ts`
   name the CRM on purpose and are left out. A message says "this CRM" instead.
 - `no-restricted-imports`: core may not import any connector; nothing imports a package's inner paths, only its
-  published entry points (`@gimble/server`, `@gimble/server/connector`, `@gimble/<name>`).
+  published entry points (`@gimble/core`, `@gimble/core/connector`, `@gimble/<name>`).
 - Tests differ in four rules: `max-lines-per-function` is off, `max-nested-callbacks` is 4, `require-await` is off
   (mocks implement async contracts with plain values), and `no-unsafe-assignment` and `no-unsafe-argument` are off
   (the matchers of vitest are typed `any`, and tests pass input of the wrong type on purpose). Type tests in
@@ -241,7 +241,7 @@ Every action is pinned to a commit SHA. Pull request checks get no secrets.
 
 ## 9. Release
 
-`@gimble/server` and `gimble` hold one version. Below 0.1.0 every change scope raises the patch number; from 0.1.0 on,
+`@gimble/core` and `gimble` hold one version. Below 0.1.0 every change scope raises the patch number; from 0.1.0 on,
 `revision` raises the patch, `minor` the minor and `major` the major. A major release needs the owner's explicit approval
 on its pull request.
 
@@ -254,15 +254,15 @@ Every merge into `main` is a release, made by the release queue of the shared wo
 - The queue puts the branch on top of `main`, adds one commit by the release bot with the version and the change log
   entries, waits for the required checks and merges.
 - The merge gets the tag `v<version>`. The run on that tag builds both packages, runs them for real, publishes
-  `@gimble/server` and then `gimble` with npm trusted publishing and provenance, creates the GitHub release, and asks
+  `@gimble/core` and then `gimble` with npm trusted publishing and provenance, creates the GitHub release, and asks
   bluerival.com to deploy.
 
 The steps to check a release are in `.agents/procedures.md`, section 4.
 
 ## 10. Documentation
 
-- Root `README.md`: the README of the `@gimble/server` package, laid out as the OSS standard's C16 requires, with every link
-  and picture as a full `https://` address. Packing `@gimble/server` copies it into the package (`prepack`), so it is
+- Root `README.md`: the README of the `@gimble/core` package, laid out as the OSS standard's C16 requires, with every link
+  and picture as a full `https://` address. Packing `@gimble/core` copies it into the package (`prepack`), so it is
   written in one place and shown on both GitHub and npm. A connector list with a capability table generated from each
   connector version's features (`npm run docs:capabilities`) joins it once a connector is on npm.
 - Each connector's `README.md`: app registration steps at the vendor, connector options, scopes, limits, known gaps.

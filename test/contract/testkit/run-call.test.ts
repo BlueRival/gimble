@@ -1,6 +1,6 @@
-import { SignedIn } from '@gimble/server/connector';
-import type { Crm, ObjectType, Operation } from '@gimble/server';
-import type { CallContext, JsonObject, LeadHandler, ObjectHandler } from '@gimble/server/connector';
+import { SignedIn } from '@gimble/core/connector';
+import type { Crm, ObjectType, Operation } from '@gimble/core';
+import type { CallContext, JsonObject, LeadHandler, ObjectHandler } from '@gimble/core/connector';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { openCrm } from '../../../src/testkit/open-crm.js';
 import { replayClock } from '../../../src/testkit/replay-clock.js';

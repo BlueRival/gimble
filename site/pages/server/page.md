@@ -5,7 +5,7 @@ The server is for people and CRMs: the pages of a sign-in, the requests a CRM se
 ```javascript Example of a gimble server
 import { routes } from '@gimble/express';
 import { hubspot } from '@gimble/hubspot';
-import { createServer } from '@gimble/server';
+import { createServer } from '@gimble/core';
 import { connect } from '@gimble/storage-postgres';
 import express from 'express';
 
@@ -113,7 +113,7 @@ The connections stay in the database you already run. It holds credentials and w
 `@gimble/storage-postgres` keeps the connections in one table, which `prepare` makes and brings up to date. Its tests run against a real PostgreSQL. [Its README](https://github.com/BlueRival/gimble-storage-postgres#readme) describes the table.
 
 ```shell Install the PostgreSQL storage
-npm install @gimble/server @gimble/storage-postgres
+npm install @gimble/core @gimble/storage-postgres
 ```
 
 ### Another database
@@ -122,10 +122,10 @@ A storage is an object with seven functions. The testkit has [a check for each r
 
 ## The package {#server}
 
-`@gimble/server` holds the server, the client, and the types of every record. The connector of a CRM adds what is special to it. `gimble` is a short name for the same package.
+`@gimble/core` holds the server, the client, and the types of every record. The connector of a CRM adds what is special to it. `gimble` is a short name for the same package.
 
 ```shell Install gimble with a connector
-npm install @gimble/server @gimble/hubspot
+npm install @gimble/core @gimble/hubspot
 ```
 
 It is an early preview at version 0.0.x, and its interface will change. [The README](https://github.com/BlueRival/gimble#readme) describes each function.

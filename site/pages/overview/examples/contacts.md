@@ -4,7 +4,7 @@ This program uses a service key to connect to HubSpot, then prints the names of 
 
 ```javascript Example of gimble
 import { hubspot } from '@gimble/hubspot';
-import { connect, continueSetup, startSetup } from '@gimble/server';
+import { connect, continueSetup, startSetup } from '@gimble/core';
 
 const connector = hubspot;
 const options = {};

@@ -33,8 +33,8 @@ badges:
     picture: https://api.securityscorecards.dev/projects/github.com/BlueRival/gimble/badge
     href: https://scorecard.dev/viewer/?uri=github.com/BlueRival/gimble
   - text: Socket Badge
-    picture: https://badge.socket.dev/npm/package/@gimble/server
-    href: https://badge.socket.dev/npm/package/@gimble/server
+    picture: https://badge.socket.dev/npm/package/@gimble/core
+    href: https://badge.socket.dev/npm/package/@gimble/core
 first_released: 2026
 requirements:
   Node.js: 22.12 or newer, 24, or 26 or newer
@@ -81,7 +81,7 @@ packages:
     page: server
     anchor: storage-postgres
     repository: https://github.com/BlueRival/gimble-storage-postgres
-  - package: '@gimble/server'
+  - package: '@gimble/core'
     use: Holds the part of gimble that is the same for every CRM. The package gimble passes it on.
     page: server
     anchor: server

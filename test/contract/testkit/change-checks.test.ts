@@ -1,5 +1,5 @@
-import { type ConfiguredConnector, fail, type WatchChanges } from '@gimble/server/connector';
-import type { WatchStep } from '@gimble/server';
+import { type ConfiguredConnector, fail, type WatchChanges } from '@gimble/core/connector';
+import type { WatchStep } from '@gimble/core';
 import { expect, test } from 'vitest';
 import { runConnectorContract } from '../../../src/testkit/contract.js';
 import type { ChangesFixture } from '../../../src/testkit/fixtures.js';

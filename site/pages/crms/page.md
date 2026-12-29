@@ -136,7 +136,7 @@ A customer's CRM plan and permissions can allow less than the table shows. `clie
 Salesforce calls companies accounts, deals opportunities and meetings events. Your customers sign in at Salesforce with OAuth.
 
 ```shell Install the Salesforce connector
-npm install @gimble/server @gimble/salesforce
+npm install @gimble/core @gimble/salesforce
 ```
 
 We've checked it by hand against a Salesforce test org. [The Salesforce connector's README](https://github.com/BlueRival/gimble-salesforce-connector#readme) covers setup, every field and the request limits.
@@ -164,7 +164,7 @@ We've checked it by hand against a Salesforce test org. [The Salesforce connecto
 HubSpot owners are the users in gimble. Your app signs in to a customer's account with OAuth, or to your own with a service key.
 
 ```shell Install the HubSpot connector
-npm install @gimble/server @gimble/hubspot
+npm install @gimble/core @gimble/hubspot
 ```
 
 We've checked it by hand against a HubSpot test account. [The HubSpot connector's README](https://github.com/BlueRival/gimble-hubspot-connector#readme) covers setup, every field, the scopes and the request limits.
@@ -192,7 +192,7 @@ We've checked it by hand against a HubSpot test account. [The HubSpot connector'
 Pipedrive calls companies organizations and contacts people. Tasks, calls and meetings are all activities there, and gimble keeps them apart.
 
 ```shell Install the Pipedrive connector
-npm install @gimble/server @gimble/pipedrive
+npm install @gimble/core @gimble/pipedrive
 ```
 
 We've checked it by hand against a Pipedrive test account. [The Pipedrive connector's README](https://github.com/BlueRival/gimble-pipedrive-connector#readme) covers setup, every field, the scopes and the request limits.
@@ -224,7 +224,7 @@ We've checked it by hand against a Pipedrive test account. [The Pipedrive connec
 Zoho CRM calls companies accounts and meetings events. The connector works with all eight Zoho data centers.
 
 ```shell Install the Zoho CRM connector
-npm install @gimble/server @gimble/zoho-crm
+npm install @gimble/core @gimble/zoho-crm
 ```
 
 We've checked it by hand against a Zoho CRM test account. [The Zoho CRM connector's README](https://github.com/BlueRival/gimble-zoho-crm-connector#readme) covers setup, every field and the request limits.
@@ -253,7 +253,7 @@ We've checked it by hand against a Zoho CRM test account. [The Zoho CRM connecto
 Dynamics 365 Sales calls companies accounts, deals opportunities and meetings appointments. Each business process flow for deals is one pipeline.
 
 ```shell Install the Dynamics 365 Sales connector
-npm install @gimble/server @gimble/dynamics-365
+npm install @gimble/core @gimble/dynamics-365
 ```
 
 **It has not run against a real environment yet.** We built it from Microsoft's documentation. [The Dynamics 365 Sales connector's README](https://github.com/BlueRival/gimble-dynamics-365-connector#readme) covers setup, every field and the request limits.
@@ -283,7 +283,7 @@ npm install @gimble/server @gimble/dynamics-365
 Freshsales has no separate leads: a lead there is a contact. Companies are accounts, and meetings are appointments.
 
 ```shell Install the Freshsales connector
-npm install @gimble/server @gimble/freshsales
+npm install @gimble/core @gimble/freshsales
 ```
 
 We've checked it by hand against a Freshsales test account. [The Freshsales connector's README](https://github.com/BlueRival/gimble-freshsales-connector#readme) covers setup, every field and the request limits.
@@ -311,7 +311,7 @@ We've checked it by hand against a Freshsales test account. [The Freshsales conn
 Express is a web framework for Node.js, not a CRM. `@gimble/express` adds the web addresses to your Express 5 app that a customer needs to connect a CRM, and that a CRM needs to report changes.
 
 ```shell Install the routes for Express
-npm install @gimble/server @gimble/express
+npm install @gimble/core @gimble/express
 ```
 
 [The Express package's README](https://github.com/BlueRival/gimble-express#readme) shows how to add the routes to a server.

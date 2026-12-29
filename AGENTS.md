@@ -5,8 +5,8 @@ application passes in the connectors it uses, links any number of its customers'
 customer uses), and then reads and writes users, companies, contacts, leads, deals, pipelines, tasks, notes, calls
 and meetings, including each customer's custom fields, through one set of types, whichever CRM is behind each link.
 
-- `@gimble/server` holds everything that is the same for every CRM. The package `gimble` holds no code: it passes on what
-  `@gimble/server` exports, at the same version.
+- `@gimble/core` holds everything that is the same for every CRM. The package `gimble` holds no code: it passes on what
+  `@gimble/core` exports, at the same version.
 - Each connector package (`@gimble/salesforce`, `@gimble/hubspot`, ...) is the only code that knows one
   vendor's API. It translates between that vendor's language and the unified model. Each is in a repository of its own,
   listed in `.agents/connectors.md`. This repository holds the contract they implement and the testkit that checks them.
@@ -27,7 +27,7 @@ milestone, in order, except that a connector milestone may start while the one b
 
 | Read                            | When                                                                                                          |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `.agents/architecture.md`       | Before any work on `@gimble/server`, and before deciding where any piece of logic lives.                      |
+| `.agents/architecture.md`       | Before any work on `@gimble/core`, and before deciding where any piece of logic lives.                        |
 | `.agents/unified-model.md`      | Before writing or changing a unified schema, a type, a mapping to or from a vendor, or custom field handling. |
 | `.agents/connector-contract.md` | Before writing or changing a connector, the connector interface, or the testkit.                              |
 | `.agents/connectors.md`         | Before working on a connector: where each one is, and the decisions that hold for all of them.                |
@@ -179,8 +179,8 @@ time, and the client works 100% with whatever part of the interface the new one 
   owner. `CONTRIBUTING.md`, "How a change is merged", has every role.
 - Nobody merges past a required test that failed, was skipped or did not run. Only an owner approves an exception, case
   by case.
-- npm names: `@gimble/server` for core and `@gimble/<name>` for every other package. All code and documentation uses
-  these names. `gimble` is only a short name that points to `@gimble/server`.
+- npm names: `@gimble/core` for core and `@gimble/<name>` for every other package. All code and documentation uses
+  these names. `gimble` is only a short name that points to `@gimble/core`.
 - The npm organization `gimble` owns the `@gimble` scope.
 
 ## Commands

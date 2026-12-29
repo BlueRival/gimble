@@ -1,4 +1,4 @@
-import { json } from '@gimble/server/testkit';
+import { json } from '@gimble/core/testkit';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import type { WatchChanges } from '../../../src/contract/changes.js';
