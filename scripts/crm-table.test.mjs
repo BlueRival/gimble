@@ -10,10 +10,9 @@ const contact = {
   optimisticConcurrency: true,
   fields: { name: { ...always, writable: 'never' }, title: always, birthday: always },
 };
-const crm = (anchor, objects, changes) => ({ anchor, name: anchor.toUpperCase(), objects, changes });
-const full = crm('full', { contact }, { contact: ['created', 'deleted'] });
-const beside = (more, changes = full.changes) =>
-  [...crmTable([full, crm('other', { contact: { ...contact, ...more } }, changes)]).values()].join('\n');
+const crm = (anchor, objects) => ({ anchor, name: anchor.toUpperCase(), objects });
+const full = crm('full', { contact });
+const beside = (more) => [...crmTable([full, crm('other', { contact: { ...contact, ...more } })]).values()].join('\n');
 
 /** Yes, part or no in the cells of the row whose label ends in `label`, one for each CRM. */
 const row = (html, label) => {
@@ -27,13 +26,13 @@ describe('the table of what each CRM supports', () => {
     expect(row(html, 'all')).toEqual(['yes', 'yes']);
     expect(row(html, 'create')).toEqual(['yes', 'no']);
     expect(html).toContain('<a href="#full">FULL</a>');
-    expect(html).toContain('<code>client.contacts</code>');
+    expect(html).toContain('<code>crm.contacts</code>');
   });
 
   it('leaves out a function and an object that no CRM has', () => {
     const html = beside({});
     expect(row(html, 'convert')).toEqual([]);
-    expect(html).not.toContain('client.leads');
+    expect(html).not.toContain('crm.leads');
   });
 
   it('explains the fields a CRM lacks in one note, with its number in each cell the lack touches', () => {
@@ -62,13 +61,11 @@ describe('the table of what each CRM supports', () => {
     expect(beside({})).not.toContain('<code>name</code>');
   });
 
-  it('explains the limits of a search, a list of deleted records and the changes', () => {
-    const html = beside({ searchFields: ['email'], deletedWindowDays: 15 }, { contact: ['created'] });
-    for (const label of ['search', 'listDeleted', 'server.watch'])
-      expect([label, row(html, label)]).toEqual([label, ['yes', 'part']]);
+  it('explains the limits of a search and of a list of deleted records', () => {
+    const html = beside({ searchFields: ['email'], deletedWindowDays: 15 });
+    for (const label of ['search', 'listDeleted']) expect([label, row(html, label)]).toEqual([label, ['yes', 'part']]);
     expect(html).toContain('<code>search</code> finds by <code>email</code>, not by <code>name</code>.');
     expect(html).toContain('<code>listDeleted</code> goes back 15 days.');
-    expect(html).toContain("<code>server.watch</code> doesn't report records that are deleted.");
   });
 
   it('gives the two options rows of their own, and leaves the functions as they are', () => {

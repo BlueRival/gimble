@@ -3,18 +3,14 @@ import type { Outcome } from '../contract/outcome.js';
 import { publicField } from '../fields/rich.js';
 import type { FieldDefinition } from '../model/fields.js';
 import { type Capabilities, type ObjectCapabilities, ObjectType } from '../model/operations.js';
-import type { Result } from '../model/result.js';
-import type { ChangesApi, Crm, FieldsApi } from './api.js';
-import type { Handle } from './call.js';
+import type { Crm } from './api.js';
+import { perform } from './call.js';
 import { unsupportedOperation } from './checks.js';
-import { aborted } from './http.js';
 import { createLeadApi } from './lead-api.js';
 import { createObjectApi } from './object-api.js';
 import { specOf } from './plans.js';
-import { finish } from './report.js';
 import type { Session } from './session.js';
 import { capabilitiesOf } from './support.js';
-import { changesOf, startWatch, stopWatch } from './watches.js';
 
 async function listFields({ facts }: Session, objectType: ObjectType): Promise<Outcome<readonly FieldDefinition[]>> {
   const features = await facts.features.get('all');
@@ -25,7 +21,7 @@ async function listFields({ facts }: Session, objectType: ObjectType): Promise<O
 }
 
 /** Finds out what works on the connection. The fields of all objects are looked up at the same time. */
-async function readCapabilities({ current, facts, changes: handler }: Session): Promise<Outcome<Capabilities>> {
+async function readCapabilities({ current, facts }: Session): Promise<Outcome<Capabilities>> {
   const features = await facts.features.get('all');
   if (!features.ok) return features;
   const supported = ObjectType.options.flatMap((objectType) => {
@@ -44,18 +40,7 @@ async function readCapabilities({ current, facts, changes: handler }: Session): 
     if (!definitions.ok) return definitions;
     objects[objectType] = capabilitiesOf(current.objects[objectType], own, definitions.value);
   }
-  const changes = changesOf(handler, features.value);
-  return { ok: true, value: { objects, ...(changes === undefined ? {} : { changes }) } };
-}
-
-/** Runs something that is not about one record. */
-async function run<T>(
-  { env, origin, session }: Handle,
-  operation: string,
-  work: (session: Session) => Promise<Outcome<T>>,
-): Promise<Result<T>> {
-  const open = session();
-  return finish({ env, origin, operation }, open === undefined ? aborted : await work(open));
+  return { ok: true, value: { objects } };
 }
 
 /** Where each object's schemas and handler are. */
@@ -72,45 +57,21 @@ const specs = {
   email: specOf('email', objectSchemas.email, ({ objects }) => objects.email),
 };
 
-function fieldsApi(handle: Handle): FieldsApi {
+/** The client of an open connection. */
+export function createCrm(session: Session): Crm {
   return {
-    list: (objectType) => run(handle, 'fields.list', (open) => listFields(open, objectType)),
-    refresh: (objectType) => handle.session()?.facts.definitions.drop(objectType),
-  };
-}
-
-function changesApi(handle: Handle): ChangesApi {
-  return {
-    watch: (input) => run(handle, 'changes.watch', (open) => startWatch(open, input)),
-    stop: (input) => run(handle, 'changes.stop', (open) => stopWatch(open, input)),
-  };
-}
-
-/** The handle that the application gets. It drops the session when it is closed. */
-export function createCrm(opened: Session): Crm {
-  let session: Session | undefined = opened;
-  let closed: Promise<void> | undefined;
-  const handle: Handle = { env: opened.env, origin: opened.origin(opened.versionName), session: () => session };
-  return {
-    users: createObjectApi(handle, specs.user),
-    companies: createObjectApi(handle, specs.company),
-    contacts: createObjectApi(handle, specs.contact),
-    leads: createLeadApi(handle),
-    deals: createObjectApi(handle, specs.deal),
-    pipelines: createObjectApi(handle, specs.pipeline),
-    tasks: createObjectApi(handle, specs.task),
-    calls: createObjectApi(handle, specs.call),
-    meetings: createObjectApi(handle, specs.meeting),
-    notes: createObjectApi(handle, specs.note),
-    emails: createObjectApi(handle, specs.email),
-    fields: fieldsApi(handle),
-    changes: changesApi(handle),
-    capabilities: () => run(handle, 'capabilities', readCapabilities),
-    limits: () => run(handle, 'limits', (open) => Promise.resolve({ ok: true, value: open.quotas() })),
-    close: () => {
-      closed ??= opened.close();
-      session = undefined;
-      return closed;
-    },
+    users: createObjectApi(session, specs.user),
+    companies: createObjectApi(session, specs.company),
+    contacts: createObjectApi(session, specs.contact),
+    leads: createLeadApi(session),
+    deals: createObjectApi(session, specs.deal),
+    pipelines: createObjectApi(session, specs.pipeline),
+    tasks: createObjectApi(session, specs.task),
+    calls: createObjectApi(session, specs.call),
+    meetings: createObjectApi(session, specs.meeting),
+    notes: createObjectApi(session, specs.note),
+    emails: createObjectApi(session, specs.email),
+    fields: { list: (objectType) => perform(session, 'fields.list', () => listFields(session, objectType)) },
+    capabilities: () => perform(session, 'capabilities', () => readCapabilities(session)),
   };
 }

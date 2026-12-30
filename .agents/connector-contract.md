@@ -5,46 +5,40 @@ public exports of core (`@gimble/core` and `@gimble/core/connector`). Everything
 layer.
 
 Every connector implements this one interface, with no additions. Core treats every connector the same way and never
-asks which one it has. A connector package exports its connector, its options schema and nothing else. Vendor names,
-types, codes and versions stay inside the connector package; what leaves it is the unified model, the features data
-below, and diagnostics for the operator.
+asks which one it has. Vendor names, types, codes and versions stay inside the connector package; what leaves it is the
+unified model, the features data below, and diagnostics for the operator. A connector knows nothing of storages and
+transports.
 
 ## 1. Connector
 
-Each connector package exports one `Connector`, under the vendor's name, and the schema and type `Options`. The
-connector is a constant with no state. The application passes it to the functions of `@gimble/core` together with the
-options (architecture 3.1).
+Each connector package exports one class, under the vendor's name, and the type of its options. The application makes the
+object and passes it to `createCore` (architecture 3).
 
 ```ts
 // in @gimble/hubspot
-export const hubspot: Connector;
-export const Options = z
-  .object({
-    clientId: z.string().min(1),
-    clientSecret: z.string().min(1),
-    scopes: z.array(z.string()).readonly().optional(), // defaults to what the supported operations need
-    defaultVersion: z.enum(versionNames).optional(), // for new connections; defaults to the connector's own
-    timeoutMs: z.number().int().positive().optional(),
-  })
-  .readonly();
-// A connector whose vendor offers both OAuth and API keys makes clientId and clientSecret optional. Without them its
-// setup inputs ask for an API key, or for the customer's own OAuth app.
+export interface HubSpotOptions {
+  readonly clientId?: string; // with clientSecret: people can sign in through the browser
+  readonly clientSecret?: string;
+  readonly scopes?: readonly string[]; // defaults to what the supported operations need
+  readonly defaultVersion?: string; // for new connections; defaults to the connector's own
+  readonly limits?: readonly LimitRule[]; // in place of the connector's own, for a plan with other limits
+  readonly timeoutMs?: number; // how long one try of a request may take; 30 s when absent
+}
+export class HubSpot implements CrmConnector {
+  constructor(options?: HubSpotOptions);
+}
 ```
 
-```ts
-export interface Connector {
-  readonly manifest: ConnectorManifest;
-  // Checks the options with the connector's own schema and returns the parts built with them. Pure: no I/O and
-  // nothing kept. Throws UsageError on invalid options. Core calls it once per connect or setup call.
-  configure(options: JsonObject): ConfiguredConnector;
-}
+- The constructor checks the options with zod and throws `UsageError` when they are wrong. It sends nothing.
+- The options are what the operator of the application sets once: the client id and secret of its app at the CRM, and
+  settings. What differs per customer is a field of a sign-in method (section 3).
+- App credentials stay in memory. They are never stored and never logged.
 
-export interface ConfiguredConnector {
-  readonly setup: ConnectorSetup;
-  readonly auth: ConnectorAuth;
+```ts
+export interface CrmConnector extends ConnectorProfile {
+  readonly auth: ConnectorAuth; // section 3
   readonly versions: Readonly<Record<string, ConnectorVersion>>; // one adapter per supported version, by name
   readonly defaultVersion: string; // a key of `versions`
-  readonly changes?: ChangesHandler; // section 11; absent when the vendor cannot report changes
 }
 
 // One adapter. Everything that can differ between the vendor's API versions is in here (architecture 3.7).
@@ -80,26 +74,21 @@ vendor's side to the operator, so that a connector can return that error as it i
 gives every other error its reference when the call ends. A connector function that throws has a bug: core lets the
 error through.
 
-## 2. Manifest
+## 2. Profile and features
 
-Plain data, a zod schema in core. The testkit checks it against the handlers (section 8).
+The profile is plain data with a zod schema in core. `createCore` checks it. The testkit checks the features against the
+handlers (section 8).
 
 ```ts
-export const ConnectorManifest = z
-  .object({
-    id: ConnectorId,
-    displayName: z.string().min(1), // default label, for people
-    tenancy: z.enum(['one_per_grant', 'many_per_grant']),
-    // The ways to sign in that setup can run: the kinds of SetupPlan (section 3). A new one is added to both together.
-    grantTypes: z.array(z.enum(['authorization_code', 'api_key'])).readonly(),
-    pkce: z.boolean(),
-    refreshTokenRotation: z.enum(['every_refresh', 'periodic', 'none', 'unknown']),
-    // Hosts this connector may send credentials to. An entry is an exact host ("api.example.com") or a suffix
-    // starting with "*." ("*.example.com", which does not match "example.com" itself). https only.
-    allowedHosts: z.array(z.string().regex(hostPattern)).min(1).readonly(),
-    limits: z.array(LimitRule).readonly(),
-  })
-  .readonly();
+export const ConnectorProfile = z.object({
+  name: z.string().regex(/^[a-z][a-z0-9-]{1,39}$/), // what the application calls the connector by
+  displayName: z.string().min(1), // a label for people
+  // Hosts this connector may send credentials to. An entry is an exact host ("api.example.com") or a suffix
+  // starting with "*." ("*.example.com", which does not match "example.com" itself). https only.
+  allowedHosts: z.array(z.string().regex(hostPattern)).min(1).readonly(),
+  limits: z.array(LimitRule).readonly(), // architecture 4.3
+  timeoutMs: z.number().int().positive().optional(), // for requests that do not say; 30 s when absent
+});
 
 // What each object supports in one connector version: ObjectCapabilities (unified-model.md section 8) without
 // `operations`.
@@ -132,78 +121,73 @@ it. The one exception is a field listed as `writable: 'never'` given at its empt
 which core lets through, because a schema requires it; the handler writes nothing for it. The vendor limits and oddities
 that capabilities cannot express go in the connector's README, for operators.
 
-## 3. Setup and auth
-
-```ts
-export interface ConnectorSetup {
-  // What to ask the user before sign-in, for example an API key or a company domain. Pure. Empty when not needed.
-  inputs(): readonly InputField[];
-  // Check the answers and say how to sign in. Pure. Invalid answers return validation_failed with input keys as paths.
-  plan(values: Readonly<Record<string, string>>): Outcome<SetupPlan>;
-}
-export type SetupPlan =
-  | { readonly kind: 'authorization_code'; readonly attributes: Readonly<Record<string, string>> }
-  | { readonly kind: 'api_key'; readonly apiKey: string; readonly attributes: Readonly<Record<string, string>> };
-```
-
-Core runs the setup loop (architecture 3.5): it puts the plan in the saved setup, creates the state, redirects, calls
-`exchange` or `verifyApiKey`, and asks which account when there is more than one. `attributes` is the connector's own
-data. It goes from the plan to the auth calls and the saved credentials. The client only ever holds it inside an opaque
-saved value. When a customer brings their own OAuth app, its id and secret are setup inputs and travel in `attributes`.
+## 3. Sign-in
 
 ```ts
 export interface ConnectorAuth {
-  // Build the vendor's authorize URL. Pure; no I/O. Absent when grantTypes has no authorization_code.
-  authorizationUrl?(input: {
-    redirectUri: string;
-    state: string;
-    pkceChallenge?: string;
-    attributes: Readonly<Record<string, string>>; // from the setup plan
-  }): string;
+  // The ways to sign in. Each is there only when the CRM has it and the options of the connector allow it.
+  readonly oauth?: BrowserSignIn; // a person signs in to the CRM in the browser (three-legged OAuth)
+  readonly clientCredentials?: DirectSignIn; // the CRM knows the application by its own id and secret (two-legged OAuth)
+  readonly key?: DirectSignIn; // a key or a token that a person copies from the CRM
+  readonly certificate?: DirectSignIn; // the CRM knows the application by a certificate
 
-  // Exchange the callback's code for credentials and list the tenants the grant reaches.
-  exchange?(
-    ctx: AuthContext,
-    input: {
-      redirectUri: string;
-      callbackParams: Readonly<Record<string, string>>;
-      pkceVerifier?: string;
-      attributes: Readonly<Record<string, string>>; // from the setup plan
-    },
-  ): Promise<Outcome<{ credentials: Credentials; tenants: readonly TenantSummary[] }>>;
-
-  // Refresh. 'invalid_grant' (or the vendor's equivalent) returns error auth_required, which core treats as final.
-  // Returns what the vendor sent. Without a new refresh token in it, core keeps the old one.
+  // Returns auth_required when the grant is no longer valid ('invalid_grant' or the vendor's equivalent), which core
+  // treats as final. Without a new refresh token in the answer, core keeps the old one.
   refresh?(ctx: AuthContext, credentials: Credentials): Promise<Outcome<Credentials>>;
-
-  // Check an API key with one cheap vendor call and return the credentials to save. Absent without api_key.
-  verifyApiKey?(
-    ctx: AuthContext,
-    input: {
-      apiKey: string;
-      attributes: Readonly<Record<string, string>>;
-    },
-  ): Promise<Outcome<{ credentials: Credentials; tenants: readonly TenantSummary[] }>>;
-
   // How the credentials go on a request. Pure. Core calls it for every request with auth 'grant'.
-  // Most vendors: { headers: { authorization: 'Bearer ...' } }. Some API keys go in a header or a query parameter.
   apply(credentials: Credentials): {
     readonly headers?: Readonly<Record<string, string>>;
     readonly query?: Readonly<Record<string, string>>;
   };
-
-  // Revoke at the vendor where supported. Absent means the vendor has no revoke endpoint.
+  // Ends the sign-in at the vendor. Absent when the vendor has no way to do that.
   revoke?(ctx: AuthContext, credentials: Credentials): Promise<Outcome<void>>;
 }
+
+export interface BrowserSignIn {
+  readonly fields: readonly InputField[]; // what to ask before the sign-in; empty when nothing is needed
+  readonly pkce: boolean;
+  // Builds the address of the sign-in page. Pure.
+  authorizationUrl(input: {
+    returnUrl: string;
+    state: string;
+    pkceChallenge?: string;
+    values: Readonly<Record<string, string>>;
+  }): Outcome<string>;
+  // Exchanges the code for credentials.
+  exchange(
+    ctx: AuthContext,
+    input: {
+      returnUrl: string;
+      returned: Readonly<Record<string, string>>; // the query parameters the browser came back with
+      pkceVerifier?: string;
+      values: Readonly<Record<string, string>>;
+    },
+  ): Promise<Outcome<SignedIn>>;
+}
+
+export interface DirectSignIn {
+  readonly fields: readonly InputField[];
+  // Checks the answers with the CRM, with one cheap call, and gives the credentials to store.
+  signIn(ctx: AuthContext, values: Readonly<Record<string, string>>): Promise<Outcome<SignedIn>>;
+}
+
+// SignedIn = { credentials: Credentials; tenant: TenantSummary }, one account per sign-in (unified-model.md section 10)
 ```
 
-- PKCE verifier and challenge are generated by core (S256) when `manifest.pkce` is true.
-- Vendor-specific values needed for later calls (instance URL, API domain, data center, organization URL) are kept
-  in `credentials.attributes` or `tenant.attributes`. The connector defines and validates their shape with its own
-  zod schema; core treats them as an opaque string map.
+- A connector offers every way to sign in that its CRM has.
+- `fields` say what to ask a person. Core checks that required answers are there and that the answer to a `choice` is one
+  of its options, takes an empty answer as absent, and drops an answer to a field that is not there. The connector checks
+  the rest: an answer that is wrong returns `validation_failed` with the key of its field as the path. Credentials the
+  CRM refuses return `auth_required`.
+- Core makes `state` and, when `pkce` is true, the verifier and its challenge (S256). It finds the sign-in by `state`, so
+  the CRM must send it back as the query parameter `state`. The connector passes `state` and `returnUrl` on as they are.
+- When the browser comes back with the parameter `error`, core ends the sign-in and does not call `exchange`.
+- A connector turns what a person signs in with into credentials that need no refresh, or that last longer, when the CRM
+  has a way to do that. It happens inside `exchange`, and nobody outside the connector knows.
+- Values that later calls need (instance URL, API domain, data center) go in `credentials.attributes` or
+  `tenant.attributes`. The connector defines and checks their shape with its own zod schema. Core treats them as an
+  opaque string map.
 - `AuthContext` gives the connector `http` (section 6) without grant credentials, the clock, the logger and the signal.
-- When the browser comes back with the standard OAuth `error` parameter, core returns `permission_denied` and does not
-  call `exchange`.
 - A credential placed in a query parameter is removed from every URL core logs or puts in an error.
 
 ## 4. Object handlers
@@ -317,7 +301,7 @@ export interface CallContext {
 ```ts
 export interface HttpRequest {
   readonly method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-  readonly url: string; // absolute https URL; its host must match manifest.allowedHosts
+  readonly url: string; // absolute https URL; its host must match allowedHosts
   readonly headers?: Readonly<Record<string, string>>;
   readonly query?: Readonly<Record<string, string>>;
   readonly body?:
@@ -370,7 +354,7 @@ export interface HttpClient {
 export type Classifier = (response: HttpResponse) => Classification;
 ```
 
-- Before every send, core parses `url`, requires `https:`, and checks its host against `manifest.allowedHosts`. A
+- Before every send, core parses `url`, requires `https:`, and checks its host against `allowedHosts`. A
   miss returns `internal`, and nothing is sent.
 - `JsonValue` is the JSON value type of request bodies and connector options, defined in core's `contract/`, and
   `JsonObject` is a `JsonValue` that is an object. A self-referencing type alias for JSON is the one documented
@@ -416,30 +400,26 @@ export function pollJob<T extends object>(
 - The waits are the delays of the retry policy (architecture 4.2) without jitter: 500 ms, doubling, at most 30 s.
 - When the next wait would end more than 2 minutes after the first call, it returns `timeout`, retryable, whose
   message says the change may have been made.
-- When the handle closes during a wait, it returns `aborted`.
+- When the core stops during a wait, it returns `aborted`.
 
 ## 8. Connector checks
 
 The contract suite (section 9) fails a connector when any of these is true. They are faults in a connector's code, so
-they are found when it is tested and not looked for again on every `connect`:
+they are found when it is tested. `createCore` looks again only at the first two:
 
-- the manifest fails its schema;
+- the profile fails its schema;
 - `versions` is empty, or `defaultVersion` is not one of its keys;
 - an object has handlers but no entry in its version's `features`, or the reverse;
 - an object's `fields` features leave out a field of its unified schema or name one that does not exist;
 - an object has a `delete` handler but no `deletion`, or the reverse;
 - `searchFields` is non-empty without a `search` handler, or the reverse;
-- `grantTypes` has `authorization_code` without `authorizationUrl`, `exchange` and `refresh`, or `api_key` without
-  `verifyApiKey`;
-- a limit rule's `credentialKinds` names a kind that no grant type gives (`api_key` gives `api_key` credentials,
-  every other grant type `oauth`);
-- an `allowedHosts` entry is not a host name or a `*.` suffix;
+- `auth` has no way to sign in, or two fields of one method have the same key;
 - `optimisticConcurrency` is true for an object with no `update`.
 
 ## 9. Testkit contract suite
 
-`@gimble/core/testkit` exports `runConnectorContract({ connector, options, fixtures })`. A connector's test file calls it
-once. It makes the checks of section 8, then runs for every version of the connector and, for each declared operation,
+`@gimble/core/testkit` exports `runConnectorContract({ connector, fixtures })`. A connector's test file calls it
+once, with a connector whose options turn on every way to sign in. It makes the checks of section 8, then runs for every version of the connector and, for each declared operation,
 against the mock fetch:
 
 1. A success response from fixtures maps to a value that passes the unified read schema and the fixture's field
@@ -452,8 +432,8 @@ against the mock fetch:
 7. A record fixture with one custom field of every type the vendor has maps each to the right `CustomFieldValue`,
    and a write of each type sends the vendor's format back.
 8. A request to a host outside `allowedHosts` is refused and the mock fetch is never called.
-9. The generic client passes. It is one program in the testkit, written only against the setup steps and `Crm`. It is
-   handed a target and never looks inside it. It sets up a connection through the setup loop, reads `capabilities()`,
+9. The generic client passes. It is one program in the testkit, written only against `Core` and `Crm`. It
+   never looks inside the connector. It signs in, opens the connection, reads `capabilities()`,
    uses every operation and field listed, and checks that everything not listed returns `unsupported` without a
    request. It is the same code for every connector and version, and takes no connector-specific argument. The
    fixtures must give it something to use: the check fails, naming the version and object, for each listed operation
@@ -462,11 +442,11 @@ against the mock fetch:
 10. Nothing of the vendor reaches the client: for every fixture, no returned error contains the vendor's name, code or
     message from that fixture.
 11. Versions agree: the same record, given as a fixture in each version's format, has the same id and field keys.
-12. Changes (section 11): every received request of the changes fixture gives exactly its changes. With another secret
-    (proof `watch`), or without its headers or with a changed body (proof `app`), it returns `permission_denied`. For
-    proof `watch`, a body that cannot be read returns `response_invalid`, and starting and stopping a watch sends
-    exactly the requests of the fixture. The fixture shows a change of every object that `supports` lists, and no
-    other kind.
+
+Two more checks run once per version:
+
+- `sign_in`: every way to sign in has a fixture and gives a connection, and every sign-in fixture has its way to sign in.
+- `limits`: a limit rule's `credentialKinds` names only kinds of credentials that some sign-in fixture gives.
 
 `runConnectorContract` returns a promise of a report. It does not call a test framework itself, so the testkit depends
 on none. A connector's test asserts that the report has no failures, in whatever framework it uses. The testkit also
@@ -480,31 +460,31 @@ charged to a single test. Each entry:
 
 - A check with no fault gives one passing entry. A check with faults gives one failing entry per fault, with the version
   and object of the fault when it has them.
-- The check names are those of section 8 (`manifest`, `versions`, `features`, `fields`, `deletion`, `search`, `grants`,
-  `limits`, `concurrency`), then `fixtures`, then one name for each numbered check above: 1 `read`, 2 `errors`, 3 `pages`,
-  4 `request`, 5 `refresh`, 6 `rate_limit`, 7 `custom_fields`, 8 `hosts`, 9 `client`, 10 `vendor_leak`,
-  11 `agreement`, 12 `changes`.
+- The check names are those of section 8 (`profile`, `versions`, `features`, `fields`, `deletion`, `search`, `sign_in`,
+  `concurrency`), then `fixtures` and `limits`, then one name for each numbered check above: 1 `read`, 2 `errors`,
+  3 `pages`, 4 `request`, 5 `refresh`, 6 `rate_limit`, 7 `custom_fields`, 8 `hosts`, 9 `client`, 10 `vendor_leak`,
+  11 `agreement`.
 - `fixtures` fails for a fixture version the connector does not have, for fixtures of an object that has no handlers in
   that version, and for a call fixture whose operation has no handler.
 
 How the suite runs a call fixture, the way an application would:
 
-- Each call fixture runs on a new connection, opened through `startSetup` and `continueSetup` with the version's setup
-  fixture and then `connect`, and the call goes through the `Crm` the application would get. So core's checks of
-  input and output are part of every check.
+- Each call fixture runs on a new connection of a new core, made with a storage in memory and a mock transport. It signs in
+  with the first way that has a fixture, opens the connection with `connect`, and the call goes through the `Crm` the
+  application would get. So core's checks of input and output are part of every check.
 - The clock is a replay clock. Its time moves only when nothing else can run and no request is open: then the earliest
   `sleep` ends and the time moves to its end. So core's retries never wait, and a timeout never ends a request that a
   fixture is still answering.
-- The suite wraps the connector's `exchange`, `verifyApiKey` and `refresh`, its field handlers, the version's
-  `narrow` and its pipeline `list`, so each request they send is answered from their fixture: `<version>/setup.json`,
+- The suite wraps the connector's ways to sign in and `refresh`, its field handlers, the version's
+  `narrow` and its pipeline `list`, so each request they send is answered from their fixture: `<version>/sign-in/<method>.json`,
   `<version>/fields/<object>.json`, `<version>/settings.json`, `<version>/capabilities.json` or
   `<version>/pipeline/list.json`. Core reads pipelines before a deal write that names a pipeline or a stage, so the
   pipeline list fixture answers that read and the deal fixture holds only the deal's own requests. Every other request
   is answered from the call fixture being run. After the last response of a fixture, its last response is sent again, so
   core's retries of a retryable error get the same answer.
 - A request that no fixture answers fails the check that ran it, with a message that names the missing file.
-- The setup loop answers a redirect step with the fixture's `callbackParams` and the step's `state`, a form step with
-  an `account` field with the fixture's `account` (the first choice otherwise), and any other form step with `inputs`.
+- A sign-in gives the fixture's `values` to `create`. For `oauth`, the browser goes to the sign-in page and comes back
+  with the fixture's `returned` and the `state` of that page's address.
 - Check 1 passes when the call returns `ok`, and each fields fixture gives exactly its `definitions` through
   `crm.fields.list`. Each settings fixture runs the version's first call fixture with its handler replaced by one that
   reads the settings through the context core gave it and then stops the call; it passes when they are exactly the
@@ -520,7 +500,7 @@ How the suite runs a call fixture, the way an application would:
   checks the vendor format that write sends.
 - Check 8 runs the version's first call fixture with its handler replaced by one that sends to `outside.invalid`
   through the context core gave it. It passes when the call returns `internal` and nothing was sent.
-- Check 9 opens one more connection through the setup loop, with the version's setup, fields, settings and capabilities
+- Check 9 opens one more connection, with the version's sign-in, fields, settings and capabilities
   fixtures, and reads `capabilities()`, narrowed when the version narrows. It fails when that read fails, and when an
   operation the capabilities list on an object has no call fixture of that object and operation. It then calls every
   other operation the object has through `Crm`, one at a time, with fixed inputs that fit the operation and name no
@@ -532,8 +512,7 @@ How the suite runs a call fixture, the way an application would:
 Fixture layout per connector: `test/fixtures/<version>/<object>/<case>.json` for one call,
 `test/fixtures/<version>/fields/<object>.json` for the object's field definitions,
 `test/fixtures/<version>/settings.json` for the tenant settings, `test/fixtures/<version>/capabilities.json` for what
-`narrow` reads, `test/fixtures/<version>/setup.json` for the sign-in, and `test/fixtures/<version>/changes.json` for
-the changes. Every fixture names its source.
+`narrow` reads, and `test/fixtures/<version>/sign-in/<method>.json` for each way to sign in. Every fixture names its source.
 Fixtures written from a call made by hand to a sandbox are scrubbed (see AGENTS.md). One call's fixture:
 
 ```ts
@@ -559,14 +538,10 @@ Fixtures written from a call made by hand to a sandbox are scrubbed (see AGENTS.
   connector must return for those responses. A settings file has the same three, and `settings`: the expected
   `TenantSettings`. A capabilities file has the same three, and `capabilities`: the `Capabilities` that
   `crm.capabilities()` must give after `narrow` reads those responses; a version that narrows with requests needs one. A
-  setup file has `source` and `responses` as above, the answers to the setup form as `inputs?`, the parameters the
-  browser brings back from the vendor's sign-in page (without `state`) as `callbackParams?`, and the tenant id to choose
-  when the grant reaches several as `account?` (the first one otherwise). A changes file has `source`, `received`, and for
-  proof `watch` also `watch`: the `secret`, the `objectTypes`, and the `responses` and `requests` of starting and
-  stopping it, both empty for a connector that sends nothing and gives `steps`. `received` holds each request of the CRM with the time it arrives `at` and the `changes` it gives.
+  sign-in file has `source` and `responses` as above, the answers to the fields of the method as `values?`, and, for
+  `oauth`, the parameters the browser brings back (without `state`) as `returned?`.
 - The same `<case>` name under two versions is the same record in each version's format (check 11).
-- `loadFixtures(directory)` reads the tree into one value, `{ [version]: { calls, fields, settings?, capabilities?,
-setup?, changes? } }`, and checks each file with a zod schema. A file outside the layout, a file that is not JSON, and a file
+- `loadFixtures(directory)` reads the tree into one value, `{ [version]: { calls, fields, settings?, capabilities?, signIn } }`, and checks each file with a zod schema. A file outside the layout, a file that is not JSON, and a file
   that fails its schema are faults; if there is any, it throws a `UsageError` that lists every fault with its file and
   the place in the file. `runConnectorContract` takes that value and never reads files itself.
 
@@ -601,33 +576,3 @@ The generator:
   empty value, `done` or `taskStatus` of a task but never both, because only the CRM knows which statuses are done, a
   lost reason only with a lost stage, a call from a minute to less than a day long, and the
   outcome of a call only when it is outbound.
-
-## 11. Changes
-
-```ts
-type ChangesHandler = AppChanges | WatchChanges;
-
-interface AppChanges {
-  readonly proof: 'app'; // the CRM signs with a secret of the operator's app, which `configure` closes over
-  readonly supports: ChangeKinds; // the kinds of change, by object
-  read(request: IncomingRequest, input: { now: number }): Outcome<readonly VendorChange[]>;
-}
-interface WatchChanges {
-  readonly proof: 'watch'; // the CRM proves each request with the secret of one watch
-  readonly supports: ChangeKinds;
-  start(ctx: CallContext, input: { address; secret; objectTypes }): Promise<Outcome<{ endsAt?; steps?; attributes }>>;
-  stop(ctx: CallContext, input: { attributes }): Promise<Outcome<void>>;
-  read(request: IncomingRequest, input: { now: number; secret: string }): Outcome<readonly VendorChange[]>;
-}
-```
-
-- The handler belongs to the connector and not to a version, because a request arrives before a connection is known. Core
-  leaves out the objects the connection's version does not have.
-- `read` is pure: it sends nothing and never throws. It checks the proof first, with `sameSecret`, which compares in
-  constant time. `IncomingRequest` has header names in lower case and the body as text.
-- A connector whose proof is `app` always gives the `tenantId` of a change, equal to the one of its sign-in. One whose
-  proof is `watch` gives it when the request names an account, and core compares it.
-- `start` returns `steps` when only a person can set the changes up at the CRM, and then sends nothing.
-- `start` leaves nothing behind when it fails. `stop` returns `not_found` for a watch that is gone, which core counts as
-  stopped.
-- An event about something that has no unified object gives no change. It is not an error.

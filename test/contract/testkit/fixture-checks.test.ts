@@ -1,5 +1,5 @@
-import { FieldDefinition, type Issue, type ListQuery } from '@gimble/core';
-import { type CallContext, type Connector, type JsonObject, SignedIn } from '@gimble/core/connector';
+import { type CrmConnector, FieldDefinition, type Issue, type ListQuery } from '@gimble/core';
+import { type CallContext, SignedIn } from '@gimble/core/connector';
 import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
 import { type CheckName, runConnectorContract } from '../../../src/testkit/contract.js';
@@ -12,10 +12,11 @@ import {
   getFixture as get,
   httpConnector,
   httpFixtures,
+  keyFixture,
   listCompanies,
   narrowingConnector,
   request,
-  setup,
+  signIn,
   source,
 } from '../../testkit/http-connector.js';
 import { companies, failed } from '../../testkit/mock-connector.js';
@@ -39,8 +40,8 @@ const versionOf = (changes: Partial<VersionFixtures>): Fixtures => {
 };
 
 /** The failing entries of checks 1 and 2, as check and message. */
-async function faults(fixtures: Fixtures, connector: Connector = httpConnector()) {
-  const report = await runConnectorContract({ connector, options: {}, fixtures });
+async function faults(fixtures: Fixtures, connector: CrmConnector = httpConnector()) {
+  const report = await runConnectorContract({ connector, fixtures });
   return report
     .filter((entry) => (entry.check === 'read' || entry.check === 'errors') && !entry.passed)
     .map((entry) => [entry.check, entry.passed ? '' : entry.message]);
@@ -53,7 +54,7 @@ describe('checks read and errors', () => {
       fields: { company: { source, responses: [{ status: 200, body: [tierJson] }], definitions: [tier] } },
       settings: { source, responses: [{ status: 200, body: { timeZone: 'UTC' } }], settings: { timeZone: 'UTC' } },
     });
-    const report = await runConnectorContract({ connector: httpConnector(), options: {}, fixtures });
+    const report = await runConnectorContract({ connector: httpConnector(), fixtures });
     expect(report.filter(({ check }) => check === 'read' || check === 'errors')).toEqual([
       { check: 'read', passed: true },
       { check: 'errors', passed: true },
@@ -93,8 +94,8 @@ describe('checks read and errors', () => {
   });
 
   test('name the missing file when no fixture answers a request', async () => {
-    expect(await faults({ v1: { calls: { company: { get: get([company]) } }, fields: {} } })).toEqual([
-      ['read', 'Version "v1", company case "get": No fixture answers the requests for v1/setup.json.'],
+    expect(await faults(versionOf({ calls: { company: { get: get([company]) } }, fields: {}, signIn: {} }))).toEqual([
+      ['read', 'Version "v1", company case "get": No fixture answers the requests for v1/sign-in/oauth.json.'],
     ]);
     const definitions = async ({ fields }: CallContext) => {
       const read = await fields.definitions('company');
@@ -151,36 +152,30 @@ describe('checks read and errors', () => {
     );
   });
 
-  test('answer the requests of an API key check and of a token refresh from the setup fixture', async () => {
-    const keyed = { ...setup, responses: [{ status: 200, body: {} }] };
-    expect(await faults(versionOf({ setup: keyed }), apiKeyConnector())).toEqual([]);
+  test('answer the requests of an API key check and of a token refresh from the fixture of the sign-in', async () => {
+    expect(await faults(versionOf({ signIn: { key: keyFixture } }), apiKeyConnector())).toEqual([]);
     let refreshes = 0;
     const base = httpConnector();
-    const expiring: Connector = {
-      ...base,
-      configure: (options) => {
-        const configured = base.configure(options);
-        const { exchange, refresh } = configured.auth;
-        if (exchange === undefined || refresh === undefined) throw new Error('The mock signs in with OAuth.');
-        return {
-          ...configured,
-          auth: {
-            ...configured.auth,
-            exchange: async (ctx, input) => {
-              const signed = await exchange(ctx, input);
-              if (!signed.ok) return signed;
-              const credentials = { ...signed.value.credentials, accessTokenExpiresAt: '2025-01-01T00:00:00Z' };
-              return { ok: true, value: SignedIn.parse({ ...signed.value, credentials }) };
-            },
-            refresh: (ctx, credentials) => {
-              refreshes += 1;
-              return refresh(ctx, credentials);
-            },
-          },
-        };
+    const { oauth, refresh } = base.auth;
+    if (oauth === undefined || refresh === undefined) throw new Error('The mock signs in with OAuth.');
+    const auth: CrmConnector['auth'] = {
+      ...base.auth,
+      oauth: {
+        ...oauth,
+        exchange: async (ctx, input) => {
+          const signed = await oauth.exchange(ctx, input);
+          if (!signed.ok) return signed;
+          const credentials = { ...signed.value.credentials, accessTokenExpiresAt: '2025-01-01T00:00:00Z' };
+          return { ok: true, value: SignedIn.parse({ ...signed.value, credentials }) };
+        },
+      },
+      refresh: (ctx, credentials) => {
+        refreshes += 1;
+        return refresh(ctx, credentials);
       },
     };
-    expect(await faults(versionOf({ calls: { company: { get: get([company]) } } }), expiring)).toEqual([]);
+    const fixtures = versionOf({ calls: { company: { get: get([company]) } } });
+    expect(await faults(fixtures, { ...base, auth })).toEqual([]);
     // One refresh on each connection: the call fixture's, the fields fixture's, and the ones checks hosts and client
     // open.
     expect(refreshes).toBe(4);
@@ -217,14 +212,14 @@ const telling = (say: (body: string) => Readonly<{ message: string; issues?: rea
   });
 
 /** The failing entries of `checks`, as check and message. */
-async function faultsIn(checks: readonly CheckName[], fixtures: Fixtures, connector: Connector) {
-  const report = await runConnectorContract({ connector, options: {}, fixtures });
+async function faultsIn(checks: readonly CheckName[], fixtures: Fixtures, connector: CrmConnector) {
+  const report = await runConnectorContract({ connector, fixtures });
   return report.flatMap((entry) =>
     checks.includes(entry.check) && !entry.passed ? [[entry.check, entry.message]] : [],
   );
 }
 
-const laterFaults = (fixtures: Fixtures, connector: Connector) =>
+const laterFaults = (fixtures: Fixtures, connector: CrmConnector) =>
   faultsIn(['hosts', 'vendor_leak'], fixtures, connector);
 
 describe('checks hosts and vendor_leak', () => {
@@ -233,7 +228,7 @@ describe('checks hosts and vendor_leak', () => {
   const goneCase = (body: FixtureResponse = missing) => versionOf({ calls: { company: { gone: get([body], gone) } } });
 
   test('pass a connector whose requests stay on its hosts and whose errors say nothing of the CRM', async () => {
-    const report = await runConnectorContract({ connector: httpConnector(), options: {}, fixtures: goneCase() });
+    const report = await runConnectorContract({ connector: httpConnector(), fixtures: goneCase() });
     expect(report.filter(({ check }) => check === 'hosts' || check === 'vendor_leak')).toEqual([
       { check: 'hosts', passed: true },
       { check: 'vendor_leak', passed: true },
@@ -242,7 +237,7 @@ describe('checks hosts and vendor_leak', () => {
 
   test('fail hosts when a request to a host outside allowedHosts is sent', async () => {
     const open = httpConnector();
-    const wide = { ...open, manifest: { ...open.manifest, allowedHosts: ['api.example.com', 'outside.invalid'] } };
+    const wide = { ...open, allowedHosts: ['api.example.com', 'outside.invalid'] };
     expect(await laterFaults(goneCase(), wide)).toEqual([
       [
         'hosts',
@@ -342,7 +337,7 @@ describe('checks pages, request, refresh and rate_limit', () => {
       refused,
       limited: limited('7'),
     });
-    const report = await runConnectorContract({ connector: httpConnector(), options: {}, fixtures });
+    const report = await runConnectorContract({ connector: httpConnector(), fixtures });
     expect(report.filter(({ check }) => retryChecks.some((name) => name === check))).toEqual([
       { check: 'pages', passed: true },
       { check: 'request', passed: true },
@@ -421,10 +416,11 @@ describe('checks pages, request, refresh and rate_limit', () => {
 
   test('fail errors and pages when a request has no fixture to answer it', async () => {
     const pages = { ...list([page('c-1', 'p2'), page('c-2')]), expect: limitedTo };
-    const unsigned = { v1: { calls: { company: { pages } }, fields: {} } };
-    const lacking = 'Version "v1", company case "pages": No fixture answers the requests for v1/setup.json.';
+    const unsigned = versionOf({ calls: { company: { pages } }, fields: {}, signIn: {} });
+    const lacking = 'Version "v1", company case "pages": No fixture answers the requests for v1/sign-in/oauth.json.';
     const walking =
-      'Version "v1", company case "pages": walking all pages: No fixture answers the requests for ' + 'v1/setup.json.';
+      'Version "v1", company case "pages": walking all pages: No fixture answers the requests for ' +
+      'v1/sign-in/oauth.json.';
     expect(await faultsIn(['errors', 'pages'], unsigned, httpConnector())).toEqual([
       ['errors', lacking],
       ['pages', walking],
@@ -468,12 +464,8 @@ describe('checks pages, request, refresh and rate_limit', () => {
 
   test('fail refresh when a refused token is not refreshed and tried again', async () => {
     const stale = httpConnector();
-    const configure = (options: JsonObject) => {
-      const configured = stale.configure(options);
-      const { refresh, ...auth } = configured.auth;
-      return refresh === undefined ? configured : { ...configured, auth };
-    };
-    const noRefresh = { ...stale, configure };
+    const { refresh: _gone, ...auth } = stale.auth;
+    const noRefresh = { ...stale, auth };
     expect(await retryFaults(calls({ refused }), noRefresh)).toEqual([
       [
         'refresh',
@@ -484,7 +476,7 @@ describe('checks pages, request, refresh and rate_limit', () => {
   });
 
   test('skip refresh on a connection that signs in with an API key', async () => {
-    const keyed = { v1: { calls: { company: { refused } }, fields: {}, setup: { source, responses: [company] } } };
+    const keyed = versionOf({ calls: { company: { refused } }, fields: {}, signIn: { key: keyFixture } });
     expect(await retryFaults(keyed, apiKeyConnector())).toEqual([]);
   });
 
@@ -502,7 +494,7 @@ describe('checks pages, request, refresh and rate_limit', () => {
 
 describe('check client', () => {
   const clientFaults = async (fixtures: Fixtures) => {
-    const report = await runConnectorContract({ connector: httpConnector(), options: {}, fixtures });
+    const report = await runConnectorContract({ connector: httpConnector(), fixtures });
     return report.filter((entry) => entry.check === 'client' && !entry.passed);
   };
 
@@ -522,5 +514,42 @@ describe('check client', () => {
     const [fault] = await clientFaults(versionOf({ fields }));
     expect(fault).toMatchObject({ check: 'client', version: 'v1', passed: false });
     expect(fault?.passed === false ? fault.message : '').toMatch(/^Version "v1": capabilities\(\) returned not_found/);
+  });
+});
+
+describe('checks sign_in and limits', () => {
+  const signInFaults = (given: VersionFixtures['signIn'], connector: CrmConnector) =>
+    faultsIn(['sign_in', 'limits'], versionOf({ signIn: given }), connector);
+  const both = () => {
+    const base = httpConnector();
+    const { key } = apiKeyConnector().auth;
+    return { ...base, auth: { ...base.auth, ...(key && { key }) } };
+  };
+
+  test('pass a connector with two ways to sign in, each with its fixture', async () => {
+    expect(await signInFaults({ ...signIn, key: keyFixture }, both())).toEqual([]);
+  });
+
+  test('fail a way to sign in without a fixture, and a fixture without a way to sign in', async () => {
+    expect(await signInFaults(signIn, both())).toEqual([
+      ['sign_in', 'Version "v1": the way to sign in "key" has no fixture sign-in/key.json.'],
+    ]);
+    expect(await signInFaults({ ...signIn, key: keyFixture }, httpConnector())).toEqual([
+      ['sign_in', 'Version "v1": there is a fixture sign-in/key.json but no auth.key.'],
+    ]);
+  });
+
+  test('fail a sign-in that the CRM refuses in the fixture', async () => {
+    const refusedKey = { ...keyFixture, responses: [{ status: 401, body: {} }] };
+    const [fault] = await signInFaults({ ...signIn, key: refusedKey }, both());
+    expect(fault).toEqual(['sign_in', expect.stringContaining('The sign-in with key failed')]);
+  });
+
+  test('fail a limit rule for a kind of credentials that no sign-in gives', async () => {
+    const rule = { kind: 'rate', scope: 'grant', limit: 20, windowMs: 2000, credentialKinds: ['api_key'] } as const;
+    expect(await signInFaults(signIn, { ...httpConnector(), limits: [rule] })).toEqual([
+      ['limits', 'Version "v1": a limit rule is for api_key credentials, which no sign-in gives.'],
+    ]);
+    expect(await signInFaults({ ...signIn, key: keyFixture }, { ...both(), limits: [rule] })).toEqual([]);
   });
 });

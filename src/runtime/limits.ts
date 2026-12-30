@@ -1,3 +1,4 @@
+import type { CrmConnector } from '../contract/connector.js';
 import type { Limit } from '../contract/services.js';
 import type { ConnectionData, LimitRule } from '../model/connection.js';
 
@@ -14,8 +15,8 @@ function scopeId({ scope }: LimitRule, { tenant, authorizationId }: ConnectionDa
   }
 }
 
-function toLimit(rule: LimitRule, connection: ConnectionData): readonly Limit[] {
-  const owner = [connection.connectorId, rule.scope, scopeId(rule, connection), rule.operations ?? []];
+function toLimit({ name }: Pick<CrmConnector, 'name'>, rule: LimitRule, connection: ConnectionData): readonly Limit[] {
+  const owner = [name, rule.scope, scopeId(rule, connection), rule.operations ?? []];
   switch (rule.kind) {
     case 'rate': {
       const { limit, windowMs } = rule;
@@ -33,13 +34,13 @@ function toLimit(rule: LimitRule, connection: ConnectionData): readonly Limit[] 
 
 /** The limits that one request of this connection has to respect. */
 export function limitsFor(
-  rules: readonly LimitRule[],
+  connector: Pick<CrmConnector, 'name' | 'limits'>,
   connection: ConnectionData,
   operation: string,
 ): readonly Limit[] {
   const { kind } = connection.credentials;
-  return rules
+  return connector.limits
     .filter(({ operations }) => operations === undefined || operations.includes(operation))
     .filter(({ credentialKinds }) => credentialKinds === undefined || credentialKinds.includes(kind))
-    .flatMap((rule) => toLimit(rule, connection));
+    .flatMap((rule) => toLimit(connector, rule, connection));
 }

@@ -134,8 +134,8 @@ when one is approved (#14).
   scope. A callback passed to `then`, `catch`, `finally`, `addEventListener` or a timer runs later from the event loop
   and does not count; neither does a function that is returned or stored. Recursion across files is an import cycle.
 - A local rule `gimble/no-vendor-name`: a string or template in the source of core or a connector may not contain a
-  vendor's name, because such text can reach the client. Comments and identifiers may. `manifest.ts` and `setup.ts`
-  name the CRM on purpose and are left out. A message says "this CRM" instead.
+  vendor's name, because such text can reach the client. Comments and identifiers may. The files with the profile
+  and the ways to sign in name the CRM on purpose and are left out. A message says "this CRM" instead.
 - `no-restricted-imports`: core may not import any connector; nothing imports a package's inner paths, only its
   published entry points (`@gimble/core`, `@gimble/core/connector`, `@gimble/<name>`).
 - Tests differ in four rules: `max-lines-per-function` is off, `max-nested-callbacks` is 4, `require-await` is off
@@ -150,10 +150,10 @@ Layers:
 
 1. Unit tests next to each module's concern, in `test/unit/`. Pure functions with plain values; runtime parts with the
    mock fetch and the fake clock. Examples: decimal conversion, custom field checks, search normalizers, cursor
-   encoding, retry delay computation, limiter window math, refresh coordination with a mock `update`, each mapper with
+   encoding, retry delay computation, limiter window math, refresh coordination with a mock `update`, sign-in and upkeep with a storage in memory, each mapper with
    each fixture.
-2. Contract tests in `test/contract/`: core runtime with the testkit's fake connector; the testkit's checks, setup
-   loop on the real core runtime; the generator's 1000-seed sweep against the unified write schemas. Each real connector runs
+2. Contract tests in `test/contract/`: an application that uses `createCore` with the testkit's fake connector, a storage in memory
+   and a mock transport; the testkit's checks on the real core; the generator's 1000-seed sweep against the unified write schemas. Each real connector runs
    `runConnectorContract` with its fixtures in its own repository. A test that runs real pieces together, with no
    mock between them, is a contract test.
    Type tests in `test/types/` are compiled by `npm run lint`, never run: `model.ts` checks the inferred types of the
@@ -164,10 +164,12 @@ Layers:
    editors that follow a map find the TypeScript source), then `npm run check:packed`: each published package is
    packed as npm would publish it, the tarballs are installed into a new empty project, and every entry point in
    `exports` must load with `import` and with `require` and give the same export names both ways. The example
-   of the website's overview page runs in that project too, with the connector from npm. Then `npm run check:examples`: the three `examples/`
+   of the website's overview page runs in that project too, with mock packages for the database, the web framework and the
+   CRM (`test/real/packages/`). Then `npm run check:examples`: the three `examples/`
    projects import the built packages through their published entry
    points (strict TypeScript compile with library checks on, `node` ESM run, `node` CommonJS run).
-4. `@gimble/storage-postgres` also tests against a real PostgreSQL, in its own repository and in CI. That is no vendor.
+4. Each storage package runs `storageChecks` against a real database, and each transport package runs `transportChecks`
+   against its real web framework, in their own repositories and in CI. Those are no vendors.
 
 No test calls a CRM vendor, in any repository. Every vendor answer in a test is a mock, written from the vendor's
 documentation or from a call made by hand to a sandbox (`connector-contract.md` section 9, `source`). Such a call is made
@@ -176,25 +178,27 @@ only for what the documentation does not say, and its answer is written in the c
 Required cases for refresh coordination (core), each with a fake clock and a mock `update` that runs one at a time:
 
 - two concurrent calls on one `Crm` cause one vendor refresh;
-- two `Crm`s with the same saved connection and the same `update` cause one vendor refresh;
+- two `Crm`s of one connection with the same `update` cause one vendor refresh;
 - `update` throwing after the vendor issued a token returns `unavailable`, and the next call saves that token before it
   sends anything and without a second refresh;
 - `update` running `work` twice causes one vendor refresh;
-- a saved value with another `authorizationId` wins over the one in memory; a lower `revision` never does;
-- a version or limits changed by the operator during a refresh are still in the saved value afterwards;
+- stored credentials with another `authorizationId` win over the ones in memory; a lower `revision` never does;
 - `invalid_grant` returns `auth_required`, and later calls return it without a vendor call;
 - an API key grant never refreshes, and a `401` on it returns `auth_required`.
 
-Required cases for setup and handles (core):
+Required cases for sign-in and connections (core):
 
-- a form, redirect and account choice in sequence end in one saved connection;
-- an expired setup, and a `state` that belongs to another setup, are refused without a vendor call;
-- a saved value that was cut short or edited returns `validation_failed` and never throws;
-- signing in again to a different account is refused; to the same account it keeps the version and limits;
-- `crm.close()` during a data call returns `aborted`; during a refresh it waits until the new token is saved;
-- a closed `Crm` sends nothing, and a `Crm` opened after it starts with an empty field cache and limiter;
-- two `Crm`s that were given one limiter share its counts, and two that were not do not;
-- a saved connection from another connector is refused;
+- a sign-in in the browser ends with a connection that works; a key does so without a browser;
+- another user at the start or at the return, an expired sign-in, and a `state` core did not make end or refuse the
+  sign-in, and the code is not used;
+- a code is used once, also when the browser comes back twice at the same time;
+- the credentials from before work until the new sign-in is finished, and stay when it fails;
+- a stored secret that was cut short, changed, or moved to another record does not open;
+- an id that is not there, or belongs to another connector, throws `UsageError`;
+- when the CRM no longer accepts the credentials, the call and every later `connect` throw `CredentialsError` until
+  somebody signs in again;
+- `core.stop()` during a data call returns `aborted`; during a refresh it waits until the new token is stored;
+- one record is worked on by one process at a time, and by another one after the first process stopped;
 - two connections through one connector, with different versions, each use their own version.
 
 Required cases for fields (core):
@@ -202,7 +206,7 @@ Required cases for fields (core):
 - every `FieldType` value passes against a matching definition and fails against every other type;
 - an `enum` value with an inactive option passes on read and fails on write; an unknown option fails both;
 - a write naming an unknown key or a read-only field fails with the key in the issue path;
-- the field cache serves a second call without a connector call, expires after `fieldCacheTtlMs` on the fake clock,
+- the field cache serves a second call without a connector call, expires after 10 minutes on the fake clock,
   and is dropped after a vendor "unknown field" error;
 - a value that fails against cached definitions is checked once more against fresh ones: it passes when an admin added
   the field or option, and fails after exactly one reload when nothing changed;

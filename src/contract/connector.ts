@@ -1,11 +1,5 @@
 import { z } from 'zod';
-import {
-  type Attributes,
-  type Credentials,
-  LimitRule,
-  type SignedIn,
-  type TenantSummary,
-} from '../model/connection.js';
+import { type Credentials, LimitRule, type SignedIn, type TenantSummary } from '../model/connection.js';
 import { fieldDefinitionShape, withLimits } from '../model/fields.js';
 import {
   type DeletedRecord,
@@ -17,12 +11,10 @@ import {
   type SearchQuery,
 } from '../model/operations.js';
 import type { Lead, LeadConvert, LeadConvertResult, LeadCreate, LeadUpdate } from '../model/people.js';
-import { ConnectorId, CurrencyCode, type Instant, type RemoteId } from '../model/primitives.js';
-import type { InputField } from '../model/setup.js';
+import type { InputField } from '../model/input.js';
+import { CurrencyCode, type Instant, type RemoteId } from '../model/primitives.js';
 import type { DeleteOptions, UpdateOptions } from '../model/shared.js';
-import type { ChangesHandler } from './changes.js';
 import type { HttpClient } from './http.js';
-import type { JsonObject } from './json.js';
 import type { CreateOf, RecordOf, UnifiedField, UpdateOf } from './objects.js';
 import type { Outcome } from './outcome.js';
 import type { Clock, Logger } from './services.js';
@@ -30,26 +22,21 @@ import type { Clock, Logger } from './services.js';
 const hostPattern = /^(\*\.)?([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/;
 
 /** What is true of a connector in every version. */
-export const ConnectorManifest = z
-  .strictObject({
-    id: ConnectorId,
-    /** A label for people, for example in a list of systems to connect. */
-    displayName: z.string().min(1),
-    tenancy: z.enum(['one_per_grant', 'many_per_grant']),
-    /** The ways to sign in: the kinds of `SetupPlan`. */
-    grantTypes: z.array(z.enum(['authorization_code', 'api_key'])).readonly(),
-    /** Whether the sign-in uses PKCE. Gimble makes the verifier and the challenge (S256). */
-    pkce: z.boolean(),
-    refreshTokenRotation: z.enum(['every_refresh', 'periodic', 'none', 'unknown']),
-    /**
-     * The hosts that may receive credentials: exact names, or suffixes such as "*.example.com", which does not match
-     * "example.com" itself.
-     */
-    allowedHosts: z.array(z.string().regex(hostPattern)).min(1).readonly(),
-    limits: z.array(LimitRule).readonly(),
-  })
-  .readonly();
-export type ConnectorManifest = z.infer<typeof ConnectorManifest>;
+export const ConnectorProfile = z.object({
+  /** What the application calls the connector by, such as "example-crm". */
+  name: z.string().regex(/^[a-z][a-z0-9-]{1,39}$/),
+  /** A label for people, for example in a list of systems to connect. */
+  displayName: z.string().min(1),
+  /**
+   * The hosts that may receive credentials: exact names, or suffixes such as "*.example.com", which does not match
+   * "example.com" itself.
+   */
+  allowedHosts: z.array(z.string().regex(hostPattern)).min(1).readonly(),
+  limits: z.array(LimitRule).readonly(),
+  /** How long one try of a request may take, for requests that do not say. Absent or undefined means 30 seconds. */
+  timeoutMs: z.number().int().positive().optional(),
+});
+export type ConnectorProfile = Readonly<z.infer<typeof ConnectorProfile>>;
 
 /** What a connector declares for one unified field: its capability, before core narrows it for the tenant. */
 export const FieldFeature = FieldCapability.unwrap()
@@ -130,48 +117,71 @@ export interface CallContext extends FieldsContext {
   readonly fields: FieldCache;
 }
 
-/** How to sign in, as the answers of the user decide. `attributes` is for the connector itself. */
-export type SetupPlan =
-  | { readonly kind: 'authorization_code'; readonly attributes: Attributes }
-  | { readonly kind: 'api_key'; readonly apiKey: string; readonly attributes: Attributes };
-
-export interface ConnectorSetup {
-  /** What to ask the user before sign-in. Empty when nothing is needed. */
-  inputs: () => readonly InputField[];
-  /** Checks the answers. An answer that is wrong returns `validation_failed` with the input key as the path. */
-  plan: (values: Readonly<Record<string, string>>) => Outcome<SetupPlan>;
-}
+/** The answers of a person to the fields of a sign-in method, by key. Only the ones that were filled in. */
+export type Answers = Readonly<Record<string, string>>;
 
 export interface AuthorizationInput {
-  readonly redirectUri: string;
+  /** Where the CRM must send the browser back to. */
+  readonly returnUrl: string;
+  /** The CRM must send it back as the query parameter `state`. */
   readonly state: string;
+  /** Present when the method uses PKCE. The method of the challenge is S256. */
   readonly pkceChallenge?: string;
-  readonly attributes: Attributes;
+  readonly values: Answers;
 }
 
 export interface ExchangeInput {
-  readonly redirectUri: string;
+  /** The same as in the address of the sign-in page. */
+  readonly returnUrl: string;
   /** The query parameters the browser came back with. */
-  readonly callbackParams: Readonly<Record<string, string>>;
+  readonly returned: Readonly<Record<string, string>>;
   readonly pkceVerifier?: string;
-  readonly attributes: Attributes;
+  readonly values: Answers;
 }
 
-export interface ConnectorAuth {
-  /** Builds the address of the sign-in page. */
-  authorizationUrl?: (input: AuthorizationInput) => string;
+/** A sign-in in the browser, on a page of the CRM. */
+export interface BrowserSignIn {
+  /** What to ask before the sign-in. Empty when nothing is needed. */
+  readonly fields: readonly InputField[];
+  /** Whether it uses PKCE. Gimble makes the verifier and the challenge. */
+  readonly pkce: boolean;
+  /**
+   * Builds the address of the sign-in page. An answer that is wrong returns `validation_failed` with the key of its
+   * field as the path.
+   */
+  authorizationUrl: (input: AuthorizationInput) => Outcome<string>;
   /** Exchanges the code for credentials. */
-  exchange?: (ctx: AuthContext, input: ExchangeInput) => Promise<Outcome<SignedIn>>;
+  exchange: (ctx: AuthContext, input: ExchangeInput) => Promise<Outcome<SignedIn>>;
+}
+
+/** A sign-in with values that a person fills in, such as a key. No browser is needed. */
+export interface DirectSignIn {
+  readonly fields: readonly InputField[];
+  /**
+   * Checks the answers with the CRM. An answer that is wrong returns `validation_failed` with the key of its field as
+   * the path, and credentials the CRM refuses return `auth_required`.
+   */
+  signIn: (ctx: AuthContext, values: Answers) => Promise<Outcome<SignedIn>>;
+}
+
+/** The ways to sign in. Each is there only when the CRM has it and the options of the connector allow it. */
+export interface SignInMethods {
+  /** A person signs in to the CRM in the browser (three-legged OAuth). */
+  readonly oauth?: BrowserSignIn;
+  /** The CRM knows the application by its own id and secret (two-legged OAuth). */
+  readonly clientCredentials?: DirectSignIn;
+  /** A key or a token that a person copies from the CRM. */
+  readonly key?: DirectSignIn;
+  /** The CRM knows the application by a certificate. */
+  readonly certificate?: DirectSignIn;
+}
+
+export interface ConnectorAuth extends SignInMethods {
   /**
    * Returns `auth_required` when the grant is no longer valid. Gimble then stops using it. Credentials without a
-   * refresh token mean that the old one stays valid.
+   * refresh token mean that the old one stays valid. Absent when no credentials of this connector end.
    */
   refresh?: (ctx: AuthContext, credentials: Credentials) => Promise<Outcome<Credentials>>;
-  /** Checks an API key with one cheap request. */
-  verifyApiKey?: (
-    ctx: AuthContext,
-    input: { readonly apiKey: string; readonly attributes: Attributes },
-  ) => Promise<Outcome<SignedIn>>;
   /** How the credentials go on a request. */
   apply: (credentials: Credentials) => {
     readonly headers?: Readonly<Record<string, string>>;
@@ -231,20 +241,13 @@ export interface ConnectorVersion {
   narrow?: (ctx: CallContext, features: ObjectFeatures) => Promise<Outcome<ObjectFeatures>>;
 }
 
-/** A connector together with its options. */
-export interface ConfiguredConnector {
-  readonly setup: ConnectorSetup;
+/**
+ * The one interface between Gimble and a CRM. A connector package exports a class of this. It takes its own options,
+ * and throws `UsageError` when they are wrong. It knows nothing of storages and transports.
+ */
+export interface CrmConnector extends ConnectorProfile {
   readonly auth: ConnectorAuth;
   readonly versions: Readonly<Record<string, ConnectorVersion>>;
   /** The version of new connections. A key of `versions`. */
   readonly defaultVersion: string;
-  /** Absent when the vendor cannot tell the application about changes, or the options do not allow it. */
-  readonly changes?: ChangesHandler;
-}
-
-/** The one interface between Gimble and a vendor. */
-export interface Connector {
-  readonly manifest: ConnectorManifest;
-  /** Checks the options and builds the parts that need them. Throws `UsageError` when the options are wrong. */
-  configure: (options: JsonObject) => ConfiguredConnector;
 }

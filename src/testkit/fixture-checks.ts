@@ -1,16 +1,23 @@
 import { isDeepStrictEqual } from 'node:util';
-import { type Capabilities, type Crm, type CrmError, ObjectType } from '../index.js';
 import {
-  type Connector,
+  type AuthMethod,
+  type Capabilities,
+  type Crm,
+  type CrmConnector,
+  type CrmError,
+  ObjectType,
+} from '../index.js';
+import {
   type ConnectorAuth,
+  type Credentials,
   fail,
   type Failure,
-  type JsonObject,
   type JsonValue,
   type Outcome,
+  type SignedIn,
   type TenantSettings,
 } from '../connector.js';
-import { fixtureConnector, handlerOf, type Probe, withProbe } from './fixture-connector.js';
+import { fixtureConnector, handlerOf, type Probe, withParts, withProbe } from './fixture-connector.js';
 import { type Answer, fixtureNetwork, type Routes, type Sending } from './fixture-network.js';
 import {
   type CallRun,
@@ -29,9 +36,11 @@ import { openCrm } from './open-crm.js';
 import { repeatedPage } from './repeated-page.js';
 import { replayClock } from './replay-clock.js';
 import { type Ended, runAll, runCall } from './run-call.js';
+import { methodFor, signInProblems, type Tried } from './sign-in-checks.js';
 
 /** The checks that run the fixtures, in the order of the report. */
 export const fixtureChecks = [
+  'limits',
   'read',
   'errors',
   'pages',
@@ -44,7 +53,7 @@ export const fixtureChecks = [
   'vendor_leak',
   'agreement',
 ] as const;
-type FixtureCheck = (typeof fixtureChecks)[number];
+type FixtureCheck = (typeof fixtureChecks)[number] | 'sign_in';
 
 /** One fault a fixture check found. */
 export interface FixtureFault {
@@ -56,8 +65,7 @@ export interface FixtureFault {
 
 /** One version of a connector and its fixtures. */
 export interface VersionRun {
-  readonly connector: Connector;
-  readonly options: JsonObject;
+  readonly connector: CrmConnector;
   readonly version: string;
   readonly fixtures: VersionFixtures;
 }
@@ -81,7 +89,9 @@ function sharedRoutes({ version, fixtures }: VersionRun): Routes {
   const routes: Record<string, CallFixture['responses']> = {};
   const pipelines = fixtures.calls.pipeline?.['list'];
   if (pipelines !== undefined) routes[`${version}/pipeline/list.json`] = pipelines.responses;
-  if (fixtures.setup !== undefined) routes[`${version}/setup.json`] = fixtures.setup.responses;
+  for (const [method, { responses }] of Object.entries(fixtures.signIn)) {
+    routes[`${version}/sign-in/${method}.json`] = responses;
+  }
   if (fixtures.settings !== undefined) routes[`${version}/settings.json`] = fixtures.settings.responses;
   if (fixtures.capabilities !== undefined) routes[`${version}/capabilities.json`] = fixtures.capabilities.responses;
   for (const objectType of ObjectType.options) {
@@ -99,10 +109,14 @@ export function casesOf({ calls }: VersionFixtures): readonly Case[] {
 }
 
 /** What one session on a fresh connection gave: the outcome, or the reason it gave none. */
-type Session<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly message: string };
+type Session<T> =
+  | { readonly ok: true; readonly value: T; readonly credentials: Credentials | undefined }
+  | { readonly ok: false; readonly message: string };
 
 interface SessionInput<T> {
-  readonly connector: Connector;
+  readonly connector: CrmConnector;
+  /** The way to sign in. The first one that has a fixture when absent. */
+  readonly method?: AuthMethod;
   /** The file that answers requests the connector did not mark. */
   readonly fallback: string;
   readonly responses?: CallFixture['responses'] | Answer;
@@ -110,26 +124,36 @@ interface SessionInput<T> {
   readonly use: (crm: Crm, sent: () => readonly Sending[]) => Promise<T>;
 }
 
-/** Opens a connection the way an application does, uses it once, and closes it. */
-export async function session<T>(run: VersionRun, input: SessionInput<T>): Promise<Session<T>> {
-  const { connector, fallback, responses, use } = input;
-  const shared = sharedRoutes(run);
+/** The network that answers from the fixtures, and the clock that moves with it. */
+function replayed(shared: Routes, fallback: string, responses: SessionInput<never>['responses']) {
   const routes = responses === undefined ? shared : { ...shared, [fallback]: responses };
   const clock = replayClock(() => network.busy());
   const network = fixtureNetwork(routes, fallback, clock.now);
-  const { options, version, fixtures } = run;
-  const marked = fixtureConnector(connector, version);
-  const { setup } = fixtures;
-  const opened = await openCrm({ connector: marked, options, version, setup, fetch: network.fetch, clock });
+  return { network, clock };
+}
+
+/** Opens a connection the way an application does, uses it once, and closes it. */
+export async function session<T>(run: VersionRun, input: SessionInput<T>): Promise<Session<T>> {
+  const { connector, fallback, responses, use } = input;
+  const { version, fixtures } = run;
+  const { method = methodFor(connector, fixtures) } = input;
+  const { network, clock } = replayed(sharedRoutes(run), fallback, responses);
+  const gave: { credentials?: Credentials } = {};
+  const heard = ({ credentials }: SignedIn) => {
+    gave.credentials = credentials;
+  };
+  const marked = fixtureConnector(connector, { version, method, heard });
+  const signIn = fixtures.signIn[method];
+  const opened = await openCrm({ connector: marked, method, signIn, fetch: network.fetch, clock });
   const unanswered = () => {
     const files = network.missing();
     return files.length === 0 ? undefined : `No fixture answers the requests for ${files.join(', ')}.`;
   };
   if (!opened.ok) return { ok: false, message: unanswered() ?? opened.message };
   const value = await use(opened.crm, network.sent);
-  await opened.crm.close();
+  await opened.close();
   const message = unanswered();
-  return message === undefined ? { ok: true, value } : { ok: false, message };
+  return message === undefined ? { ok: true, value, credentials: gave.credentials } : { ok: false, message };
 }
 
 /** What is wrong with how a call ended, against what its fixture expects. */
@@ -144,7 +168,7 @@ function wrongEnd(expect: CallFixture['expect'], ended: Ended): string | undefin
 }
 
 /** Counts the refreshes of a connector. */
-function refreshCounter(connector: Connector) {
+function refreshCounter(connector: CrmConnector) {
   const state = { count: 0 };
   const count =
     (refresh: Refresh): Refresh =>
@@ -152,12 +176,10 @@ function refreshCounter(connector: Connector) {
       state.count += 1;
       return refresh(ctx, credentials);
     };
-  const configure = (options: JsonObject) => {
-    const configured = connector.configure(options);
-    const { auth } = configured;
-    return auth.refresh === undefined ? configured : { ...configured, auth: { ...auth, refresh: count(auth.refresh) } };
-  };
-  return { connector: { ...connector, configure }, state };
+  const { auth } = connector;
+  const { refresh } = auth;
+  const counted = refresh === undefined ? auth : { ...auth, refresh: count(refresh) };
+  return { connector: withParts(connector, { auth: counted }), state };
 }
 type Refresh = NonNullable<ConnectorAuth['refresh']>;
 
@@ -171,17 +193,21 @@ const faultOf =
     message: `${where(run.version, one)}: ${problem}`,
   });
 
+/** Whether a refused token can be renewed: the connector has a `refresh`, or got a refresh token that needs one. */
+const canRenew = ({ auth }: CrmConnector, credentials: Credentials | undefined) =>
+  credentials?.kind === 'oauth' && (auth.refresh !== undefined || credentials.refreshToken !== undefined);
+
 /** Checks 1 or 2, 4, 5, 6 and 10 on how a call fixture ran. */
-function callProblems(run: VersionRun, one: Case, done: CallRun): readonly FixtureFault[] {
+function callProblems(run: VersionRun, one: Case, done: CallRun & { credentials: Credentials | undefined }) {
   const { fixture } = one;
-  const oauth = run.fixtures.setup?.callbackParams !== undefined;
+  const refreshes = canRenew(run.connector, done.credentials);
   const found = [
     [fixture.expect.ok ? 'read' : 'errors', wrongEnd(fixture.expect, done.ended)],
     ['request', requestProblem(fixture, done)],
-    ['refresh', oauth ? refreshProblem(done) : undefined],
+    ['refresh', refreshes ? refreshProblem(done) : undefined],
     ['rate_limit', rateProblem(fixture, done)],
     ['custom_fields', customFieldsProblem(fixture, done)],
-    ['vendor_leak', leakProblem(fixture, done, run.connector.manifest.displayName)],
+    ['vendor_leak', leakProblem(fixture, done, run.connector.displayName)],
   ] as const;
   const fault = faultOf(run, one);
   return found.flatMap(([check, problem]) => (problem === undefined ? [] : [fault(check, problem)]));
@@ -224,7 +250,7 @@ async function callFaults(run: VersionRun, one: Case): Promise<CallResult> {
   const done = typeof ended === 'string' || !ended.ok ? undefined : ended;
   const records = done?.record === undefined ? [] : [{ objectType, name, record: done.record }];
   const returned = done === undefined ? [] : [{ objectType, value: done.value }];
-  return { faults: callProblems(run, one, ran.value), records, returned };
+  return { faults: callProblems(run, one, { ...ran.value, credentials: ran.credentials }), records, returned };
 }
 
 /** How walking every page ended, and the requests it sent for the case. */
@@ -410,7 +436,7 @@ function fieldProblems(
 }
 
 /**
- * Check 9: the generic client on a fresh connection, opened through the setup loop, and what `capabilities()` lists
+ * Check 9: the generic client on a fresh connection, opened with a sign-in, and what `capabilities()` lists
  * against `returned`, the values the call fixtures returned.
  */
 async function clientFaults(run: VersionRun, returned: readonly ReturnedValue[]): Promise<readonly FixtureFault[]> {
@@ -439,6 +465,20 @@ async function clientFaults(run: VersionRun, returned: readonly ReturnedValue[])
   }));
 }
 
+/** The checks `sign_in` and `limits`: every way to sign in gives a connection, one after another for each version. */
+async function signInFaults(run: VersionRun): Promise<readonly FixtureFault[]> {
+  const { version, connector, fixtures } = run;
+  const attempt = async (method: AuthMethod): Promise<Tried> => {
+    const fallback = `${version}/sign-in/${method}.json`;
+    const ran = await session(run, { connector, method, fallback, use: async () => Promise.resolve() });
+    if (!ran.ok) return { problem: ran.message };
+    const { credentials } = ran;
+    return credentials === undefined ? { problem: `${method} gave no credentials.` } : { kind: credentials.kind };
+  };
+  const found = await signInProblems(connector, fixtures, attempt);
+  return found.map(({ check, problem }) => ({ check, version, message: `Version "${version}": ${problem}` }));
+}
+
 /** The fixture checks on every fixture of one version. Check 9 waits for the call fixtures, whose values it reads. */
 export async function fixtureFaults(run: VersionRun): Promise<VersionResult> {
   const ranCalls = Promise.all(casesOf(run.fixtures).map((one) => callFaults(run, one)));
@@ -456,6 +496,7 @@ export async function fixtureFaults(run: VersionRun): Promise<VersionResult> {
       settingsFaults(run),
       capabilitiesFaults(run),
       hostsFaults(run),
+      signInFaults(run),
     ]),
   ]);
   const coverage = ObjectType.options.flatMap((objectType) => coverageFaults(run, objectType));

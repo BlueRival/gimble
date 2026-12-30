@@ -1,63 +1,50 @@
-import { expect, test, vi } from 'vitest';
+import { expect, test } from 'vitest';
 import { fail } from '../../../src/contract/outcome.js';
-import type { DiagnosticEvent, Hooks } from '../../../src/contract/services.js';
 import { createEnvironment } from '../../../src/runtime/environment.js';
 import { finishFailure } from '../../../src/runtime/report.js';
 import { fakeClock } from '@gimble/core/testkit';
+import { mockLogger } from '../../support/mock-logger.js';
 
-const origin = { connectorId: 'example-crm', version: 'v2' };
+const origin = { connector: 'example-crm', version: 'v2' };
 
-function setUp(hooks: Hooks = {}) {
-  const clock = fakeClock();
-  const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
-  return { env: createEnvironment({ clock, logger, hooks }), clock, logger };
+function setUp() {
+  const log = mockLogger();
+  return { env: createEnvironment({ clock: fakeClock(), logger: log.logger }), log };
 }
 
-test('the words of the CRM go to the hook only: not to the log, and not to the application', async () => {
-  const events: DiagnosticEvent[] = [];
-  const { env, logger } = setUp({ onDiagnostic: (event) => void events.push(event) });
+test('the words of the CRM go to the log with a reference, and the application gets only the reference', () => {
+  const { env, log } = setUp();
   const diagnostic = { code: 'E7', message: 'Jane Doe changed it' };
   const failure = { ...fail('conflict', 'It was changed.'), diagnostic };
-  const { error } = await finishFailure({ env, origin, operation: 'deal.update' }, failure);
-  expect(events).toMatchObject([{ vendorCode: 'E7', vendorMessage: 'Jane Doe changed it' }]);
-  expect(logger.warn.mock.calls).toMatchObject([['call_failed', { vendorCode: 'E7', reference: error.reference }]]);
-  // The reference is random base64url text, so only the whole message, which has spaces, is safe to look for.
-  expect(JSON.stringify(logger.warn.mock.calls)).not.toContain(diagnostic.message);
-  expect(error).toEqual({
-    ...fail('conflict', 'It was changed.').error,
-    operation: 'deal.update',
-    reference: error.reference,
-  });
+  const { error } = finishFailure({ env, origin, operation: 'deal.update' }, failure);
+  const { reference } = error;
+  expect(log.logged).toEqual([
+    {
+      level: 'warn',
+      event: 'call_failed',
+      fields: {
+        ...origin,
+        reference,
+        operation: 'deal.update',
+        errorCode: 'conflict',
+        vendorCode: 'E7',
+        vendorMessage: 'Jane Doe changed it',
+      },
+    },
+  ]);
+  expect(error).toEqual({ ...fail('conflict', 'It was changed.').error, operation: 'deal.update', reference });
 });
 
-test('what a connector adds to an error does not reach the application', async () => {
+test('what a connector adds to an error does not reach the application', () => {
   const { error: plain } = fail('conflict', 'It was changed.');
   const error = { ...plain, vendorCode: 'E7' };
-  const finished = await finishFailure({ env: setUp().env, origin, operation: 'deal.update' }, { ok: false, error });
+  const finished = finishFailure({ env: setUp().env, origin, operation: 'deal.update' }, { ok: false, error });
   expect(finished.error).toEqual({ ...plain, operation: 'deal.update', reference: finished.error.reference });
 });
 
-test('a bug is logged as an error, and an everyday answer for debugging only', async () => {
-  const { env, logger } = setUp();
-  await finishFailure({ env, origin, operation: 'deal.get' }, fail('internal', 'A bug.'));
-  await finishFailure({ env, origin, operation: 'deal.get' }, fail('not_found', 'It is not there.'));
-  expect(logger.error).toHaveBeenCalledOnce();
-  expect(logger.debug).toHaveBeenCalledOnce();
-  expect(logger.warn).not.toHaveBeenCalled();
-});
-
-test('a hook that throws is logged, and the call goes on', async () => {
-  const { env, logger } = setUp({ onDiagnostic: () => Promise.reject(new Error('broken')) });
-  const finished = await finishFailure({ env, origin, operation: 'deal.get' }, fail('not_found', 'It is not there.'));
-  expect(finished.error.code).toBe('not_found');
-  expect(logger.warn.mock.calls).toEqual([['hook_failed', { hook: 'onDiagnostic' }]]);
-});
-
-test('a hook that never ends is logged, and the call goes on', async () => {
-  const { env, clock, logger } = setUp({ onDiagnostic: () => new Promise(() => undefined) });
-  const finished = finishFailure({ env, origin, operation: 'deal.get' }, fail('not_found', 'It is not there.'));
-  await clock.whenSleeping(5000);
-  clock.advance(5000);
-  expect((await finished).error.code).toBe('not_found');
-  expect(logger.warn.mock.calls).toEqual([['hook_timed_out', { hook: 'onDiagnostic' }]]);
+test('a bug is logged as an error, and an everyday answer for debugging only', () => {
+  const { env, log } = setUp();
+  finishFailure({ env, origin, operation: 'deal.get' }, fail('internal', 'A bug.'));
+  finishFailure({ env, origin, operation: 'deal.get' }, fail('not_found', 'It is not there.'));
+  expect(log.logged.map(({ level }) => level)).toEqual(['error', 'debug']);
 });

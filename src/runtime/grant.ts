@@ -4,13 +4,20 @@ import { type ConnectionData, Credentials } from '../model/connection.js';
 import { bounded } from './bounded.js';
 import { describe, describeIssues } from './describe.js';
 import { parseInput } from './parse.js';
-import { openConnection, saveConnection } from './saved.js';
+
+/** One connection as it is stored. */
+export interface StoredConnection {
+  readonly connection: ConnectionData;
+  /** Whether the CRM no longer accepts the credentials. */
+  readonly ended: boolean;
+}
 
 /**
- * Runs `work` on the newest saved value of one connection, saves what it returns, and returns that. It must never run
- * twice at the same time for one connection, in any process.
+ * Runs `work` on what is stored for one connection, and stores what it gives. Giving back the same object stores
+ * nothing. It never runs twice at the same time for one connection, in any process. It does not run when the connection
+ * was deleted.
  */
-export type UpdateConnection = (work: (current: string) => Promise<string>) => Promise<string>;
+export type UpdateConnection = (work: (current: StoredConnection) => Promise<StoredConnection>) => Promise<void>;
 
 export interface GrantSettings {
   readonly clock: Clock;
@@ -20,27 +27,24 @@ export interface GrantSettings {
   readonly refresh?: ((credentials: Credentials, signal: AbortSignal) => Promise<Outcome<Credentials>>) | undefined;
 }
 
-/** Keeps the credentials of one handle valid. */
+/** Keeps the credentials of one open connection valid. */
 export interface Grant {
   /** Credentials that are valid now. */
   current: () => Promise<Outcome<Credentials>>;
   /** Credentials that take the place of ones the CRM has just refused. */
   renew: (refused: Credentials) => Promise<Outcome<Credentials>>;
-  /** Resolves when no refresh is running. */
-  settled: () => Promise<void>;
 }
 
 const skewMs = 120_000;
 const refreshTimeoutMs = 20_000;
 
 const signInAgain = fail('auth_required', 'The sign-in of this connection is no longer valid. Sign in again.');
+const deleted = fail('auth_required', 'This connection was deleted.');
 const otherAccount = fail(
   'validation_failed',
-  'The saved connection now belongs to another account. Close this handle and connect again.',
+  'This connection was signed in to another account. Open it again with connect().',
 );
-const updateSkipped = fail('unavailable', 'The update function did not run the work it was given.');
-
-const updateFailed = fail('unavailable', 'The update function failed, so the connection could not be saved.', {
+const updateFailed = fail('unavailable', 'The storage failed, so the connection could not be saved.', {
   retryable: true,
 });
 const refreshTimedOut = fail('timeout', 'The CRM did not answer in time when the sign-in was renewed.', {
@@ -53,8 +57,11 @@ function unreported({ error: { reference: _reported, ...error }, ...failure }: F
   return { ...failure, error };
 }
 
+const tokenOf = (credentials: Credentials) =>
+  credentials.kind === 'oauth' ? credentials.accessToken : credentials.apiKey;
+
 function isSame(credentials: Credentials, other: Credentials | undefined): boolean {
-  return credentials.kind === 'oauth' && other?.kind === 'oauth' && credentials.accessToken === other.accessToken;
+  return other !== undefined && credentials.kind === other.kind && tokenOf(credentials) === tokenOf(other);
 }
 
 /** The refresh token of `old`, which stays valid when the CRM sends no new one (RFC 6749 section 6). */
@@ -78,7 +85,7 @@ function complete(old: Credentials, issued: Credentials): Outcome<Credentials> {
 class GrantKeeper implements Grant {
   readonly #settings: GrantSettings;
   #held: ConnectionData;
-  /** Whether `#held` has credentials that the application has not saved yet. */
+  /** Whether `#held` has credentials that are not stored yet. */
   #unsaved = false;
   /** Set once the grant can never work again. */
   #ended: Failure | undefined;
@@ -93,14 +100,8 @@ class GrantKeeper implements Grant {
     return this.#obtain(undefined);
   }
 
-  async renew(refused: Credentials): Promise<Outcome<Credentials>> {
-    if (refused.kind === 'oauth') return this.#obtain(refused);
-    this.#ended ??= signInAgain;
-    return this.#ended;
-  }
-
-  async settled(): Promise<void> {
-    while (this.#running !== undefined) await this.#running;
+  renew(refused: Credentials): Promise<Outcome<Credentials>> {
+    return this.#obtain(refused);
   }
 
   async #obtain(refused: Credentials | undefined): Promise<Outcome<Credentials>> {
@@ -126,15 +127,15 @@ class GrantKeeper implements Grant {
     return Date.parse(credentials.accessTokenExpiresAt) - this.#settings.clock.now() > neededMs;
   }
 
-  /** Brings the credentials held here and the ones saved by the application together, with a refresh when needed. */
+  /** Brings the credentials held here and the stored ones together, with a refresh when needed. */
   async #synchronize(refused: Credentials | undefined): Promise<Outcome<Credentials>> {
-    // Set inside the update callback, which the application may also never call.
-    const result: { outcome: Outcome<Credentials>; saves: boolean } = { outcome: updateSkipped, saves: false };
+    // Set inside the update, which does not run its work for a connection that was deleted.
+    const result: { outcome: Outcome<Credentials>; saves: boolean } = { outcome: deleted, saves: false };
     try {
-      await this.#settings.update(async (saved) => {
-        const merged = await this.#merge(saved, refused);
+      await this.#settings.update(async (stored) => {
+        const merged = await this.#merge(stored, refused);
         result.outcome = merged.outcome;
-        result.saves = merged.next !== saved;
+        result.saves = merged.next !== stored;
         return merged.next;
       });
     } catch (error) {
@@ -144,24 +145,28 @@ class GrantKeeper implements Grant {
     return result.outcome;
   }
 
-  /** The work inside `update`: decides what to save. It gives back `saved` itself when there is nothing new. */
+  /** The work inside `update`: decides what to store. It gives back `stored` itself when there is nothing new. */
   async #merge(
-    saved: string,
+    stored: StoredConnection,
     refused: Credentials | undefined,
-  ): Promise<{ readonly outcome: Outcome<Credentials>; readonly next: string }> {
-    const opened = openConnection(saved, this.#held.connectorId);
-    if (!opened.ok) return { outcome: opened, next: saved };
-    const stored = opened.value;
-    if (stored.tenant.tenantId !== this.#held.tenant.tenantId) return { outcome: otherAccount, next: saved };
-    const isNewer = stored.authorizationId !== this.#held.authorizationId || stored.revision >= this.#held.revision;
-    if (isNewer) {
-      this.#held = stored;
-      this.#unsaved = false;
-    }
-    const outcome = this.#usable(refused) ? undefined : await this.#refresh();
+  ): Promise<{ readonly outcome: Outcome<Credentials>; readonly next: StoredConnection }> {
+    const { connection } = stored;
+    if (connection.tenant.tenantId !== this.#held.tenant.tenantId) return { outcome: otherAccount, next: stored };
+    this.#adopt(stored);
+    const failure = this.#ended ?? (this.#usable(refused) ? undefined : await this.#refresh());
     const { credentials, revision } = this.#held;
-    const next = this.#unsaved ? saveConnection({ ...stored, credentials, revision }) : saved;
-    return { outcome: outcome ?? { ok: true, value: credentials }, next };
+    const outcome: Outcome<Credentials> = failure ?? { ok: true, value: credentials };
+    if (this.#unsaved) return { outcome, next: { connection: { ...connection, credentials, revision }, ended: false } };
+    return { outcome, next: this.#ended === undefined || stored.ended ? stored : { connection, ended: true } };
+  }
+
+  /** Takes over what is stored, unless the credentials held here are newer. */
+  #adopt({ connection, ended }: StoredConnection): void {
+    const isNewer = connection.authorizationId !== this.#held.authorizationId;
+    if (!isNewer && connection.revision < this.#held.revision) return;
+    this.#held = connection;
+    this.#unsaved = false;
+    if (ended) this.#ended = signInAgain;
   }
 
   /** Gets new credentials from the CRM and holds them. Returns why not when that fails. */
@@ -180,12 +185,12 @@ class GrantKeeper implements Grant {
 
   async #ask(credentials: Credentials): Promise<Outcome<Credentials>> {
     const { refresh, clock } = this.#settings;
-    if (refresh === undefined) return signInAgain;
+    if (refresh === undefined || credentials.kind !== 'oauth') return signInAgain;
     try {
       const ended = await bounded(clock, { timeoutMs: refreshTimeoutMs }, (signal) => refresh(credentials, signal));
       return ended.kind === 'done' ? ended.value : refreshTimedOut;
     } catch (error) {
-      // Thrown on, it would reach the update function of the application as if its own work had failed.
+      // Thrown on, it would look as if the storage had failed.
       return { ...refreshBroke, diagnostic: { message: describe(error) } };
     }
   }

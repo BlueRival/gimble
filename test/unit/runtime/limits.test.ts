@@ -6,11 +6,11 @@ import { keyConnection, oauthConnection } from '../../samples/connections.js';
 const rate: LimitRule = { kind: 'rate', scope: 'tenant', limit: 100, windowMs: 10_000 };
 const search: LimitRule = { ...rate, operations: ['contact.search'], limit: 4 };
 const keys = (rules: readonly LimitRule[], connection = oauthConnection()) =>
-  limitsFor(rules, connection, 'contact.search').map(({ key }) => key);
+  limitsFor({ name: 'acme-crm', limits: rules }, connection, 'contact.search').map(({ key }) => key);
 
 test('a rule with operations counts only those, next to the rules for every request', () => {
   const limitsOf = (operation: string) =>
-    limitsFor([rate, search], oauthConnection(), operation).map(({ limit }) => limit);
+    limitsFor({ name: 'acme-crm', limits: [rate, search] }, oauthConnection(), operation).map(({ limit }) => limit);
 
   expect(limitsOf('contact.search')).toEqual([100, 4]);
   expect(limitsOf('contact.list')).toEqual([100]);
@@ -49,8 +49,14 @@ test('a rule with credential kinds counts only for connections that signed in wi
     { kind: 'concurrency', scope: 'tenant', limit: 5 },
   ];
   const limitsOf = (connection = oauthConnection()) =>
-    limitsFor(rules, connection, 'contact.list').map(({ limit }) => limit);
+    limitsFor({ name: 'acme-crm', limits: rules }, connection, 'contact.list').map(({ limit }) => limit);
 
   expect(limitsOf()).toEqual([80, 5]);
   expect(limitsOf(keyConnection())).toEqual([20, 5]);
+});
+
+test('two connectors count apart, also for the same account', () => {
+  const limitsOf = (name: string) => limitsFor({ name, limits: [rate] }, oauthConnection(), 'contact.list');
+
+  expect(limitsOf('acme-crm')[0]?.key).not.toBe(limitsOf('other-crm')[0]?.key);
 });

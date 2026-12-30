@@ -6,36 +6,9 @@ function isCalendarDate(text: string): boolean {
   return !Number.isNaN(milliseconds) && new Date(milliseconds).toISOString().startsWith(text);
 }
 
-/** The id of a connector, such as the one a connector package declares in its manifest. */
-export const ConnectorId = z
-  .string()
-  .regex(/^[a-z][a-z0-9-]{1,39}$/)
-  .brand<'ConnectorId'>();
-export type ConnectorId = z.infer<typeof ConnectorId>;
-
-/** The id of one setup. It is also the `state` of the sign-in redirect. */
-export const SetupId = z.string().min(22).max(128).brand<'SetupId'>();
-export type SetupId = z.infer<typeof SetupId>;
-
 /** A random id, new at each sign-in. */
 export const AuthorizationId = z.string().min(22).max(128).brand<'AuthorizationId'>();
 export type AuthorizationId = z.infer<typeof AuthorizationId>;
-
-/** An opaque value that holds a connection and its credentials. The application stores it as a secret. */
-export const SavedConnection = z.string().min(1).brand<'SavedConnection'>();
-export type SavedConnection = z.infer<typeof SavedConnection>;
-
-/** An opaque value that holds an unfinished setup. The application stores it as a secret until setup ends. */
-export const SavedSetup = z.string().min(1).brand<'SavedSetup'>();
-export type SavedSetup = z.infer<typeof SavedSetup>;
-
-/** The id of one watch. It is in the address that the CRM calls. */
-export const WatchId = z.string().min(22).max(128).brand<'WatchId'>();
-export type WatchId = z.infer<typeof WatchId>;
-
-/** An opaque value that holds a watch and its secret. The application stores it as a secret, by the id of the watch. */
-export const SavedWatch = z.string().min(1).brand<'SavedWatch'>();
-export type SavedWatch = z.infer<typeof SavedWatch>;
 
 /** The id of one customer account in a CRM. */
 export const TenantId = z.string().min(1).max(256).brand<'TenantId'>();

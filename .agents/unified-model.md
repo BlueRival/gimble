@@ -32,15 +32,7 @@ the design: field names, types, enums and rules are decided. The schemas are bui
 ## 2. Primitives (`model/primitives.ts`)
 
 ```ts
-export const ConnectorId = z
-  .string()
-  .regex(/^[a-z][a-z0-9-]{1,39}$/)
-  .brand<'ConnectorId'>();
-export const SetupId = z.string().min(22).max(128).brand<'SetupId'>();
-
 export const AuthorizationId = z.string().min(22).max(128).brand<'AuthorizationId'>();
-export const SavedConnection = z.string().min(1).brand<'SavedConnection'>(); // opaque; section 10.2
-export const SavedSetup = z.string().min(1).brand<'SavedSetup'>(); // opaque; section 10.2
 export const TenantId = z.string().min(1).max(256).brand<'TenantId'>();
 export const RemoteId = z.string().min(1).max(256).brand<'RemoteId'>();
 export const FieldKey = z.string().min(1).max(256).brand<'FieldKey'>();
@@ -683,22 +675,6 @@ export const ObjectCapabilities = z
 export const Capabilities = z
   .object({
     objects: z.partialRecord(ObjectType, ObjectCapabilities).readonly(),
-    changes: ChangeKinds.optional(), // what `changes.watch` can report; absent when there is nothing
-  })
-  .readonly();
-
-export const ChangeKind = z.enum(['created', 'updated', 'deleted', 'restored', 'merged']);
-export const ChangeKinds = z.partialRecord(ObjectType, z.array(ChangeKind).min(1).readonly()).readonly();
-
-// One record that changed at the CRM (architecture section 9). It never holds the record's data.
-export const RecordChange = z
-  .object({
-    tenantId: TenantId,
-    objectType: ObjectType,
-    id: RemoteId,
-    change: ChangeKind,
-    mergedInto: RemoteId.optional(), // present when `change` is merged, and only then
-    at: Instant.optional(), // absent when the CRM does not say
   })
   .readonly();
 ```
@@ -726,7 +702,7 @@ export const RecordChange = z
 export const ErrorCode = z.enum([
   'validation_failed', // the caller's input does not match the unified schema or the tenant's fields
   'unsupported', // this connection does not offer this operation or field (capabilities say so)
-  'auth_required', // the user must sign in again (architecture 3.4)
+  'auth_required', // the CRM no longer accepts the credentials; a call on a Crm throws CredentialsError for it
   'permission_denied', // authorized, but the user's role, profile or the granted scopes do not allow it
   'plan_restricted', // the vendor edition or plan does not allow it (for example no API access)
   'not_found',
@@ -735,9 +711,9 @@ export const ErrorCode = z.enum([
   'rejected', // the CRM refused the write for a business rule (validation rule, locked record)
   'rate_limited', // short-term limit; retryAfterMs when known
   'quota_exhausted', // daily or monthly quota; retryAfterMs when known
-  'unavailable', // CRM outage, 5xx, network failure, or the application's update function failed
+  'unavailable', // CRM outage, 5xx, network failure, or the storage failed
   'timeout',
-  'aborted', // the caller's abort signal fired, or the handle was closed
+  'aborted', // the core was stopped
   'response_invalid', // the CRM's response could not be understood
   'internal', // a bug in Gimble or a connector
 ]);
@@ -748,8 +724,8 @@ export const CrmError = z
     message: z.string().min(1), // plain sentence for the host developer
     retryable: z.boolean(),
     retryAfterMs: z.number().int().nonnegative().optional(),
-    reference: z.string().min(1), // random id; finds the matching operator diagnostic
-    connectionId: z.string().optional(), // the application's own id, as passed to connect
+    reference: z.string().min(1), // random id; the log has the details under it
+    connectionId: z.string().optional(), // the id that create gave
     operation: z.string().optional(), // e.g. "deal.create"
     issues: z
       .array(z.object({ path: z.string(), message: z.string() }).readonly())
@@ -762,15 +738,14 @@ export const CrmError = z
 ```
 
 - `message` and `issues` never contain the vendor's name, codes or text. Paths in `issues` name unified fields, field
-  keys or setup inputs. A vendor rule that points at a field is reported as that field's path.
+  keys or the fields of a sign-in method. A vendor rule that points at a field is reported as that field's path.
 
 `Result<T>` is defined in `architecture.md` section 7. Helpers `ok(value)` and `err(error)` live in `model/result.ts`.
 
-## 10. Setup steps and saved values
-
-### 10.1 Setup steps (client view)
+## 10. Sign-in and stored connections
 
 ```ts
+// One value to ask a person for before a sign-in.
 export const InputField = z
   .object({
     key: z.string().min(1),
@@ -785,30 +760,13 @@ export const InputField = z
       .optional(),
   })
   .readonly();
-
-export const SetupStep = z.discriminatedUnion('kind', [
-  z
-    .object({
-      kind: z.literal('form'),
-      setupId: SetupId,
-      setup: SavedSetup,
-      fields: z.array(InputField).readonly(),
-    })
-    .readonly(),
-  z.object({ kind: z.literal('redirect'), setupId: SetupId, setup: SavedSetup, url: z.string() }).readonly(),
-  z.object({ kind: z.literal('ready'), connection: SavedConnection }).readonly(),
-]);
 ```
 
 - Labels and help are text for a person, and may name the vendor's own screens ("your company domain"). Programs use
   only `key`, `type`, `required` and `options`.
-- A `secret` input is never logged, put in an error or returned in readable form. It may be inside `setup` and
-  `connection`, which the application keeps as secrets.
+- The answer to a `secret` field is never logged, put in an error or given back.
 
-### 10.2 What is inside a saved value (core only)
-
-`SavedConnection` is base64url of the JSON of `ConnectionData`, and `SavedSetup` the same of `SetupData`. Neither schema
-is exported. The application gets the strings, and the operator can read a `ConnectionSummary`.
+What follows is what core stores of a connection. Only core and the connector see it.
 
 ```ts
 export const Credentials = z.discriminatedUnion('kind', [
@@ -865,62 +823,21 @@ export const LimitRule = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('daily_quota'), ...LimitScope, limit: z.number().int().positive() }),
 ]);
 
+// What a sign-in of a connector gives.
+export const SignedIn = z.object({ credentials: Credentials, tenant: TenantSummary }).readonly();
+
 export const ConnectionData = z
   .object({
-    format: z.literal(1),
-    connectorId: ConnectorId, // must match the connector passed in; a mismatch is refused
-    connectorVersion: z.string().min(1), // architecture 3.7
     tenant: TenantSummary,
-    limitsOverride: z.array(LimitRule).readonly().optional(),
     authorizationId: AuthorizationId, // random; new at each sign-in
     revision: z.number().int().nonnegative(), // plus one at each refresh
     credentials: Credentials,
   })
   .readonly();
-
-export const ConnectionSummary = z
-  .object({
-    connectorId: ConnectorId,
-    connectorVersion: z.string().min(1),
-    tenantId: TenantId,
-    tenantName: z.string().optional(),
-    limits: z.array(LimitRule).readonly(), // the override, or the connector's own
-  })
-  .readonly();
-
-export const SetupData = z
-  .object({
-    format: z.literal(1),
-    connectorId: ConnectorId, // as in ConnectionData
-    setupId: SetupId,
-    returnUrl: z.string(),
-    restarts: z
-      .object({
-        // set when startSetup is given a connection
-        tenantId: TenantId,
-        connectorVersion: z.string().min(1),
-        limitsOverride: z.array(LimitRule).readonly().optional(),
-      })
-      .readonly()
-      .optional(),
-    waitingFor: z.enum(['inputs', 'return', 'account']),
-    attributes: z.record(z.string(), z.string()).readonly(), // from the connector's setup plan; may hold secrets
-    pkceVerifier: z.string().optional(),
-    signedIn: z
-      .object({
-        // while the user chooses an account
-        credentials: Credentials,
-        tenants: z.array(TenantSummary).readonly(),
-      })
-      .readonly()
-      .optional(),
-    expiresAt: Instant,
-  })
-  .readonly();
 ```
 
 - Every URL the connector builds from `attributes` is checked against the connector's `allowedHosts`
-  (`connector-contract.md`), so a saved value that was tampered with cannot send a token to another host.
+  (`connector-contract.md`), so a changed value cannot send a token to another host.
 
 ## 11. What is not in version 1
 

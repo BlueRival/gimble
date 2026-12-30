@@ -1,11 +1,13 @@
 // Compiled, never run: it fails the type check when two parts of the connector contract stop agreeing.
-import type { ConnectorManifest, ObjectFeatures, SetupPlan } from '../../src/connector.js';
+import type { ObjectFeatures } from '../../src/connector.js';
+import type { AuthMethod } from '../../src/index.js';
+import type { SignInMethods } from '../../src/contract/connector.js';
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type Assert<T extends true> = T;
 
-/** A manifest can declare exactly the ways to sign in that setup can run. */
-export type GrantsMatchPlans = Assert<Equal<ConnectorManifest['grantTypes'][number], SetupPlan['kind']>>;
+/** A connector can offer exactly the ways to sign in that an application can use. */
+export type MethodsMatch = Assert<Equal<keyof SignInMethods, AuthMethod>>;
 
 const field = { readable: true, writable: 'always', requiredOnCreate: false, clearable: true } as const;
 const note = {

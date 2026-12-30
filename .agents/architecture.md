@@ -2,16 +2,16 @@
 
 ## 1. Packages
 
-One package, `@gimble/core`, at the root of this repository. Each connector is a package in a repository of its own (`connectors.md`), and so are the
-packages around `createServer` (section 10): `@gimble/express` in https://github.com/BlueRival/gimble-express and
-`@gimble/storage-postgres` in https://github.com/BlueRival/gimble-storage-postgres.
+One package, `@gimble/core`, at the root of this repository. It connects three kinds of packages, each in a repository of
+its own: CRM connectors (`connectors.md`), transports (one for each web framework) and storages (one for each database).
 
-| Package        | Folder     | Contents                                                                                                                                                                                           |
-| -------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@gimble/core` | `src/`     | Unified model (schemas and types), runtime (setup, connections, auth coordination, HTTP, limits, retries, pagination), field metadata and custom field conversion. Runtime dependency: `zod` only. |
-| `gimble`       | `pointer/` | No code. Passes on everything `@gimble/core` exports, at the same version. `scripts/make-pointer.mjs` makes its `package.json` from the root one.                                                  |
+| Package        | Folder     | Contents                                                                                                                                                                                    |
+| -------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@gimble/core` | `src/`     | `createCore`, the three contracts, the unified model (schemas and types), the runtime (HTTP, limits, retries, pagination, token refresh) and custom fields. Runtime dependency: `zod` only. |
+| `gimble`       | `pointer/` | No code. Passes on everything `@gimble/core` exports, at the same version. `scripts/make-pointer.mjs` makes its `package.json` from the root one.                                           |
 
-Connectors depend on `@gimble/core` as a peer dependency, so a host has one copy of core and of zod.
+Connectors, transports and storages depend on `@gimble/core` as a peer dependency, so a host has one copy of core and of
+zod.
 
 Every package with code is published in the `@gimble` npm scope, which the npm organization `gimble` owns. The unscoped
 name `gimble` points to `@gimble/core`: both are released together, and `gimble` depends on that same version. So an
@@ -26,258 +26,227 @@ Lower layers never import higher ones.
 
 1. `model/`: zod schemas and inferred types of the unified model, primitives (ids, money, decimals, dates), the
    error model, the result type. No I/O. Pure.
-2. `contract/`: the connector interface, manifest schema, auth interfaces, request and response types connectors
+2. `contract/`: the interfaces of a connector, a transport and a storage, and the request and response types connectors
    use. Types and schemas only.
 3. `fields/`: pure functions for field definitions and custom field values: checking values against definitions,
    normalizing search keys (section 6). No I/O.
-4. `runtime/`: HTTP client, retry policy, limiter, clock, ids, logger, sealing and opening saved values, grant
-   refresh coordination, the setup loop, the `Crm` factory, pagination, field definition cache.
-5. `index.ts`: the public API. The functions of section 3.1 and the exported types and schemas. `connector.ts` is the
-   public API for the author of a connector.
-6. `testkit/` and `testkit.ts`: mock fetch, fake clock, fixture loader, contract suite and test data generator, published as
-   `@gimble/core/testkit` so that anyone can build and check a connector. It imports only `index.ts` and `connector.ts`, as a
-   connector's own test would, and nothing else in core imports it. Lint checks both.
+4. `runtime/`: one open connection. HTTP client, retry policy, limiter, clock, ids, logger, token refresh, the `Crm`,
+   pagination, field definition cache. It knows nothing of storages and transports.
+5. `core/`: `createCore`. Sign-in, encryption, stored connections, upkeep, start and stop. The only layer that uses all
+   three contracts.
+6. `index.ts`: the public API: `createCore`, the two error classes, and the exported types and schemas. `connector.ts` is
+   the public API for the author of a connector.
+7. `testkit/` and `testkit.ts`: mock fetch, fake clock, fixture loader, contract suite, the checks of transports and
+   storages, and the test data generator, published as `@gimble/core/testkit` so that anyone can build and check a
+   package. It imports `index.ts`, `connector.ts` and `assemble`, which is `createCore` with a clock and a network that
+   a test chooses. Nothing else in core imports the testkit. Lint checks both.
 
-## 3. Runtime objects
+## 3. The core
 
 The rule everything in this section serves: for any correctly written client of the unified interface, the connector
 behind a connection can be swapped and the client still works 100% with whatever the new one supports, with no
 change to its code.
 
-The library is code only. It has no data of its own:
-
-- Nothing is kept at module level, and importing a package does nothing. There is no library object to create first.
-  State lives in memory in a `Crm`, or in an object the application created and passed in, such as a limiter.
-- The library never reads or writes a database, file or environment variable. Only the server of section 10 has
-  an interface for a database, which the application implements or takes from a package. The
-  application passes in everything a handle needs, and receives everything worth keeping as a return value or through
-  the `update` function it passed in.
-- Outside section 10, the library has no ids for the application's customers or connections and no list of either. Which customer may use
-  which connection is the application's own data and its own check.
-
-There are two audiences, with separate interfaces:
-
-- The operator's part of the application chooses the connector and its options, and uses `inspect`, `change`, the
-  limiter, the logger and the hooks. Only here may a vendor, a connector option or an API version be named.
-- The client side is all other application code. It sees setup steps, saved values it treats as opaque, and a `Client`
-  (section 3.6). Nothing there names or reveals the vendor, except the labels people read.
-
-### 3.1 Functions
-
-`@gimble/core` exports plain functions by name. A function is named for what it does, never for the library. A consumer
-imports the package as a namespace, or renames the import.
-
 ```ts
-import * as gimble from '@gimble/core';
-import { hubspot } from '@gimble/hubspot';
-import { salesforce } from '@gimble/salesforce';
-
-// The application's own table. The library never sees the keys.
-const targets: Readonly<Record<string, gimble.Target>> = {
-  hubspot: { connector: hubspot, options: { clientId, clientSecret } },
-  salesforce: { connector: salesforce, options: { clientId, clientSecret } },
-  'salesforce-sandbox': { connector: salesforce, options: { clientId, clientSecret, loginHost } },
-};
-
-const opened = await gimble.connect({ ...target, connection: saved, update });
+const core = createCore({
+  encryptionKey: process.env.GIMBLE_KEY,
+  storage: new PostgresStorage({ url: process.env.DATABASE_URL }),
+  transport: new ExpressTransport({
+    app,
+    publicUrl: 'https://app.example.com/api/crm',
+    subpath: null,
+    userId: (request) => request.session.userId,
+  }),
+  connectors: [new HubSpot({ clientId, clientSecret }), new Freshsales()],
+});
+await core.start();
 ```
 
-```ts
-interface Target {
-  readonly connector: Connector; // connector-contract.md section 1
-  readonly options: JsonObject; // plain data; the connector checks it
-}
-interface Runtime {
-  // every part is optional
-  readonly fetch?: typeof globalThis.fetch; // defaults to globalThis.fetch
-  readonly clock?: Clock; // defaults to the system clock
-  readonly logger?: Logger; // defaults to no output
-  readonly hooks?: Hooks; // onRequest, onDiagnostic (section 8)
-}
-interface ConnectInput extends Target, Runtime {
-  readonly connection: string; // a SavedConnection
-  readonly update: UpdateConnection; // section 3.3
-  readonly connectionId?: string; // the application's own id; only repeated in errors and logs
-  readonly limiter?: Limiter; // defaults to one of its own (section 4.3)
-  readonly fieldCacheTtlMs?: number; // default 600000 (section 6.1)
-}
+- The application makes the storage, the transport and the connectors, each with its own options, and passes in the
+  objects. Core only needs that each has the interface of its contract. It never makes one and never sees its options.
+- Importing a package does nothing, nothing is kept at module level, and no environment variable is read. Two cores in
+  one process are independent.
+- Core has no users, tenants, groups or permissions, and no list of connections. It gives an id for each connection.
+  Which customer may use which id is the application's own data and its own check.
+- `connectors` holds the vendor names. All other application code sees ids and a `Crm` (section 3.6), which looks the
+  same for every CRM.
 
-interface Functions {
-  // each member is a named export of `@gimble/core`
-  startSetup(i: Target & Runtime & { returnUrl: string; connection?: string }): Promise<Result<SetupStep>>;
-  continueSetup(
-    i: Target &
-      Runtime & {
-        setup: string;
-        input: Readonly<Record<string, string>>;
-      },
-  ): Promise<Result<SetupStep>>;
-  connect(i: ConnectInput): Promise<Result<Crm>>;
-  renew(i: ConnectInput): Promise<Result<void>>;
-  revoke(i: Target & Runtime & { connection: string }): Promise<Result<void>>;
-  inspect(i: Target & { connection: string }): Result<ConnectionSummary>;
-  change(
-    i: Target & {
-      connection: string;
-      version?: string;
-      limits?: readonly LimitRule[];
-    },
-  ): Result<SavedConnection>;
-  createLimiter(i?: { clock?: Clock }): Limiter;
-}
-```
+### 3.1 Who knows what
 
-- A target is a connector with its options. The application keeps its targets wherever it likes, including options that
-  differ per customer and come from its database. It keeps the name of the target next to each saved connection.
-- The connector checks `options` with zod. Invalid options throw `UsageError`, because they are a mistake in the
-  application's configuration.
-- App credentials (client id, client secret, keys) are in `options`. They stay in memory, are never put in a saved value
-  and never logged.
+Core is the only part that knows the other three. They never know each other.
 
-### 3.2 Saved connection
+|                       | Core                                        | Transport                     | Storage                      | CRM connector                        |
+| --------------------- | ------------------------------------------- | ----------------------------- | ---------------------------- | ------------------------------------ |
+| Addresses, requests   | Passes addresses on as text                 | Builds, serves and reads them | Nothing                      | Gets the return address as text      |
+| The user of a request | Compares the id with the one of the sign-in | Reads it from the request     | Nothing                      | Nothing                              |
+| Credentials           | Encrypts them and keeps them valid          | Nothing                       | Keeps them, cannot read them | Gets them from the CRM and uses them |
+| The API of the CRM    | Nothing                                     | Nothing                       | Nothing                      | Everything                           |
 
-A saved connection is one value that holds all it takes to reach one CRM account, apart from the target: the connector
-version, the account (tenant) and the grant. The application receives it when setup is ready, keeps it wherever it
-likes, and passes it to `connect`.
+A problem that one part has is solved in that part.
 
-- It is a string, `SavedConnection`: base64url of the JSON of `ConnectionData` (`unified-model.md` section 10.2). Client
-  code treats it as opaque. Only `inspect` shows what is in it.
-- It is encoded, not encrypted, and holds credentials. The docs tell applications to encrypt it at rest and never send
-  it to a browser.
-- A grant is the credentials of one authorization: an OAuth token set (access token, refresh token, expiry times) or an
-  API key. Each connection has its own grant; API key grants never refresh. `authorizationId` is a random id given to
-  the grant when the user signs in, and `revision` goes up by one at each refresh.
-- Core checks a saved value against its schema each time it opens one. A value that does not parse returns
-  `validation_failed`; so does a value made by another connector, or by a version the connector no longer has.
-- The format carries a number. A release that changes the format still opens the formats before it.
-
-### 3.3 Connecting
+### 3.2 The interface
 
 ```ts
-// Runs `work` on the newest saved value, saves what it returns, and returns that. One at a time per connection.
-type UpdateConnection = (work: (current: string) => Promise<string>) => Promise<string>;
+interface CoreInput {
+  readonly encryptionKey: string; // 32 random bytes as base64
+  readonly storage: Storage; // section 9.1
+  readonly transport: Transport; // section 9.2
+  readonly connectors: readonly CrmConnector[]; // connector-contract.md
+  readonly logger?: Logger; // section 8
+}
+
+interface Core {
+  start(): Promise<void>;
+  stop(): Promise<void>;
+  connectors(): readonly ConnectorInfo[];
+  connector(name: string): ConnectorHandle; // throws UsageError for a name that was not passed in
+}
+
+interface ConnectorInfo {
+  readonly name: string;
+  readonly displayName: string;
+  readonly auth: readonly AuthOption[];
+}
+interface AuthOption {
+  readonly method: 'oauth' | 'clientCredentials' | 'key' | 'certificate';
+  readonly flow: boolean; // whether a person must go through a sign-in in the browser after create
+  readonly fields: readonly InputField[]; // what to ask a person for before create
+}
+
+interface ConnectorHandle {
+  readonly name: string;
+  readonly auth: {
+    readonly oauth: FlowAuth;
+    readonly clientCredentials: DirectAuth;
+    readonly key: DirectAuth;
+    readonly certificate: DirectAuth;
+    status(id: string): Promise<'pending' | 'ready' | 'failed'>;
+    delete(id: string): Promise<void>;
+  };
+  connect(id: string): Promise<Crm>;
+}
+interface FlowAuth {
+  create(input: {
+    userId: string | number;
+    successUrl: string;
+    failureUrl: string;
+    replace?: string;
+    values?: Readonly<Record<string, string>>;
+  }): Promise<{ id: string; url: string }>;
+}
+interface DirectAuth {
+  create(values: Readonly<Record<string, string>>): Promise<Stored>;
+  update(id: string, values: Readonly<Record<string, string>>): Promise<Stored>;
+}
+type Stored =
+  | { readonly ok: true; readonly id: string }
+  | { readonly ok: false; readonly error: 'rejected' | 'unavailable'; readonly issues: readonly Issue[] };
 ```
 
-- `connect` is the factory. It opens the saved value, assembles the connector, its options and the version, and returns
-  a `Crm` (section 3.6). It sends nothing.
-- `update` is required for every connection, because the client cannot know whether the target changes its credentials.
-- `revoke` ends the grant at the vendor. It returns `unsupported` when the vendor has no way to do that. Deleting the
-  saved value is the application's part.
-- `crm.close()` ends one handle: calls in flight return `aborted`, and credentials, cached field definitions and its own
-  limiter are dropped. A refresh already sent is finished and saved first, because stopping it could lose the only
-  valid token. Every later call returns `aborted`.
-- The library keeps no list of open handles. The application closes the ones it opened.
+- `createCore` throws `UsageError` for a key that is not 32 bytes, for a connector whose profile or default version is
+  not valid, and for two connectors with one name. It does nothing else until `start`.
+- `connectors()` lists, for each connector, the ways to sign in that the CRM has and that the options of the connector
+  allow. A connector without a client id and secret does not list `oauth`.
+- All four methods are always on a handle, so code that uses them compiles for every connector. One that
+  `connectors()` does not list throws `UsageError`.
+- Every id is a UUID v7. It belongs to one connector: every other one says that it does not have it.
 
-### 3.4 Token refresh
+### 3.3 Start and stop
 
-Some vendors rotate refresh tokens: the old one dies when a new one is issued (which ones is recorded in
-each connector's `.agents/decisions.md`). Two processes refreshing one connection at the same time, or a new token that is not saved, can lose
-the connection for good. Only the application can stop two processes, because only it owns the saved value. `update` is
-where it does: it reads the newest value, calls `work`, and saves the result, with no second `update` of the same
-connection in between.
+- `start` starts the storage, then the transport, then the upkeep (section 10). When one of them fails, `start` throws
+  its error and the core is stopped again.
+- `stop` makes every call on every open `Crm` return `aborted`, stops the transport, ends the upkeep, waits until
+  everything under way is stored, and then stops the storage. A token refresh that was sent is finished and stored
+  first, because ending it could lose the only valid token.
+- A stopped core can be started again. Before `start` and after `stop`, every method of a handle throws `UsageError`.
+- The upkeep never keeps a process alive.
 
-```ts
-// Example over a SQL database: the row lock makes it one at a time across every process.
-const update: UpdateConnection = (work) =>
-  db.transaction(async (tx) => {
-    const row = await tx.one('select saved from crm_connections where id = $1 for update', [id]);
-    const next = await work(row.saved);
-    await tx.none('update crm_connections set saved = $2 where id = $1', [id, next]);
-    return next;
-  });
-```
+### 3.4 Sign-in
 
-Core uses it the same way for every OAuth grant, rotating or not, so a connector's rotation behavior never changes
-core's code path. Per call that needs an access token:
+Three methods take values and need no browser: `clientCredentials`, `key` and `certificate`. `create` checks the values
+with the CRM and stores the credentials under a new id. `update` does the same and puts them in place of those of an
+id. `rejected` means that the values are wrong or the CRM refuses them; the issues name the fields, and an issue that is
+about no single field has an empty path. `unavailable` means that the CRM could not check them now. Nothing is stored
+unless the answer is `ok`.
 
-1. If the access token in memory is saved and valid for more than the skew (default 120 s), use it.
-2. At most one refresh per `Crm` runs at a time; other callers wait for the same promise.
-3. Call `update`. Inside `work`, open `current` and compare it with the grant in memory:
-   - another `authorizationId`: the user signed in again, so `current` wins;
-   - the same `authorizationId`: the higher `revision` wins.
-4. If the winner's access token is valid and is not the one the vendor just refused, return it without a vendor call.
-   Another process already refreshed.
-5. Otherwise call the connector's `refresh` and return the new credentials with `revision` plus one. Everything else in
-   `current` (version, limits) is kept as it is.
-6. Use the new access token only after `update` resolves, so a token is never in use before it is saved.
+`oauth` goes through the browser:
+
+1. The application calls `create` with the id of its user and two addresses of its own, and gets an id and a `url`. The
+   application keeps the id and sends the browser to `url`, which the transport serves.
+2. The browser comes to the transport. The transport reads which user sends the request, and core compares that user with
+   the one of `create`. They match: the browser goes on to the sign-in page of the CRM.
+3. The CRM sends the browser back to the transport. Core compares the user again, checks `state`, and exchanges the code
+   for credentials.
+4. The browser goes to `successUrl` with the query parameter `connectionId`, or to `failureUrl` with `connectionId` and
+   `error`.
+
+| `error`         | Meaning                                                        |
+| --------------- | -------------------------------------------------------------- |
+| `user_mismatch` | The browser belongs to another user, or nobody is signed in.   |
+| `denied`        | The person refused at the CRM.                                 |
+| `expired`       | More than 30 minutes went by after `create`.                   |
+| `failed`        | Anything else. The log has the reason, with what the CRM said. |
+
+- Each of the four cancels the sign-in. The application starts another one with `create`.
+- A user id is a text that is not empty or a number that is not 0. It is compared with its type: `1` is not `"1"`.
+- A `create` with wrong `values` throws `UsageError`, whose `issues` name the fields.
+- `state` is the id and 256 random bits. The verifier of PKCE is made by core. A code is used once: a second request
+  with it is refused.
+- A request for an id that has no sign-in under way, or with another `state`, is refused. The transport answers 404.
+- `replace` signs in again for an id that is there. The credentials from before work until the new sign-in is finished,
+  and stay when it fails. The new sign-in can be for another account of the CRM. A `Crm` that was opened before then
+  returns `validation_failed` and says to open the connection again.
+
+`status` is `pending` while a sign-in is under way and there are no credentials yet, `ready` when `connect` works, and
+`failed` when it works only after another sign-in. A connection nobody signed in to is deleted a day after its sign-in
+expired.
+
+`delete` ends the sign-in at the CRM, when the CRM has a way to do that, and deletes the connection. When the CRM does
+not answer, the connection is deleted anyway and the log says so. An id that is not there is not an error.
+
+A connector may turn what a person signs in with into credentials that last longer (`connector-contract.md` section 3).
+Neither core nor the application can see that.
+
+### 3.5 Stored connections and token refresh
+
+Core stores one record for each connection. The secret part is encrypted with AES-256-GCM and bound to the id and the
+connector, so a value that is copied to another record does not open. It holds the credentials, the account, and a
+sign-in under way. Beside it are the version of the connector and the time when the upkeep must look at the record.
+
+Some vendors rotate refresh tokens: the old one dies when a new one is issued. Two processes that refresh one connection
+at the same time, or a new token that is not stored, can lose the connection for good. So a process first claims the
+record (section 9.1), which only one process can do at a time, and lets go of it when it stores the new token. A claim ends
+after 60 seconds when its process stopped. Core does this for every OAuth grant, rotating or not.
+
+Per call that needs an access token:
+
+1. If the access token in memory is valid for 120 seconds or more, use it.
+2. At most one refresh per `Crm` runs at a time. Other callers wait for it.
+3. Claim the record and compare what is stored with what is in memory. After another sign-in to the same account, the
+   stored one wins. Otherwise the one with the higher `revision` wins.
+4. If the winner's access token is valid and is not the one the CRM just refused, use it. Another process refreshed it.
+5. Otherwise call the connector's `refresh`, and store the result with `revision` plus one.
+6. Use the new access token only after it is stored.
 
 When something fails:
 
-- `work` never throws for a failed refresh. It returns the winner unchanged and core reports the failure from the call.
-- The vendor says the grant is invalid: the call returns `auth_required`, and so does every later call on this `Crm`,
-  without a vendor call. The application shows its user a sign-in through `startSetup` with the saved connection, and
-  connects again with the new value.
-- The vendor refuses an API key: the same, at once. An API key is never refreshed.
-- A transient failure returns a retryable error.
-- The connector's `refresh` throws: the call returns `internal`, and the saved value stays as it is.
-- `update` throws after the vendor issued a new token: the call returns `unavailable`, retryable. The `Crm` keeps the
-  new credentials, and the next call saves them through step 3 before it sends anything. If the process ends before
-  that, the user has to sign in again.
-- `update` may run `work` more than once (a transaction that is retried). Step 3 makes the second run return the
-  credentials the first one got.
-- `update` never runs `work`: the call returns `unavailable`.
-- `current` cannot be read, or belongs to another account: the call returns `validation_failed` and the saved value
-  stays as it is.
+- The CRM says that the grant is no longer valid, or refuses a key: the call throws `CredentialsError`, the connection
+  becomes `failed`, and so does every later call and every `connect`, in every process, until somebody signs in again.
+- A failure that can pass returns a retryable error.
+- The new token cannot be stored: the call returns `unavailable`, retryable. The `Crm` keeps the new credentials, and
+  the next call stores them before it sends anything.
 
 A refresh answer without a new refresh token keeps the old one (RFC 6749 section 6). An access token without an expiry
-time is refreshed only after the vendor refuses it.
-
-Some CRMs end a sign-in that is not used for weeks. `renew` refreshes the access token when it has ended, the same way,
-and reads no record. An application calls it now and then for connections nobody uses, and the server of section 10 does so
-by itself.
-
-The refresh HTTP timeout is 20 s by default, so a lock held by `update` lasts no longer than that plus one save.
-
-### 3.5 Setup (client view)
-
-`SetupStep` and `InputField` are in `unified-model.md` section 10. Connections are made at run time, as data. Every
-target is set up through the same loop:
-
-1. `startSetup` returns the first step.
-2. `form`: the host shows the listed inputs and passes the answers to `continueSetup` as `input`.
-3. `redirect`: the host sends the user's browser to `url`. When the browser comes back to `returnUrl`, the host passes
-   the query parameters to `continueSetup` as `input`.
-4. Steps repeat until `ready`, which carries the saved connection for the host to keep.
-
-Between steps the library remembers nothing. A `form` or `redirect` step carries `setup`, a string (`SavedSetup`) the
-host keeps on its server, tied to the signed-in user, and passes back with the next call. It also carries `setupId`. On
-return from a redirect, the `state` query parameter is that id, so the host can find the right `setup` when a user has
-several open.
-
-Core owns the loop; the connector only states its inputs and interprets the answers (`connector-contract.md`
-section 3):
-
-- When the connector has inputs, the first step is a form. Invalid answers return `validation_failed` with the input key
-  in each issue's path, and the same `setup` stays usable. Core checks that required answers are there and that the
-  answer to a `choice` is one of its options; the connector checks the rest in `plan`. An empty answer counts as absent,
-  and an answer the form did not ask for is dropped.
-- The setup id is a random value of at least 128 bits and is the OAuth state. After a redirect, `continueSetup` refuses
-  an `input` whose `state` is not the id inside `setup`, with `validation_failed`, before any vendor call.
-- A setup expires 30 minutes after `startSetup`. An expired one returns `not_found`.
-- `setup` holds the PKCE verifier and may hold secrets the user typed. It is encoded, not encrypted: the docs tell hosts
-  never to send it to a browser, and to delete it when the next step or `ready` replaces it.
-- When one authorization reaches several accounts, the next step is a form with one `choice` input, `account`, listing
-  them. One setup makes one connection.
-- `startSetup` with `connection` runs the same loop for a connection that needs a new sign-in, and keeps its version
-  and limits. `ready` then carries the value that replaces the old one. If the user signs in to a different account, it
-  returns `validation_failed`, and the old value is untouched.
-- The list of targets a user picks from is the application's own, with its own labels. `connector.manifest.displayName`
-  is a default label.
+time is refreshed only after the CRM refuses it. A refresh has 20 seconds, so a claim always lasts longer than one.
 
 ### 3.6 The client
 
-A client is one connection, opened: how the code of an application reads and writes the records of one customer's CRM
-account. It knows nothing of sign-in, storage or the requests a CRM sends. The type is the same for every connection,
-and nothing on it tells which connector is behind it.
-
-`server.open` (section 10) returns a `Client`. `connect` returns a `Crm`: a `Client` that also has `changes` (section 9),
-for an application that stores its connections and watches itself. A watch that was not started through the server would
-be unknown to it, so its clients have no `changes`. Code that takes a `Client` works with both.
+A `Crm` is one connection, opened: how the code of an application reads and writes the records of one customer's CRM
+account. It knows nothing of sign-in and storage. The type is the same for every connection, and nothing on it tells
+which connector is behind it.
 
 ```ts
-const opened = await gimble.connect({ ...target, connection: saved, update });
-if (!opened.ok) return opened;
-const crm = opened.value;
+const crm = await core.connector(name).connect(id);
 const page = await crm.contacts.list({ modifiedSince, pageSize: 100 });
 for await (const deal of crm.deals.all({ modifiedSince })) {
   if (!deal.ok) return deal; /* ... */
@@ -286,7 +255,6 @@ const found = await crm.contacts.search({ field: 'email', value: 'pat@example.co
 const created = await crm.deals.create({ name, amount: { amount: '5000', currency: 'USD' }, customFields });
 const fields = await crm.fields.list('deal'); // standard and custom field definitions
 const caps = await crm.capabilities();
-await crm.close();
 ```
 
 ```ts
@@ -307,7 +275,7 @@ interface LeadApi extends ObjectApi<Lead, In<typeof LeadCreate>, In<typeof LeadU
   convert(id: string, input: In<typeof LeadConvert>): Promise<Result<LeadConvertResult>>;
 }
 
-interface Client {
+interface Crm {
   readonly users: ObjectApi<User, never, never>;
   readonly companies: ObjectApi<Company, In<typeof CompanyCreate>, In<typeof CompanyUpdate>>;
   readonly contacts: ObjectApi<Contact, In<typeof ContactCreate>, In<typeof ContactUpdate>>;
@@ -321,18 +289,16 @@ interface Client {
   readonly emails: ObjectApi<LoggedEmail, In<typeof LoggedEmailCreate>, In<typeof LoggedEmailUpdate>>;
   readonly fields: {
     list(objectType: ObjectType): Promise<Result<readonly FieldDefinition[]>>;
-    refresh(objectType: ObjectType): void;
   };
-  close(): Promise<void>; // section 3.3
   capabilities(): Promise<Result<Capabilities>>;
-  limits(): Promise<Result<readonly QuotaReading[]>>; // the last known remaining quota; empty when not known
-}
-interface Crm extends Client {
-  readonly changes: ChangesApi; // section 9
 }
 ```
 
 - All of these are always present.
+- `connect` sends nothing. It throws `UsageError` for an id that the connector does not have and for a sign-in that is
+  not finished, and `CredentialsError` when somebody must sign in again.
+- Every method throws `CredentialsError` when the CRM no longer accepts the credentials. It is the one expected outcome
+  that is thrown, because no call can go on after it. It has the `connectionId` and the `reference` in the log.
 - Every object type has the same operation set: `list`, `all` (async iterator over every page), `get`, `create`,
   `update`, `delete`, `search`, `listDeleted`. Leads also have `convert`. Every method always exists. One the
   connector does not support returns `unsupported` before anything is sent.
@@ -349,8 +315,7 @@ interface Crm extends Client {
   returns `response_invalid`; the connector, object and path go to the operator's log at error level. A record that was
   written but cannot be checked afterwards also returns `response_invalid`, never a retryable error, because the write
   was done and repeating it could do it twice.
-- A `Crm` can stay open and be shared by many calls. An application that removes a connection closes the `Crm`s it has
-  open for it.
+- A `Crm` can stay open and be shared by many calls. It holds no connection and needs no closing: `core.stop` ends all.
 
 ### 3.7 Connector versions
 
@@ -358,20 +323,12 @@ A vendor can have several API versions live at once. A connector ships one adapt
 adapter maps to the same unified model. A version is a named, tested set: one adapter may use different vendor API
 versions for different objects.
 
-- The version's name is in the saved connection, from the connector's default or the `defaultVersion` option at setup.
-  It decides every later call, so connections move one at a time.
+- A new connection gets the connector's default version, which an option of the connector can set. Its name is stored with
+  the connection and decides every later call.
 - Record ids, field keys and the meaning of values are the same in every version of one connector. Where the vendor
   changes them, the connector translates.
 - A cursor carries the version that made it, and is finished by that version even after the connection moves.
-- Removing a version from a connector is a breaking release of that connector.
-
-`inspect` and `change` are for the operator. Both are pure. `change` returns a new saved value with another version or
-other limits, and leaves the one passed in as it was. A version the connector does not have returns `validation_failed`.
-
-- `ConnectionSummary` (`unified-model.md` section 10.2) has the connector, version, account and limits. It never
-  has credentials.
-- The operator saves the result of `change` inside the same `update` function, so it cannot overwrite a refresh. A `Crm`
-  that is already open keeps its version and limits until it is closed.
+- A connection whose version the connector no longer has uses the default version.
 
 ## 4. HTTP, retries, limits
 
@@ -381,7 +338,7 @@ other limits, and leaves the one passed in as it was. A version the connector do
   supplies a `classify(response)` function that returns ok, retryable (with a delay if the vendor gave one), or a
   unified error. The vendor's language stays in the connector.
 - Core sends the request: adds the bearer token, applies the limiter, the timeout and the abort signal, retries
-  what `classify` marks retryable under core's policy, records `onRequest` metrics, and turns network failures into
+  what `classify` marks retryable under core's policy, logs each request, and turns network failures into
   `unavailable` or `timeout`.
 
 ### 4.2 Retry policy (core)
@@ -393,32 +350,28 @@ other limits, and leaves the one passed in as it was. A version the connector do
   an idempotency key the vendor honors. One case needs no mark: a request that `classify` calls `rate_limited` was
   refused before it did anything, so every request is retried then, a create too.
 - A response that `classify` calls `auth_required`, on a request with an OAuth grant, triggers one forced refresh of the
-  grant and one retry of the request, through the coordination in 3.4. When the new token is refused too, the call
-  returns `auth_required`, and the next call tries again. With an API key grant, `auth_required` is returned at once,
-  and so it is by every later call on that `Crm`.
-- A request and its retries have one `reference`. The operator gets one diagnostic for them, when they have failed.
+  grant and one retry of the request, through the coordination in 3.5. When the new token is refused too, or the
+  connection has a key, the connection has `failed` (section 3.5).
+- A request and its retries have one `reference`. The log gets one `call_failed` for them, when they have failed.
 - A network failure or a timeout is retried under the same rules, because the vendor may have done the write.
-- Each attempt has its own timeout, 30 s by default, which includes the wait for the limiter.
+- Each attempt has its own timeout, which includes the wait for the limiter: the one of the request, else the
+  `timeoutMs` of the connector, else 30 s.
 - The limits apply to requests with the grant. Sign-in and refresh requests do not wait for the limiter.
 
 ### 4.3 Limiter
 
-- Connectors declare limit rules in their manifest: `{ scope: 'tenant' | 'grant' | 'app', kind: 'rate', limit,
+- Connectors declare limit rules in `limits`: `{ scope: 'tenant' | 'grant' | 'app', kind: 'rate', limit,
 windowMs }` or `{ scope, kind: 'concurrency', limit }`. Daily quotas are declared for documentation and are not
   enforced by waiting; the vendor's quota response maps to `quota_exhausted`.
-- The default limiter is in memory: a sliding window per rate rule and a semaphore per concurrency rule, keyed by
-  connector, scope and scope id (the tenant, or the grant's `authorizationId`). The counts live in the `Limiter`. A
-  `Crm` has its own unless the application passes one in. An application that has several `Crm`s open for one account
-  passes the same limiter, made with `createLimiter`, to each. A rule with `operations` applies only to requests with
+- The limiter is in memory: a sliding window per rate rule and a semaphore per concurrency rule, keyed by connector, scope
+  and scope id (the tenant, or the grant's `authorizationId`). A core has one for everything it sends, so all open
+  connections to one account stay within its limits together. A rule with `operations` applies only to requests with
   one of those operation names, in addition to the rules without `operations`. A rule with `credentialKinds` applies
   only to connections whose credentials are of one of those kinds.
-- The limiter is an interface with one method, `acquire(limits, signal)`. Each limit has a `key` that core builds from
-  the connector, scope, scope id and rule, so a limiter only counts by key and knows nothing about connections. A host
-  running many processes can supply a shared one (for example backed by its database or cache).
-- The operator can override a connection's limits (`change`), because some vendors' limits depend on the customer's
-  plan or edition (recorded in each connector's `.agents/decisions.md`).
-- Where a vendor reports remaining quota in response headers, the connector's `classify` passes it on and core
-  keeps the latest reading of each kind in the `Crm`, so a client can read `crm.limits()` before a large sync.
+- Each process counts for itself. When several processes together pass a limit, the CRM answers that the limit is
+  reached, and the retry policy waits as the CRM asks.
+- A connector whose vendor sets limits by plan or edition takes them as the option `limits`, in place of its own.
+- Where a vendor reports remaining quota in response headers, the connector's `classify` passes it on and core logs it.
 - A request waiting for the limiter respects its abort signal and its timeout.
 
 ### 4.4 Clock, ids, randomness
@@ -471,9 +424,8 @@ an extension.
 - `key` is an opaque, stable string the connector assigns (usually the vendor's own API name for the field). It never
   changes when an admin renames the label or when the connection moves to another connector version. Clients find keys
   through `crm.fields.list` and store them; they never write one into code or read meaning from it.
-- Core caches definitions per object type for `fieldCacheTtlMs` (default 10 minutes), in memory, inside the `Crm`.
-  `crm.fields.refresh(objectType)` drops the cache entry. A write that the vendor rejects because of an unknown
-  field drops the entry too, so the next call sees the admin's change.
+- Core caches definitions per object type for 10 minutes, in memory, inside the `Crm`. A write that the vendor rejects because of an unknown
+  field drops the entry, so the next call sees the admin's change.
 - A record or a write can fail the checks of section 6.2 only because the cached definitions are older than an admin's
   change, such as a new field or option. When a check against cached definitions fails, core loads the definitions
   again once and repeats the check before it reports anything.
@@ -510,177 +462,137 @@ carries a `reference`, and the vendor's side of the story goes to the operator u
 
 Throws are reserved for:
 
-- `UsageError`: the caller broke a rule the types state (for example invalid connector
-  options).
+- `UsageError`: the caller broke a rule, for example with options that are not valid or an id that is not there. `issues`
+  names the parts when there are several.
+- `CredentialsError`: the CRM no longer accepts the credentials of a connection (section 3.6).
+- An error of the storage, from the methods of a handle. Only the application can say what it means.
 - Bugs. Core catches nothing it cannot classify.
 
-## 8. Logging and hooks
+## 8. Logging
 
-- Logger: `debug`, `info`, `warn`, `error`, each `(event: string, fields: Readonly<Record<string, string | number |
-boolean>>)`. Events are stable snake_case names (for example `grant_refresh_failed`).
-- `onRequest({ connectorId, connectionId, operation, status, attempt, durationMs })` for metrics. `status` is absent
-  when no response arrived.
-- `onDiagnostic({ reference, connectorId, version, connectionId, operation, errorCode, vendorStatus, vendorCode,
-vendorMessage })` for every error a call returns. The logger gets the same event without `vendorMessage`, because
-  vendors can echo customer data in messages; an operator who wants the message handles the hook.
-- Logs and hooks are for operators. The docs tell hosts not to feed them back into client code.
-- Hooks are awaited for at most 5 s and their failures are logged, never propagated into the data call.
+The logger is the one channel to the operator: `debug`, `info`, `warn`, `error`, each `(event: string, fields:
+Readonly<Record<string, string | number | boolean>>)`. Events are stable snake_case names. Without a logger nothing is
+written.
 
-## 9. Changes
+- `request_done` for every request: the connector, connection, operation, status, attempt and duration. `status` is
+  absent when no response arrived.
+- `call_failed` for every error a call returns: `reference`, `connector`, `version`, `connectionId`, `operation`,
+  `errorCode`, `vendorStatus`, `vendorCode` and `vendorMessage`. `internal` and `response_invalid` are errors, what the
+  application can cause is `debug`, and the rest are warnings.
+- `quota_told` when a CRM says how much of a quota is left.
+- `upkeep_failed`, `connection_not_saved`, `connection_not_ended`, `revoke_failed` and `output_invalid` when that
+  happens.
+- A `vendorMessage` can hold customer data, because CRMs repeat it in messages. The log never has a token, a key or a
+  secret. It is for operators. The docs tell applications not to feed it back into client code.
 
-A CRM can tell the application that records have changed, by sending a request to an address of the application. The
-application starts a watch on a connection, and passes every request it receives to one function.
+## 9. Storages and transports
 
-```ts
-interface Crm extends Client {
-  readonly changes: {
-    watch(input: { address: string; objectTypes: readonly ObjectType[]; replaces?: string }): Promise<Result<Watch>>;
-    stop(input: { watch: string }): Promise<Result<void>>;
-  };
-}
-interface Watch {
-  readonly watchId: WatchId; // in the address of every request
-  readonly watch: SavedWatch; // opaque; holds a secret; the application stores it under watchId
-  readonly endsAt?: Instant; // when the CRM ends the watch by itself
-  readonly steps?: readonly WatchStep[]; // what a person must do at the CRM first: { text, values: { label, value }[] }
-}
+A package for a database or a web framework exports a class. The application makes the object with the options of that
+class, and only that class knows them.
 
-receiveChanges({ ...target, request, findWatch }): Promise<Result<readonly RecordChange[]>>;
-// request: { method, url, headers, body: Uint8Array }; findWatch(watchId): Promise<string | undefined>
-```
-
-- A change says which record changed and how, never what is in it (`RecordChange`, unified-model section 8). The
-  application reads the record with `get`, or syncs with `modifiedSince`. A change can arrive twice, late or out of
-  order, and one can be lost, so a sync with `modifiedSince` still runs now and then.
-- `capabilities().changes` lists the kinds of change by object. An object that is not listed returns `unsupported` from
-  `watch`. When nothing is listed, `changes` is absent.
-- One address serves every connection of a target. Core adds `?watch=<watchId>` to it.
-- Core makes the secret of a watch and keeps it in the `SavedWatch`. The `watchId` alone proves nothing.
-- Some CRMs prove a request with a secret of the operator's app and call one address for all accounts. The operator sets
-  that address up at the CRM once. `watch` then sends nothing, and `receiveChanges` does not call `findWatch`. The
-  application's code is the same.
-- A CRM that has no API for this can still have a page where an administrator sets it up. `watch` then sends nothing and
-  returns `steps`: texts to show to that administrator, with the values to enter, the secret included. The application
-  shows them whenever they are present, for any CRM. `stop` cannot undo them, but a request is refused once the
-  application has forgotten the watch.
-- The account of a change comes from the watch. A request that names another account is refused. Without a watch it comes
-  from the request, which the app's secret has proven.
-- `receiveChanges` sends nothing and never throws for a request. One without a valid proof, or for a watch that does not
-  exist, returns `permission_denied`. One that cannot be read returns `response_invalid`. A `findWatch` that throws
-  returns `unavailable`. Secrets are compared in constant time.
-- It gives only changes of the objects the watch is for, and each change once.
-- `replaces` starts the new watch before it stops the old one, so no change is missed. The application keeps the old one
-  until its `endsAt`, or for a day, because requests for it can still arrive. When the old one cannot be stopped, the
-  new one still counts, and the operator is told.
-
-## 10. The server
-
-`createServer` is how people and CRMs reach a connection: sign-in, the requests a CRM sends, and the upkeep of stored
-connections. The storage behind it holds credentials and helps to rotate them, nothing else. It is built on section 3,
-nothing else in the library uses it, and an application can do without it. It adds no dependency.
+### 9.1 Storage
 
 ```ts
-createServer({ publicUrl, returnTo, storage, keys, target, limiter?, onChanges?, onSignInNeeded?, ...runtime }): Server;
-
-interface Server {
-  handle(request: Request, caller: { user: string; group: string } | undefined): Promise<Response>;
-  open(i: { group: string; connectionId: string }): Promise<Result<Client>>;
-  connections(i: { group: string; after?: string }): Promise<readonly ConnectionInfo[]>;
-  allConnections(i?: { after?: string }): Promise<readonly ConnectionInfo[]>;
-  disconnect(i: { group: string; connectionId: string; force?: boolean }): Promise<Ended<void>>;
-  watch(i: { group: string; connectionId: string; objectTypes: readonly ObjectType[] }): Promise<Ended<{ endsAt?; steps? }>>;
-  unwatch(i: { group: string; connectionId: string }): Promise<Ended<void>>;
-  options: { set(i): Promise<Ended>; list(i): Promise<readonly string[]>; delete(i): Promise<boolean> };
-  maintain(): Promise<Maintained>;
-  close(): Promise<void>;
+interface Storage {
+  start(): Promise<void>; // connects, and makes the tables it needs
+  stop(): Promise<void>;
+  credentials(): CredentialStore;
+}
+interface Credential {
+  readonly id: string; // UUID v7
+  readonly type: string; // the name of the connector
+  readonly secret: string; // encrypted by core
+  readonly options: JsonObject; // not secret, such as the version
+  readonly dueAt: string | null; // when core must look at it next
+  readonly version: number; // 1 when new, one more after each claim and each update
+}
+interface CredentialStore {
+  create(record: Omit<Credential, 'version'>): Promise<void>; // an id that is there already is an error
+  get(id: string): Promise<Credential | undefined>;
+  update(
+    id: string,
+    version: number,
+    changes: Partial<Pick<Credential, 'secret' | 'options' | 'dueAt'>>,
+  ): Promise<boolean>;
+  delete(id: string): Promise<boolean>;
+  claim(id: string, hold: { now: string; holdUntil: string }): Promise<Credential | undefined>;
+  claimDue(query: { now: string; holdUntil: string; limit: number }): Promise<readonly Credential[]>;
 }
 ```
 
-A group is any id of 1 to 255 characters that the application gives, such as a tenant. Every connection is in one group, which the application names
-when a person starts a setup. In the unified model `owner` is the person a record belongs to, so that word is not used
-here.
+- A storage keeps records and gives each one to a single process at a time. It cannot read the secret part and knows
+  nothing of what the rest means.
+- A claimed record is held until the update that follows or until `holdUntil`. The storage keeps that moment beside the
+  record and never gives it out. `claim` and `claimDue` take only records that nobody holds.
+- `update` changes a record only when its version is still the given one, so a process whose claim ran out cannot
+  overwrite what another one stored.
+- `claimDue` is the only search. It takes the records that are due, the ones that are due longest first, and two calls
+  at the same time never get the same one.
+- `start` may run in any number of processes at once.
+- `credentials()` is the only collection now. What core stores later gets a collection of its own beside it.
+- `storageChecks` of the testkit has one check for each rule. A package passes a function that makes its storage, with an
+  empty database.
 
-There are three parts, and the outer two do not know each other:
+### 9.2 Transport
 
-- A package for a web framework turns the framework's request into a `Request`, says who the caller is, and sends the
-  `Response`. It decides nothing. `routeChecks` of the testkit has one check for each thing a framework can get wrong:
-  the address, several cookies, the bytes a CRM signed, large bodies, the caller and errors.
-  `@gimble/express` has one function, `routes(app, findCaller)`, for Express 5. It streams the body on unread, because a
-  CRM signs its bytes. When a body parser has read it already, the request fails with a `UsageError` that says to add the
-  routes first; bytes that `express.raw()` read are taken.
-- `createServer` holds every rule: who may do what, what is encrypted, when something ends.
-- A package for a database implements `Storage`: `prepare`, `insert`, `read`, `change`, `list`, `claim` and `close`. It
-  sees a collection, an id, a group, encrypted text and a time, and never what they mean. `change` runs its work alone on
-  one key in every process and at most once. That work never calls the storage: each lock may hold a connection to the
-  database, and when all of them wait for one more, none ends. Ids and groups are compared exactly: case, accents and
-  spaces at the end count. `storageChecks` of the testkit has one check for each rule.
+```ts
+interface Transport {
+  start(): Promise<void>; // adds the routes
+  stop(): Promise<void>;
+  signInUrl(connector: string, id: string): string;
+  returnUrl(connector: string): string;
+  onSignInStarted(
+    handler: (arrival: { connector: string; id: string; userId: UserId | undefined }) => Promise<Next>,
+  ): void;
+  onSignInReturned(
+    handler: (arrival: {
+      connector: string;
+      userId: UserId | undefined;
+      values: Readonly<Record<string, string>>;
+    }) => Promise<Next>,
+  ): void;
+}
+type Next = { readonly url: string; readonly add: Readonly<Record<string, string>> } | { readonly refused: true };
 
-Every package for a database has the same one function, `connect({ url })`, which gives a `Storage`. So an application
-changes its database by changing the import and the address. `prepare` makes the table or brings it up to date, and any
-number of processes may call it at once. The application calls it, and `close`, because the storage is its own.
+interface TransportOptions<App, Request> {
+  readonly app: App;
+  readonly publicUrl: string;
+  readonly subpath?: string | null;
+  readonly userId: (request: Request) => UserId | undefined | Promise<UserId | undefined>;
+}
+```
 
-Routes, under `publicUrl`:
+- A transport is the only part that understands addresses. It builds them, adds the routes to the application, reads
+  the requests, and adds the values of `add` to an address as query parameters. Core passes addresses on as text.
+- Core registers one function for each of the two events. A second function is an error.
+- `publicUrl` is the address a browser uses. `subpath` is the path under which the requests reach the application, for a
+  proxy that changes the path. `null`, the default, means the path of `publicUrl`.
+- `app` can be a part of the application that has its own middleware, such as a router whose requests already went
+  through the session. `userId` reads the user from the request. It gives `undefined` when nobody is signed in.
+- Only GET requests reach core. `refused` is answered with 404. An error of a handler or of `userId` goes to the web
+  framework, which answers 500. A redirect says `cache-control: no-store`.
+- After `stop`, no request reaches core.
+- `transportChecks` of the testkit has one check for each rule. A package passes a function that starts an application
+  with its transport.
 
-| Route                     | What it does                                                                                           |
-| ------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `POST /setups`            | Starts a setup from `{ target }`, or `{ connectionId }` to sign in again.                              |
-| `GET /setups/:id`         | The step a setup is at.                                                                                |
-| `POST /setups/:id`        | Takes the answers to a form.                                                                           |
-| `GET /callback`           | Takes the browser back from the CRM, and sends it to `returnTo` with `connection`, `setup` or `error`. |
-| `GET /connections`        | The connections of the caller's group, 100 at a time; `?after=` an id gives the next ones.             |
-| `DELETE /connections/:id` | Disconnects. `?force=true` deletes even when the CRM cannot be told.                                   |
-| `POST /changes`           | Takes the changes that a CRM reports, when there is an `onChanges`.                                    |
+## 10. Upkeep
 
-Rules:
+From `start` to `stop`, core keeps the credentials of all connections valid. The application calls nothing.
 
-- Everything stored is encrypted with AES-256-GCM and bound to its collection, id and group, so a value copied to
-  another row does not open. The first key encrypts and all of them decrypt, so keys can be changed.
-- An answer never holds a token, a saved connection or a saved setup. Every answer says `no-store`.
-- A setup belongs to the person who started it, and ends after 30 minutes. For anyone else it does not exist, and
-  neither does a connection of another group.
-- The answers to a step are taken under the lock of the setup, so a sign-in code is sent to the CRM once.
-- A body of more than 1 MiB is answered with 413. `/changes` is open to anyone, so a sender must not decide how much
-  memory a request takes: what is over the limit is read and thrown away. It is read, up to 16 MiB, because a sender
-  whose connection ends in the middle never sees the answer.
-- A request that changes something must have the `Origin` of `publicUrl`. No address is taken from a header.
-- The refresh of a connection is saved inside `change` (section 3.4).
-- A server has one limiter for everything it sends (section 4.3), its own in memory or the `limiter` it is given. So all
-  that is open for one account stays within its limits together, in one process.
-- `disconnect` ends the sign-in at the CRM first. When the CRM cannot be reached, the connection stays and the error is
-  returned, unless `force` is set. A CRM that cannot end a sign-in, or has ended it already, is no obstacle.
-- A stored connection that no key opens is left out of the list and named in the operator's log. `force` deletes it.
-- `options` stores connector options that a customer brings, such as a client id of its own. `set` checks them with the
-  connector first, and nothing gives them back except to the application's `target` function, whose third argument they
-  are. That function decides how they combine with the application's own. No route changes them, because only the
-  application knows who is an administrator.
-- `POST /changes` receives the requests of section 9 and is the one route without a caller: the request proves itself. It
-  answers 200 after `onChanges` has stored the changes, 401 without a valid proof, and 500 otherwise, so the CRM sends
-  them again. Without `onChanges` there is no such route, and `watch` throws.
-- A connection has one watch. A new one takes its place, and requests for the old one count for another day. The upkeep
-  replaces a watch when half its time is over, and tries again after an hour when that fails.
-- When a CRM calls one address for all accounts, that address is `<publicUrl>/changes?target=<name>`. Every connection
-  that watches the account gets the changes. `target` is called without a group for it, so options that a customer
-  brought cannot be used there.
-- `disconnect` ends the watch first, then the sign-in.
-- `allConnections` is for the operator. It is a function of its own, so that a missing group can never show one customer
-  the connections of another.
-- An error of the storage is thrown to the caller, because only the application can say what it means.
-
-### 10.1 Upkeep
-
-A server does its upkeep by itself, from `createServer` to `close`. The application calls nothing.
-
-- One round renews connections that were not refreshed for 7 days, replaces watches, and deletes setups that ended. A
-  connection that fails is tried again after a day. A round takes at most 100 of each, 5 at a time.
-- Processes coordinate through the storage alone. `claim` takes a few entries that are due and moves their time forward in
-  the same step, so no two processes get the same one. When a process ends in the middle of its work, the claim runs out
-  (10 minutes for a connection, an hour for a watch) and another process takes the entry.
+- One round takes the records that are due. It refreshes the credentials of a connection that was not refreshed for 7
+  days, because some CRMs end a sign-in that is not used for weeks, and deletes connections that nobody signed in to. A
+  round takes at most 100, 5 at a time.
+- A connection that cannot be refreshed now is tried again after a day. One that the CRM no longer accepts becomes
+  `failed` and is not looked at again until somebody signs in. A connection of a connector that was not passed in stays as
+  it is.
+- Processes coordinate through the storage alone: `claimDue` never gives one record to two of them. So it does not matter
+  whether one process runs or a million.
 - The first round comes after a minute. After a round without work the wait doubles, up to an hour, and after a round with
   work it is a minute again. A random part of each wait, up to half, is left out. So a million idle processes ask the
   storage a few hundred times a second, and one process alone still looks at least once an hour.
-- `onSignInNeeded` hears of a connection that works again only after a person signs in. It is called before that is noted,
-  so an application that throws hears of it again.
-- One entry that fails holds up no other. It is named in the operator's log as `maintenance_failed`, and so is a round
-  that failed because the storage did.
-- The timer never keeps a process alive. A host that stops the process between requests runs no timers, so there the
-  application calls `maintain` about once an hour. Both can run at once.
+- One record that fails holds up no other. It is in the log as `upkeep_failed`, and so is a round that failed because the
+  storage did.
+
+## 11. Not in version 1
+
+- Changes that a CRM reports by itself (webhooks). Applications sync with `modifiedSince`.

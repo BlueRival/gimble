@@ -7,7 +7,7 @@ export const ErrorCode = z.enum([
   'validation_failed',
   /** This connection does not offer this operation or field. The capabilities say so. */
   'unsupported',
-  /** The user must sign in again. */
+  /** The CRM no longer accepts the credentials. A call on a connection throws `CredentialsError` for it. */
   'auth_required',
   /** The role or profile of the user, or the granted access, does not allow it. */
   'permission_denied',
@@ -24,10 +24,10 @@ export const ErrorCode = z.enum([
   'rate_limited',
   /** A daily or monthly request limit was reached. */
   'quota_exhausted',
-  /** The CRM could not be reached, or the `update` function of the application failed. */
+  /** The CRM or the storage could not be reached. */
   'unavailable',
   'timeout',
-  /** The handle was closed. */
+  /** The core was stopped. */
   'aborted',
   /** The response of the CRM could not be understood. */
   'response_invalid',
@@ -57,9 +57,9 @@ export const errorDetails = {
 export const CrmError = z
   .strictObject({
     ...errorDetails,
-    /** A random id. The log of the operator has the details under the same id. */
+    /** A random id. The log has the details under the same id. */
     reference: z.string().min(1),
-    /** The id the application passed to `connect`. */
+    /** The id of the connection. */
     connectionId: z.string().exactOptional(),
     /** The operation that failed, such as "deal.create". */
     operation: z.string().exactOptional(),

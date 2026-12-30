@@ -1,7 +1,7 @@
 // Packs both packages exactly as npm would publish them, installs the
 // tarballs into a new empty project, and loads every entry point with import and with require.
 // Fails when an entry point does not load, or when import and require export different names. It also runs the example
-// of the website's overview page there, with the connector from npm, and compares what it prints with its comment.
+// of the website's overview page there, with mock packages around core, and compares what it prints with its comment.
 // Run after `npm run build` and `npm run pointer`.
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -9,11 +9,21 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { entryPoints, exampleOf, exportDifference } from './packed.mjs';
 
-// The connector that the example uses. It needs this package, so it is no dependency of it.
-const CONNECTOR = '@gimble/hubspot@0.0.2';
+// The packages that the example uses beside core, each with the file of test/real/packages that takes its place.
+const MOCKS = [
+  ['express', 'express.mjs'],
+  ['@gimble/express', 'gimble-express.mjs'],
+  ['@gimble/hubspot', 'gimble-hubspot.mjs'],
+  ['@gimble/storage-postgres', 'gimble-storage-postgres.mjs'],
+];
 
-const run = (command, args, cwd, stderr = 'inherit') =>
-  execFileSync(command, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', stderr] });
+const run = (command, args, cwd, { stderr = 'inherit', env = {} } = {}) =>
+  execFileSync(command, args, {
+    cwd,
+    encoding: 'utf8',
+    env: { ...process.env, ...env },
+    stdio: ['ignore', 'pipe', stderr],
+  });
 
 // The first line of the error a child process wrote, which names what failed to load.
 const firstErrorLine = (caught) => {
@@ -72,7 +82,7 @@ try {
   writeFileSync(path.join(project, 'package.json'), JSON.stringify({ name: 'packed-check', private: true }));
   writeFileSync(path.join(project, 'load.mjs'), LOADER);
   writeFileSync(path.join(project, 'same.mjs'), SAME);
-  const install = ['install', '--ignore-scripts', '--no-audit', '--no-fund', '--no-package-lock', CONNECTOR];
+  const install = ['install', '--ignore-scripts', '--no-audit', '--no-fund', '--no-package-lock'];
   run('npm', [...install, ...packed.map(({ file }) => file)], project);
 
   for (const { name } of packed) {
@@ -82,7 +92,7 @@ try {
     for (const entry of entries) {
       try {
         const args = ['load.mjs', entry.specifier, String(entry.import), String(entry.require)];
-        const names = JSON.parse(run('node', args, project, 'pipe'));
+        const names = JSON.parse(run('node', args, project, { stderr: 'pipe' }));
         const difference =
           names.import !== null && names.require !== null ? exportDifference(names.import, names.require) : [];
         for (const line of difference) {
@@ -98,7 +108,7 @@ try {
     console.log(`${manifest.name}@${manifest.version}: ${String(entries.length)} entry points ${verdict}.`);
   }
   try {
-    run('node', ['same.mjs'], project, 'pipe');
+    run('node', ['same.mjs'], project, { stderr: 'pipe' });
     console.log('gimble and @gimble/core give the same functions.');
   } catch (caught) {
     console.error(firstErrorLine(caught));
@@ -106,8 +116,17 @@ try {
   }
   const example = exampleOf(readFileSync(path.join(root, 'site/pages/overview/examples/contacts.md'), 'utf8'));
   writeFileSync(path.join(project, 'example.mjs'), example.code);
-  copyFileSync(path.join(root, 'test/real/site-example-mock.mjs'), path.join(project, 'mock.mjs'));
-  const printed = run('node', ['--import', './mock.mjs', 'example.mjs'], project).trim();
+  for (const [name, file] of MOCKS) {
+    const folder = path.join(project, 'node_modules', name);
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(
+      path.join(folder, 'package.json'),
+      JSON.stringify({ name, version: '0.0.0', exports: './index.mjs' }),
+    );
+    copyFileSync(path.join(root, 'test/real/packages', file), path.join(folder, 'index.mjs'));
+  }
+  const settings = { GIMBLE_KEY: Buffer.alloc(32, 1).toString('base64'), HUBSPOT_TOKEN: 'token-1' };
+  const printed = run('node', ['example.mjs'], project, { env: settings }).trim();
   if (printed === example.prints) {
     console.log('The example of the website prints what it says.');
   } else {

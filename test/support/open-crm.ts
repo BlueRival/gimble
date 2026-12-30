@@ -1,72 +1,74 @@
-import type { ChangesHandler } from '../../src/contract/changes.js';
-import type {
-  ConnectorAuth,
-  ConnectorManifest,
-  ConnectorVersion,
-  ObjectHandlers,
-} from '../../src/contract/connector.js';
-import type { ConnectionData } from '../../src/model/connection.js';
-import { connect, type ConnectInput } from '../../src/runtime/connect.js';
-import { saveConnection } from '../../src/runtime/saved.js';
+import type { ConnectorAuth, ConnectorVersion, ObjectHandlers } from '../../src/contract/connector.js';
+import type { ConnectionData, LimitRule } from '../../src/model/connection.js';
+import type { Clock, Limiter } from '../../src/contract/services.js';
+import { createCrm } from '../../src/runtime/crm.js';
+import { createEnvironment } from '../../src/runtime/environment.js';
+import { createLimiter } from '../../src/runtime/limiter.js';
+import { openSession, versionOf } from '../../src/runtime/session.js';
 import { oauthConnection } from '../samples/connections.js';
 import { definition } from '../samples/fields.js';
 import { features } from '../samples/features.js';
-import { fakeClock } from '@gimble/core/testkit';
+import { fakeClock, json, mockFetch } from '@gimble/core/testkit';
 import { mockConnector, mockVersion } from './mock-connector.js';
-import { json, mockFetch } from '@gimble/core/testkit';
+import { mockLogger } from './mock-logger.js';
 import { mockStore } from './mock-store.js';
 
-interface Parts extends Partial<ConnectInput> {
+interface Parts {
   readonly objects?: ObjectHandlers;
   readonly version?: Partial<ConnectorVersion>;
   readonly versions?: Readonly<Record<string, ConnectorVersion>>;
+  readonly versionName?: string;
   readonly auth?: Partial<ConnectorAuth>;
-  readonly changes?: ChangesHandler;
-  readonly manifest?: Partial<ConnectorManifest>;
+  readonly limits?: readonly LimitRule[];
+  readonly limiter?: Limiter;
+  readonly clock?: Clock;
   readonly data?: ConnectionData;
   readonly answer?: Parameters<typeof mockFetch>[0];
 }
 
-/** A connector whose deals have the custom field `tier`, and all that `connect` needs to open a connection to it. */
-export function connectInput(parts: Parts = {}) {
-  const { objects = {}, version, versions, auth, changes, ...others } = parts;
-  const { manifest = {}, data = oauthConnection(), answer, ...rest } = others;
-  const clock = fakeClock();
-  const web = mockFetch(answer ?? (() => json(200, {})));
-  const store = mockStore(saveConnection(data));
-  const supported = Object.fromEntries(Object.keys(objects).map((objectType) => [objectType, features()]));
-  const own = mockVersion({
+/** A connector whose deals have the custom field `tier`. */
+function connectorOf({ objects = {}, version, versions, limits = [], auth }: Parts) {
+  const v2 = mockVersion({
     objects,
-    features: supported,
+    features: Object.fromEntries(Object.keys(objects).map((objectType) => [objectType, features()])),
     fields: {
       list: async (_ctx, objectType) => ({ ok: true, value: { items: objectType === 'deal' ? [definition()] : [] } }),
       settings: async () => ({ ok: true, value: {} }),
     },
     ...version,
   });
-  const plain = mockConnector();
-  const connector = mockConnector({
-    manifest,
-    versions: versions ?? { v2: own },
-    auth: { ...plain.configure({}).auth, ...auth },
-    ...(changes && { changes }),
-  });
-  const input: ConnectInput = {
-    connector,
-    options: {},
-    clock,
-    fetch: web.fetch,
-    connection: store.saved(),
-    update: store.update,
-    ...rest,
-  };
-  return { clock, web, store, input };
+  return mockConnector({ limits, auth: { ...mockConnector().auth, ...auth }, versions: versions ?? { v2 } });
 }
 
-/** Opens a connection that is expected to open. */
-export async function openCrm(parts: Parts = {}) {
-  const made = connectInput(parts);
-  const opened = await connect(made.input);
-  if (!opened.ok) throw new Error(opened.error.message);
-  return { ...made, crm: opened.value };
+/** Opens a connection to a connector whose deals have the custom field `tier`. */
+export function openCrm(parts: Parts = {}) {
+  const { versionName = 'v2', data = oauthConnection(), answer = () => json(200, {}) } = parts;
+  const own = fakeClock();
+  const { clock = own, limiter = createLimiter({ clock }) } = parts;
+  const [web, store, log] = [mockFetch(answer), mockStore(data), mockLogger()];
+  const connector = connectorOf(parts);
+  const used = versionOf(connector, versionName);
+  if (used === undefined) throw new Error(`The connector has no version ${versionName}`);
+  const stopping = new AbortController();
+  const refused: string[] = [];
+  const session = openSession({
+    env: createEnvironment({ clock, fetch: web.fetch, logger: log.logger }),
+    connector,
+    connectionId: 'c-7',
+    versionName,
+    version: used,
+    data,
+    update: store.update,
+    limiter,
+    ttlMs: 600_000,
+    signal: stopping.signal,
+    refused: async (reference) => {
+      refused.push(reference);
+      return new Error('Sign in again.');
+    },
+  });
+  const stop = () => {
+    stopping.abort();
+  };
+  return { crm: createCrm(session), clock: own, web, store, log, refused, stop };
 }

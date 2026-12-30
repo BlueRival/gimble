@@ -1,6 +1,6 @@
 // Compiled, never run: each marked line is a wrong use of the API, and the type check fails if it compiles.
-import type { Connector, Crm, UpdateConnection } from '../../src/index.js';
-import { connect } from '../../src/index.js';
+import type { ConnectorHandle, CoreInput, Crm, Transport } from '../../src/index.js';
+import { createCore } from '../../src/index.js';
 
 export async function usesAConnection(crm: Crm): Promise<void> {
   // @ts-expect-error A call gives a promise: await it before reading the result.
@@ -31,10 +31,27 @@ export async function usesAConnection(crm: Crm): Promise<void> {
   }
 }
 
-export async function opensAConnection(connector: Connector, update: UpdateConnection): Promise<void> {
-  // @ts-expect-error connect needs the function that saves a refreshed connection.
-  await connect({ connector, options: {}, connection: 'saved' });
+export function makesACore({ storage, transport, encryptionKey }: CoreInput): void {
+  // @ts-expect-error The core needs the connectors.
+  createCore({ storage, transport, encryptionKey });
 
-  // @ts-expect-error The connection is the saved value that setup gave, not an object.
-  await connect({ connector, options: {}, connection: { token: 't' }, update });
+  // @ts-expect-error The core does not know its address: that is an option of the transport.
+  createCore({ storage, transport, encryptionKey, connectors: [], publicUrl: 'https://app.example.com' });
+
+  // @ts-expect-error The stored credentials are for the core only.
+  createCore({ storage, transport, encryptionKey, connectors: [] }).credentials();
+}
+
+export async function signsIn({ auth }: ConnectorHandle): Promise<void> {
+  const pages = { successUrl: 'https://app.example.com/ok', failureUrl: 'https://app.example.com/no' };
+  // @ts-expect-error A sign-in in the browser belongs to one user.
+  await auth.oauth.create(pages);
+
+  // @ts-expect-error A key that was refused has no id: read `ok` first.
+  (await auth.key.create({ apiKey: 'k-1' })).id;
+}
+
+export function builds(transport: Transport): void {
+  // @ts-expect-error What to do with the browser is decided by the core, so the function has to answer.
+  transport.onSignInReturned(() => undefined);
 }

@@ -32,12 +32,21 @@ async function setUp(changes: Partial<Deals> = {}) {
   const pipelines = async () => ({ ok: true as const, value: { items } });
   const objects = { deal: { ...deals, ...changes }, pipeline: { list: pipelines } };
   const version = { features: { deal: everything, pipeline: features() }, fields: { list, settings } };
-  return { ...(await openCrm({ objects, version, connectionId: 'c-7' })), deals, definitions: list };
+  return { ...openCrm({ objects, version }), deals, definitions: list };
 }
 
 /** The places in the input that a refused call names, each of them once. */
 const paths = (result: { readonly ok: true } | { readonly ok: false; readonly error: CrmError }) =>
   result.ok ? undefined : [...new Set(result.error.issues?.map(({ path }) => path))];
+
+it('a call refuses input that is wrong, names what is wrong in it, and asks the connector nothing', async () => {
+  const { crm, deals } = await setUp();
+  expect(paths(await crm.deals.list({ pageSize: 0 }))).toEqual(['pageSize']);
+  expect(paths(await crm.deals.list({ cursor: 'made-up' }))).toEqual(['cursor']);
+  expect(paths(await crm.deals.get('d-1', { fields: [''] }))).toEqual(['fields.0']);
+  expect(paths(await crm.deals.update('d-1', { name: 'Roof' }, { expectedVersion: '' }))).toEqual(['expectedVersion']);
+  for (const asked of [deals.list, deals.get, deals.update]) expect(asked).not.toHaveBeenCalled();
+});
 
 describe('a call', () => {
   it('passes the input of every read to the connector and gives its answer', async () => {
@@ -136,7 +145,7 @@ describe('a call', () => {
         features: { deal: createOnly },
         fields: { list, settings: async () => ({ ok: true as const, value: {} }) },
       };
-      return { ...(await openCrm({ objects: { deal: deals }, version })), deals };
+      return { ...openCrm({ objects: { deal: deals }, version }), deals };
     };
     const customFields = { tier: { type: 'text', value: 'Gold' } } as const;
     const writable = await open(false);
@@ -150,7 +159,7 @@ describe('a call', () => {
   it('refuses what the plan of the tenant does not allow', async () => {
     const objects = { deal: handlers() };
     const narrow = async () => ({ ok: true as const, value: { deal: features({ searchFields: [] }) } });
-    const { crm } = await openCrm({ objects, version: { features: { deal: everything }, narrow } });
+    const { crm } = openCrm({ objects, version: { features: { deal: everything }, narrow } });
     expect(await crm.deals.search({ field: 'name', value: 'a' })).toMatchObject({ error: { code: 'unsupported' } });
     expect(objects.deal.search).not.toHaveBeenCalled();
   });
@@ -158,7 +167,7 @@ describe('a call', () => {
   it('refuses an object that the plan of the tenant leaves out', async () => {
     const objects = { deal: handlers() };
     const narrow = async () => ({ ok: true as const, value: {} });
-    const { crm } = await openCrm({ objects, version: { features: { deal: everything }, narrow } });
+    const { crm } = openCrm({ objects, version: { features: { deal: everything }, narrow } });
     expect(await crm.deals.get('d-1')).toMatchObject({ error: { code: 'unsupported' } });
     expect(objects.deal.get).not.toHaveBeenCalled();
   });
@@ -166,7 +175,7 @@ describe('a call', () => {
   it('refuses a list of deleted records from before the window of the connection', async () => {
     const objects = { deal: handlers() };
     const version = { features: { deal: features({ deletedWindowDays: 30 }) } };
-    const { crm, clock } = await openCrm({ objects, version });
+    const { crm, clock } = openCrm({ objects, version });
     const daysAgo = (days: number) => new Date(clock.now() - days * 86_400_000).toISOString();
     expect((await crm.deals.listDeleted({ since: daysAgo(30) })).ok).toBe(true);
     expect(await crm.deals.listDeleted({ since: daysAgo(31) })).toMatchObject({ error: { code: 'unsupported' } });
@@ -176,7 +185,7 @@ describe('a call', () => {
   it('sends nothing when it cannot be found out what the tenant has', async () => {
     const objects = { deal: handlers() };
     const narrow = async () => fail('permission_denied', 'The user may not see this.');
-    const { crm } = await openCrm({ objects, version: { features: { deal: everything }, narrow } });
+    const { crm } = openCrm({ objects, version: { features: { deal: everything }, narrow } });
     expect(await crm.deals.get('d-1')).toMatchObject({ error: { code: 'permission_denied', operation: 'deal.get' } });
     expect(objects.deal.get).not.toHaveBeenCalled();
   });
@@ -209,13 +218,12 @@ describe('a call', () => {
   });
 
   it('refuses a record from the connector that does not fit the definitions', async () => {
-    const onDiagnostic = vi.fn();
     const list = async () => ({ ok: true as const, value: { items: [deal(), tiered('color')] } });
     const deals = { ...handlers(), list };
-    const { crm } = await openCrm({ objects: { deal: deals }, hooks: { onDiagnostic } });
+    const { crm, log } = openCrm({ objects: { deal: deals } });
     expect(await crm.deals.list()).toMatchObject({ ok: false, error: { code: 'response_invalid' } });
-    expect(onDiagnostic).toHaveBeenCalledOnce();
-    expect(JSON.stringify(onDiagnostic.mock.calls)).toContain('items.1.customFields.color');
+    expect(log.failures()).toHaveLength(1);
+    expect(log.failures()[0]?.['vendorMessage']).toContain('items.1.customFields.color');
   });
 
   it('does not invite the caller to repeat a write that was done', async () => {
@@ -228,10 +236,10 @@ describe('a call', () => {
       const deals = { ...handlers(), get: answer, create: answer };
       return openCrm({ objects: { deal: deals }, version: { fields: { list, settings } } });
     };
-    const reading = (await open()).crm;
+    const reading = open().crm;
     await reading.fields.list('deal');
     expect(await reading.deals.get('d-1')).toMatchObject({ error: { code: 'unavailable', retryable: true } });
-    const writing = (await open()).crm;
+    const writing = open().crm;
     const written = await writing.deals.create({ name: 'a' });
     expect(written).toMatchObject({ error: { code: 'response_invalid', retryable: false } });
   });
@@ -310,11 +318,11 @@ describe('an update that names a pipeline', () => {
       features: { deal: everything },
       fields: { list: async () => ({ ok: true as const, value: { items: [] } }), settings },
     };
-    const other = await openCrm({ objects: { deal: writeOnly }, version });
+    const other = openCrm({ objects: { deal: writeOnly }, version });
     expect(await other.crm.deals.update('d-1', { pipelineId: 'p-2' })).toMatchObject({ ok: true });
     expect(deals.update.mock.calls[0]?.[2]).toEqual({ changes: { pipelineId: 'p-2' }, options: {} });
     // A connection that can read deals and lists no pipelines has no first stage to name.
-    const reading = await openCrm({ objects: { deal: deals }, version });
+    const reading = openCrm({ objects: { deal: deals }, version });
     await reading.crm.deals.update('d-1', { pipelineId: 'p-2' });
     expect(deals.update.mock.calls[1]?.[2]).toEqual({ changes: { pipelineId: 'p-2' }, options: {} });
   });

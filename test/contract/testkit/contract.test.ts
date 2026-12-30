@@ -1,4 +1,3 @@
-import type { Connector } from '@gimble/core/connector';
 import { describe, expect, test } from 'vitest';
 import { contractChecks } from '../../../src/testkit.js';
 import { runConnectorContract } from '../../../src/testkit/contract.js';
@@ -13,29 +12,32 @@ const call = (operation: CallFixture['operation']): CallFixture => ({
   responses: [{ status: 200, body: {} }],
   expect: { ok: true },
 });
-const fixtures: Fixtures = { v1: { calls: { company: { get: call('get') } }, fields: {} } };
-const run = (target = connector(), given = fixtures) =>
-  runConnectorContract({ connector: target, options: {}, fixtures: given });
+const fixtures: Fixtures = { v1: { calls: { company: { get: call('get') } }, fields: {}, signIn: {} } };
+const run = (target = connector(), given = fixtures) => runConnectorContract({ connector: target, fixtures: given });
 /** The failing entries, without those of the checks that run fixtures, which their own tests cover. */
 const failures = async (target = connector(), given = fixtures) =>
   (await run(target, given)).flatMap((result) =>
-    result.passed || fixtureChecks.some((check) => check === result.check) ? [] : [result],
+    result.passed ||
+    fixtureChecks.some((check) => check === result.check) ||
+    result.message.includes('no fixture sign-in/')
+      ? []
+      : [result],
   );
 
 describe('runConnectorContract', () => {
   test('passes every check of a connector that keeps every rule, one entry per check', async () => {
     const report = await run(httpConnector(), httpFixtures);
     expect(report.map(({ check }) => check)).toEqual([
-      'manifest',
+      'profile',
       'versions',
       'features',
       'fields',
       'deletion',
       'search',
-      'grants',
-      'limits',
+      'sign_in',
       'concurrency',
       'fixtures',
+      'limits',
       'read',
       'errors',
       'pages',
@@ -47,7 +49,6 @@ describe('runConnectorContract', () => {
       'client',
       'vendor_leak',
       'agreement',
-      'changes',
     ]);
     expect(report.map(({ check }) => check)).toEqual(contractChecks);
     expect(report.every(({ passed }) => passed)).toBe(true);
@@ -67,7 +68,7 @@ describe('runConnectorContract', () => {
 
   test('reports a fixture version that the connector does not have', async () => {
     const message = 'The fixtures have version "v9", which the connector does not.';
-    const given: Fixtures = { ...fixtures, v9: { calls: {}, fields: {} } };
+    const given: Fixtures = { ...fixtures, v9: { calls: {}, fields: {}, signIn: {} } };
     expect(await failures(connector(), given)).toEqual([{ check: 'fixtures', version: 'v9', passed: false, message }]);
   });
 
@@ -78,6 +79,7 @@ describe('runConnectorContract', () => {
       v1: {
         calls: { company: { find: call('search') }, contact: { get: call('get') } },
         fields: { deal: { ...call('get'), definitions: [] } },
+        signIn: {},
       },
     };
     const messages = (await failures(target, given)).filter(({ check }) => check === 'fixtures');
@@ -91,13 +93,8 @@ describe('runConnectorContract', () => {
 
   test('reports a case whose record differs between two versions', async () => {
     const base = httpConnector();
-    const twice: Connector = {
-      ...base,
-      configure: (options) => {
-        const configured = base.configure(options);
-        return { ...configured, versions: { ...configured.versions, v2: configured.versions['v1'] ?? version() } };
-      },
-    };
+    const { v1 = version() } = base.versions;
+    const twice = { ...base, versions: { v1, v2: v1 } };
     const other = { ...company, body: { id: 'c-2', name: 'Example Ltd' } };
     const changed = { ...httpVersionFixtures.calls.company, get: getFixture([other]) };
     const report = await run(twice, {

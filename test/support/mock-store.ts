@@ -1,23 +1,24 @@
-import type { UpdateConnection } from '../../src/runtime/grant.js';
+import type { ConnectionData } from '../../src/model/connection.js';
+import type { StoredConnection, UpdateConnection } from '../../src/runtime/grant.js';
 
-/** The table of an application that holds one saved connection. Its `update` runs one at a time. */
-export function mockStore(initial: string) {
-  let saved = initial;
-  let last: Promise<string | undefined> = Promise.resolve(undefined);
+/** A storage that holds one connection. Its `update` runs one at a time. */
+export function mockStore(initial: ConnectionData) {
+  let stored: StoredConnection | undefined = { connection: initial, ended: false };
+  let last: Promise<void> = Promise.resolve();
   let updates = 0;
   let failures = 0;
   let runs = 1;
 
-  const locked = async (work: (current: string) => Promise<string>): Promise<string> => {
+  const locked = async (work: Parameters<UpdateConnection>[0]): Promise<void> => {
     updates += 1;
-    let next = await work(saved);
-    for (let run = 1; run < runs; run += 1) next = await work(saved);
+    if (stored === undefined) return;
+    let next = await work(stored);
+    for (let run = 1; run < runs; run += 1) next = await work(stored);
     if (failures > 0) {
       failures -= 1;
       throw new Error('The database is down');
     }
-    saved = next;
-    return saved;
+    stored = next;
   };
   const update: UpdateConnection = (work) => {
     const mine = last.then(() => locked(work));
@@ -26,16 +27,22 @@ export function mockStore(initial: string) {
   };
   return {
     update,
-    saved: () => saved,
-    replace: (value: string) => {
-      saved = value;
+    stored: () => {
+      if (stored === undefined) throw new Error('The connection was deleted');
+      return stored;
+    },
+    replace: (connection: ConnectionData, ended = false) => {
+      stored = { connection, ended };
+    },
+    delete: () => {
+      stored = undefined;
     },
     updates: () => updates,
     /** The next save fails after `work` has run. */
     failNextSave: () => {
       failures = 1;
     },
-    /** Runs `work` this many times for each update, like a transaction that is tried again. */
+    /** Runs `work` this many times for each update, like a change that is tried again. */
     runWork: (times: number) => {
       runs = times;
     },

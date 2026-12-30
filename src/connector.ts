@@ -1,5 +1,4 @@
 // What the author of a connector needs besides the model. Applications import from the main entry.
-export * from './contract/changes.js';
 export * from './contract/connector.js';
 export * from './contract/http.js';
 export type { JsonObject, JsonValue } from './contract/json.js';
@@ -17,7 +16,8 @@ export { UsageError } from './contract/usage-error.js';
 export * from './fields/html.js';
 export * from './fields/normalize.js';
 export * from './fields/website.js';
-export { Attributes, Credentials, SignedIn, TenantSummary } from './model/connection.js';
+export { Attributes, Credentials, LimitRule, SignedIn, TenantSummary } from './model/connection.js';
+export { InputField } from './model/input.js';
 export { decodeCursor, encodeCursor } from './runtime/cursor.js';
 export { pollJob } from './runtime/poll.js';
 export { sameSecret } from './runtime/secret.js';

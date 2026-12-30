@@ -4,20 +4,11 @@ import type { Pipeline } from '../model/deals.js';
 import type { ObjectCapabilities, ObjectType, Operation } from '../model/operations.js';
 import type { Result } from '../model/result.js';
 import { checkOperation } from './checks.js';
-import type { Environment } from './environment.js';
 import { recheck } from './facts.js';
 import { aborted } from './http.js';
-import type { Site } from './report.js';
-import { finish, type Origin } from './report.js';
+import { finish, type Site } from './report.js';
 import type { Session } from './session.js';
 import { capabilitiesOf, type Definitions, type Methods } from './support.js';
-
-/** One open handle. Its session is gone once it is closed. */
-export interface Handle {
-  readonly env: Environment;
-  readonly origin: Origin;
-  session: () => Session | undefined;
-}
 
 /** One operation of one object type. */
 export interface Method {
@@ -120,13 +111,27 @@ async function carryOut<T>(
   return refused ?? send(session, method, plan);
 }
 
+/**
+ * Does something on a connection and gives what the application gets. It throws when the CRM no longer accepts the
+ * credentials, because no call works until a person signs in again.
+ */
+export async function perform<T>(
+  session: Session,
+  operation: string,
+  work: () => Promise<Outcome<T>>,
+): Promise<Result<T>> {
+  const { env, origin, versionName, signal, refused } = session;
+  const outcome = signal.aborted ? aborted : await work();
+  const result = finish({ env, origin: origin(versionName), operation }, outcome);
+  if (!result.ok && result.error.code === 'auth_required') throw await refused(result.error.reference);
+  return result;
+}
+
 /** Runs one call from the input of the application to the result it gets. */
-export async function runCall<T>(
-  { env, origin, session }: Handle,
+export function runCall<T>(
+  session: Session,
   method: Method,
   prepare: (session: Session) => Outcome<Plan<T>>,
 ): Promise<Result<T>> {
-  const open = session();
-  const outcome = open === undefined ? aborted : await carryOut(open, method, prepare);
-  return finish({ env, origin, operation: `${method.objectType}.${method.operation}` }, outcome);
+  return perform(session, `${method.objectType}.${method.operation}`, () => carryOut(session, method, prepare));
 }

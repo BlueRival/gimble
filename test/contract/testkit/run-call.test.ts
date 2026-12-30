@@ -5,7 +5,15 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { openCrm } from '../../../src/testkit/open-crm.js';
 import { replayClock } from '../../../src/testkit/replay-clock.js';
 import { runCall } from '../../../src/testkit/run-call.js';
-import { apply, companyFeatures, failed, features, mockConnector, mockVersion } from '../../testkit/mock-connector.js';
+import {
+  apply,
+  companyFeatures,
+  failed,
+  features,
+  mockConnector,
+  mockVersion,
+  oauth,
+} from '../../testkit/mock-connector.js';
 
 /** What each handler received, without its context. */
 type Arg = string | object;
@@ -28,13 +36,12 @@ const handler = {
 const lead = { ...handler, convert: record('convert') } satisfies LeadHandler;
 const signedIn = SignedIn.parse({
   credentials: { kind: 'oauth', accessToken: 'a-1', attributes: {} },
-  tenants: [{ tenantId: 't-1', attributes: {} }],
+  tenant: { tenantId: 't-1', attributes: {} },
 });
 const connector = mockConnector({
   auth: {
     apply,
-    authorizationUrl: () => 'https://example.com/sign-in',
-    exchange: async () => ({ ok: true, value: signedIn }),
+    oauth: { ...oauth, exchange: async () => ({ ok: true, value: signedIn }) },
   },
   versions: {
     v1: mockVersion({
@@ -48,9 +55,8 @@ let crm: Crm;
 beforeAll(async () => {
   const opened = await openCrm({
     connector,
-    options: {},
-    version: 'v1',
-    setup: { source: 'test', responses: [] },
+    method: 'oauth',
+    signIn: { source: 'test', responses: [] },
     fetch: () => Promise.reject(new Error('No request is expected.')),
     clock: replayClock(() => false),
   });

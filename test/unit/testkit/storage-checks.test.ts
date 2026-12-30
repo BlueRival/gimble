@@ -1,90 +1,83 @@
 import { describe, expect, it } from 'vitest';
-import type { Entry, Storage } from '../../../src/server.js';
+import type { CredentialStore, Storage } from '../../../src/index.js';
+import { memoryStorage } from '../../../src/testkit/memory-storage.js';
 import { storageChecks } from '../../../src/testkit/storage-checks.js';
-import { memoryStorage } from '../../support/memory-storage.js';
 
-const failed = async (storage: Storage) => {
+/** Makes storages on one database. `fault` replaces functions of each. */
+const maker = (fault: (store: CredentialStore) => Partial<CredentialStore> = () => ({})) => {
+  const { storage } = memoryStorage();
+  const store = storage.credentials();
+  return (): Storage => ({ ...storage, credentials: () => ({ ...store, ...fault(store) }) });
+};
+
+const failed = async (fault: Parameters<typeof maker>[0]) => {
   const names: string[] = [];
-  for (const { name, run } of storageChecks) await run(storage).catch(() => names.push(name));
+  for (const { name, run } of storageChecks) await run(maker(fault)).catch(() => names.push(name));
   return names;
 };
 
-const exact = 'tells groups and ids apart that differ in case, accents or spaces';
+const claims = 'gives a record to one process until its update';
+const runsOut = 'gives a record to another process when a hold runs out';
+const due = 'gives the records that are due, the one that is due longest first';
+const once = 'gives a record to one of many claims at once';
+const updates = 'changes a record only when its version is the given one';
+const oneWins = 'lets one of two updates at once win';
+
+const faults: readonly (readonly [string, NonNullable<Parameters<typeof maker>[0]>, readonly string[]])[] = [
+  [
+    'cuts a long secret',
+    (s) => ({ create: async (r) => s.create({ ...r, secret: r.secret.slice(0, 65_535) }) }),
+    ['keeps a record as it was given'],
+  ],
+  [
+    'says nothing of an id that is taken',
+    (s) => ({ create: async (r) => s.create(r).catch(() => undefined) }),
+    ['adds an id once'],
+  ],
+  ['deletes and says nothing', (s) => ({ delete: async (id) => (await s.delete(id), true) }), ['deletes a record']],
+  [
+    'does not look at the version',
+    (s) => ({ update: async (id, _, changes) => s.update(id, (await s.get(id))?.version ?? 0, changes) }),
+    [updates, runsOut],
+  ],
+  [
+    'looks at the version before it writes, and not while it writes',
+    (s) => ({
+      update: async (id, version, changes) => {
+        if ((await s.get(id))?.version !== version) return false;
+        return (await s.update(id, version, changes)) || s.update(id, version + 1, changes);
+      },
+    }),
+    [oneWins],
+  ],
+  [
+    'gives a record that is held',
+    (s) => ({ claim: async (id, hold) => (await s.claim(id, hold)) ?? s.get(id) }),
+    [claims, once],
+  ],
+  [
+    'keeps a hold for ever',
+    (s) => ({ claim: async (id, hold) => s.claim(id, { ...hold, holdUntil: '9999-01-01T00:00:00.000Z' }) }),
+    [runsOut],
+  ],
+  ['gives more than the limit', (s) => ({ claimDue: async (query) => s.claimDue({ ...query, limit: 1000 }) }), [due]],
+  ['gives the last one first', (s) => ({ claimDue: async (query) => (await s.claimDue(query)).toReversed() }), [due]],
+  ['finds nothing that is due', () => ({ claimDue: async () => Promise.resolve([]) }), [due, once]],
+];
 
 describe('storageChecks', () => {
   it.each(storageChecks)('pass a correct storage: $name', async ({ run }) => {
-    await expect(run(memoryStorage().storage)).resolves.toBeUndefined();
+    await expect(run(maker())).resolves.toBeUndefined();
   });
 
-  it('refuse a storage without a lock', async () => {
-    expect(await failed(memoryStorage({ locks: false }).storage)).toEqual(['makes changes of one entry one at a time']);
+  it.each(faults)('refuse a storage that %s', async (_, fault, names) => {
+    expect(await failed(fault)).toEqual(names);
   });
 
-  it('refuse a storage that tries the work again, and one that overwrites', async () => {
-    const { storage } = memoryStorage();
-    const again: Storage = {
-      ...storage,
-      change: async (key, work) => storage.change(key, work).catch(async () => storage.change(key, work)),
-    };
-    expect(await failed(again)).toEqual(['keeps the entry, and does not try again, when the work fails']);
-    const { storage: other } = memoryStorage();
-    const overwrites: Storage = {
-      ...other,
-      insert: async (entry) => {
-        if (await other.insert(entry)) return true;
-        return other.change(entry, async () => Promise.resolve(entry));
-      },
-    };
-    expect(await failed(overwrites)).toEqual(['adds an entry once, and gives it back as it was']);
-  });
-
-  it('refuse a storage that only reads what is due', async () => {
-    const { rows, storage } = memoryStorage();
-    const reads: Storage = {
-      ...storage,
-      claim: async ({ before }) => Promise.resolve([...rows.values()].filter(({ dueAt }) => dueAt < before)),
-    };
-    expect(await failed(reads)).toEqual([
-      'claims the entries that are due, the earliest first',
-      'gives an entry to one of many claims at once',
-      'claims around an entry that is being changed',
-    ]);
-  });
-
-  it.each([
-    ['case', (text: string) => text.toLowerCase()],
-    ['accents', (text: string) => text.normalize('NFD').replaceAll(/\p{M}/gu, '')],
-    ['spaces at the end', (text: string) => text.trimEnd()],
-  ])('refuse a storage whose search does not see %s', async (_, seen) => {
-    const { storage } = memoryStorage();
-    const all = { group: undefined, after: '', limit: 1_000_000 };
-    const loose: Storage = {
-      ...storage,
-      list: async ({ limit, ...query }) =>
-        (await storage.list({ ...query, ...all })).filter(({ group }) => seen(group) === seen(query.group ?? group)),
-    };
-    expect(await failed(loose)).toContain(exact);
-  });
-
-  it('refuse a storage that cuts a long group', async () => {
-    const { storage } = memoryStorage();
-    const cuts = {
-      ...storage,
-      insert: async (entry: Entry) => storage.insert({ ...entry, group: entry.group.slice(0, 200) }),
-    };
-    expect(await failed(cuts)).toEqual([exact]);
-  });
-
-  it('refuse a storage that runs the work for an entry that does not exist', async () => {
-    const { storage } = memoryStorage();
-    const invents: Storage = {
-      ...storage,
-      change: async (key, work) => {
-        if (await storage.change(key, work)) return true;
-        const content = await work({ ...key, group: '', value: '', dueAt: '' });
-        return content !== undefined && storage.insert({ ...key, group: '', ...content });
-      },
-    };
-    expect(await failed(invents)).toEqual(['changes nothing when there is no entry']);
+  it('refuse a storage that forgets everything when it stops', async () => {
+    const names: string[] = [];
+    const forgets = () => memoryStorage().storage;
+    for (const { name, run } of storageChecks) await run(forgets).catch(() => names.push(name));
+    expect(names).toContain('keeps the records when it is stopped and started again');
   });
 });
