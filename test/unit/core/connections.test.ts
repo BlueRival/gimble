@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import type { DirectSignIn, ObjectHandlers } from '../../../src/contract/connector.js';
 import { fail } from '../../../src/contract/outcome.js';
 import { CredentialsError, UsageError } from '../../../src/index.js';
 import { deal } from '../../samples/deals.js';
 import { features } from '../../samples/features.js';
 import { coreWorld, encryptionKey, signInConnector, storageWith } from '../../support/core-world.js';
 import { mockVersion } from '../../support/mock-connector.js';
+
+type DealGet = NonNullable<NonNullable<ObjectHandlers['deal']>['get']>;
 
 const refusing = () => {
   const get = async () => fail('auth_required', 'The CRM says no.');
@@ -98,6 +101,33 @@ describe('credentials that the CRM no longer accepts', () => {
     });
     await expect((await own.connect(id)).deals.get('d-1')).rejects.toThrow(CredentialsError);
     expect(log.of('connection_not_saved')).toEqual([{ connectionId: id, reason: 'The database is gone.' }]);
+  });
+});
+
+describe('the timeout of a connector', () => {
+  const request = { method: 'GET', url: 'https://api.example.com/x', operation: 'deal.get', retrySafe: false } as const;
+  const accept = () => ({ kind: 'ok' }) as const;
+
+  it('ends its calls and its sign-ins', async () => {
+    const get: DealGet = async ({ http }) => {
+      const sent = await http.text({ ...request, auth: 'grant' }, accept);
+      return sent.ok ? { ok: true, value: deal() } : sent;
+    };
+    const signIn: DirectSignIn['signIn'] = async ({ http }) => {
+      const sent = await http.text({ ...request, auth: 'none' }, accept);
+      return sent.ok ? fail('auth_required', 'No.') : sent;
+    };
+    const versions = { v2: mockVersion({ features: { deal: features() }, objects: { deal: { get } } }) };
+    const { connector } = signInConnector({ versions, timeoutMs: 900 }, { key: { fields: [], signIn } });
+    const world = await coreWorld({ connectors: [connector], answer: () => 'never' });
+    const crm = await world.own.connect(await world.signIn());
+    const ended = async (work: Promise<object>) => {
+      await world.clock.whenSleeping(900);
+      world.clock.advance(900);
+      return work;
+    };
+    expect(await ended(crm.deals.get('d-1'))).toMatchObject({ error: { code: 'timeout' } });
+    expect(await ended(world.own.auth.key.create({}))).toMatchObject({ ok: false, error: 'unavailable' });
   });
 });
 

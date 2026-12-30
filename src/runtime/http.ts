@@ -29,7 +29,7 @@ export interface HttpSettings {
   readonly origin: Origin;
   readonly allowedHosts: readonly string[];
   readonly signal: AbortSignal;
-  readonly timeoutMs?: number;
+  readonly timeoutMs?: number | undefined;
   /** Absent during sign-in and refresh, when there is no grant to use. */
   readonly access?: Access;
 }

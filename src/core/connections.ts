@@ -106,7 +106,7 @@ export async function openConnection(ctx: CoreContext, connector: CrmConnector, 
 
 /** Ends the sign-in at the CRM. A failure is only logged, because the application wants the connection gone. */
 async function revoke({ env }: CoreContext, connector: CrmConnector, { id, kept }: { id: string; kept: Kept }) {
-  const { auth, allowedHosts, name } = connector;
+  const { auth, allowedHosts, timeoutMs, name } = connector;
   const { connection } = kept.contents;
   if (auth.revoke === undefined || connection === undefined) return;
   const origin = { connector: name, version: versionFor(connector, kept).versionName, connectionId: id };
@@ -115,7 +115,7 @@ async function revoke({ env }: CoreContext, connector: CrmConnector, { id, kept 
   };
   try {
     const ended = await bounded(env.clock, { timeoutMs: revokeTimeoutMs }, async (signal) =>
-      auth.revoke?.(signInContext(env, origin, { allowedHosts, signal }), connection.credentials),
+      auth.revoke?.(signInContext(env, origin, { allowedHosts, timeoutMs, signal }), connection.credentials),
     );
     if (ended.kind !== 'done') failed('The CRM did not answer in time.');
     // A sign-in that the CRM no longer accepts is over already.

@@ -135,8 +135,9 @@ export function fixtureConnector(connector: CrmConnector, marking: Marking): Crm
 
 /** The parts of a connector by name, because an object made by a class does not spread. */
 export function withParts(connector: CrmConnector, changes: Partial<CrmConnector> = {}): CrmConnector {
-  const { name, displayName, allowedHosts, limits, auth, versions, defaultVersion } = connector;
-  return { name, displayName, allowedHosts, limits, auth, versions, defaultVersion, ...changes };
+  const { name, displayName, allowedHosts, limits, timeoutMs, auth, versions, defaultVersion } = connector;
+  const timeout = timeoutMs === undefined ? {} : { timeoutMs };
+  return { name, displayName, allowedHosts, limits, ...timeout, auth, versions, defaultVersion, ...changes };
 }
 
 /** A handler that every operation accepts in place of its own. It gets the context core gives every handler. */

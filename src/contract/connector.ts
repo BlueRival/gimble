@@ -33,6 +33,8 @@ export const ConnectorProfile = z.object({
    */
   allowedHosts: z.array(z.string().regex(hostPattern)).min(1).readonly(),
   limits: z.array(LimitRule).readonly(),
+  /** How long one try of a request may take, for requests that do not say. Absent means 30 seconds. */
+  timeoutMs: z.number().int().positive().exactOptional(),
 });
 export type ConnectorProfile = Readonly<z.infer<typeof ConnectorProfile>>;
 

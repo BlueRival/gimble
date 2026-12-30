@@ -43,6 +43,7 @@ describe('createCore', () => {
     const wrong = [
       { name: 'Acme CRM' },
       { allowedHosts: [] },
+      { timeoutMs: 0 },
       { defaultVersion: 'v9' },
       { defaultVersion: 'toString' },
     ];

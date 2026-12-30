@@ -21,6 +21,8 @@ export interface HubSpotOptions {
   readonly clientSecret?: string;
   readonly scopes?: readonly string[]; // defaults to what the supported operations need
   readonly defaultVersion?: string; // for new connections; defaults to the connector's own
+  readonly limits?: readonly LimitRule[]; // in place of the connector's own, for a plan with other limits
+  readonly timeoutMs?: number; // how long one try of a request may take; 30 s when absent
 }
 export class HubSpot implements CrmConnector {
   constructor(options?: HubSpotOptions);
@@ -85,6 +87,7 @@ export const ConnectorProfile = z.object({
   // starting with "*." ("*.example.com", which does not match "example.com" itself). https only.
   allowedHosts: z.array(z.string().regex(hostPattern)).min(1).readonly(),
   limits: z.array(LimitRule).readonly(), // architecture 4.3
+  timeoutMs: z.number().int().positive().optional(), // for requests that do not say; 30 s when absent
 });
 
 // What each object supports in one connector version: ObjectCapabilities (unified-model.md section 8) without

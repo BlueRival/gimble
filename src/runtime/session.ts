@@ -60,10 +60,10 @@ export interface GrantParts {
 
 /** Keeps the credentials of one connection valid with the refresh of its connector. */
 export function grantOf({ env, connector, origin, data, update }: GrantParts): Grant {
-  const { auth, allowedHosts } = connector;
+  const { auth, allowedHosts, timeoutMs } = connector;
   const refresh = auth.refresh?.bind(auth);
   // It has a signal of its own, because stopping the core must not stop a refresh.
-  const context = (signal: AbortSignal): AuthContext => signInContext(env, origin, { allowedHosts, signal });
+  const context = (signal: AbortSignal): AuthContext => signInContext(env, origin, { allowedHosts, timeoutMs, signal });
   return createGrant({
     clock: env.clock,
     connection: data,
@@ -96,8 +96,8 @@ function openerOf(settings: SessionSettings, grant: Grant, origin: Session['orig
     const credentials = await grant.current();
     if (isStopped()) return aborted;
     if (!credentials.ok) return credentials;
-    const { allowedHosts } = connector;
-    const http = createHttpClient({ env, origin: origin(versionName), allowedHosts, signal, access });
+    const { allowedHosts, timeoutMs } = connector;
+    const http = createHttpClient({ env, origin: origin(versionName), allowedHosts, timeoutMs, signal, access });
     return { ok: true, value: { tenant: data.tenant, credentials: credentials.value, http, clock, logger, signal } };
   };
 }

@@ -354,7 +354,8 @@ versions for different objects.
   connection has a key, the connection has `failed` (section 3.5).
 - A request and its retries have one `reference`. The log gets one `call_failed` for them, when they have failed.
 - A network failure or a timeout is retried under the same rules, because the vendor may have done the write.
-- Each attempt has its own timeout, 30 s by default, which includes the wait for the limiter.
+- Each attempt has its own timeout, which includes the wait for the limiter: the one of the request, else the
+  `timeoutMs` of the connector, else 30 s.
 - The limits apply to requests with the grant. Sign-in and refresh requests do not wait for the limiter.
 
 ### 4.3 Limiter
@@ -369,7 +370,7 @@ windowMs }` or `{ scope, kind: 'concurrency', limit }`. Daily quotas are declare
   only to connections whose credentials are of one of those kinds.
 - Each process counts for itself. When several processes together pass a limit, the CRM answers that the limit is
   reached, and the retry policy waits as the CRM asks.
-- A connector whose vendor sets limits by plan or edition takes them as an option.
+- A connector whose vendor sets limits by plan or edition takes them as the option `limits`, in place of its own.
 - Where a vendor reports remaining quota in response headers, the connector's `classify` passes it on and core logs it.
 - A request waiting for the limiter respects its abort signal and its timeout.
 
