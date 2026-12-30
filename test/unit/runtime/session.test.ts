@@ -6,12 +6,10 @@ import type { Outcome } from '../../../src/contract/outcome.js';
 import { Credentials } from '../../../src/model/connection.js';
 import { createEnvironment } from '../../../src/runtime/environment.js';
 import { createLimiter } from '../../../src/runtime/limiter.js';
-import { openConnection, saveConnection } from '../../../src/runtime/saved.js';
 import { openSession } from '../../../src/runtime/session.js';
 import { oauthConnection } from '../../samples/connections.js';
-import { fakeClock } from '@gimble/core/testkit';
 import { mockConnector, mockVersion } from '../../support/mock-connector.js';
-import { json, mockFetch } from '@gimble/core/testkit';
+import { fakeClock, json, mockFetch } from '@gimble/core/testkit';
 import { mockStore } from '../../support/mock-store.js';
 
 const request = (changes: Partial<HttpRequest> = {}): HttpRequest => ({
@@ -32,22 +30,29 @@ interface Parts {
 function setUp({ auth, answer = () => json(200, {}) }: Parts = {}) {
   const clock = fakeClock();
   const web = mockFetch(answer);
-  const env = createEnvironment({ clock, fetch: web.fetch });
   const data = oauthConnection();
-  const store = mockStore(saveConnection(data));
+  const store = mockStore(data);
   const plain = mockConnector();
-  const configured = { ...plain.configure({}), versions: { v1: mockVersion(), v2: mockVersion() } };
-  const settings = {
-    env,
-    manifest: plain.manifest,
-    configured: { ...configured, auth: { ...configured.auth, ...auth } },
+  const version = mockVersion();
+  const connector = { ...plain, versions: { v1: mockVersion(), v2: version }, auth: { ...plain.auth, ...auth } };
+  const stopping = new AbortController();
+  const session = openSession({
+    env: createEnvironment({ clock, fetch: web.fetch }),
+    connector,
+    connectionId: 'c-7',
+    versionName: 'v2',
+    version,
     data,
     update: store.update,
     limiter: createLimiter({ clock }),
     ttlMs: 600_000,
+    signal: stopping.signal,
+    refused: async () => new Error('Sign in again.'),
+  });
+  const stop = () => {
+    stopping.abort();
   };
-  const session = openSession(settings, mockVersion());
-  return { clock, web, store, session };
+  return { clock, web, store, session, stop };
 }
 
 const renewed = Credentials.parse({
@@ -81,7 +86,7 @@ describe('a session', () => {
     expect(ctx).toMatchObject({ ok: true, value: { credentials: { accessToken: 'access-1' } } });
     expect(web.sent).toHaveLength(1);
     expect(web.sent[0]?.headers.has('authorization')).toBe(false);
-    expect(openConnection(store.saved(), oauthConnection().connectorId)).toMatchObject({ value: { revision: 1 } });
+    expect(store.stored().connection.revision).toBe(1);
   });
 
   it('gives a refresh no grant, because the grant is what it replaces', async () => {
@@ -95,28 +100,13 @@ describe('a session', () => {
     expect(web.sent).toHaveLength(0);
   });
 
-  it('starts no refresh once it is closed', async () => {
+  it('starts no refresh once the core stopped', async () => {
     const refresh = vi.fn(async (): Promise<Outcome<Credentials>> => ({ ok: true, value: renewed }));
-    const { clock, session } = setUp({ auth: { refresh } });
+    const { clock, session, stop } = setUp({ auth: { refresh } });
     clock.advance(3_600_000);
-    await session.close();
+    stop();
     expect(await session.context('v2')).toMatchObject({ error: { code: 'aborted' } });
     expect(refresh).not.toHaveBeenCalled();
-  });
-
-  it('remembers the last quota of each kind that the CRM told', async () => {
-    const { session } = setUp();
-    const ctx = await session.context('v2');
-    if (!ctx.ok) throw new Error('no context');
-    const tell = (rule: 'rate' | 'daily_quota', remaining: number) =>
-      ctx.value.http.json(request(), Any, () => ({ kind: 'ok', quota: { rule, remaining } }));
-    await tell('rate', 9);
-    await tell('daily_quota', 500);
-    await tell('rate', 8);
-    expect(session.quotas()).toEqual([
-      { rule: 'rate', remaining: 8 },
-      { rule: 'daily_quota', remaining: 500 },
-    ]);
   });
 
   it('finds only the versions the connector has', () => {
@@ -126,12 +116,12 @@ describe('a session', () => {
     expect(session.version('toString')).toBeUndefined();
   });
 
-  it('ends what is in flight when it is closed, and opens nothing after', async () => {
+  it('ends what is in flight when the core stops, and opens nothing after', async () => {
     let arrived: () => void = () => undefined;
     const sending = new Promise<void>((resolve) => {
       arrived = resolve;
     });
-    const { session, web } = setUp({
+    const { session, web, stop } = setUp({
       answer: () => {
         arrived();
         return 'never';
@@ -141,32 +131,26 @@ describe('a session', () => {
     if (!ctx.ok) throw new Error('no context');
     const call = ctx.value.http.json(request(), Any, () => ({ kind: 'ok' }));
     await sending;
-    await session.close();
+    stop();
     expect(await call).toMatchObject({ error: { code: 'aborted' } });
     expect(await session.context('v2')).toMatchObject({ error: { code: 'aborted' } });
     expect(web.sent).toHaveLength(1);
   });
 
-  it('waits for a refresh to be saved before it is closed, and its call ends', async () => {
+  it('lets a refresh that was sent go on when the core stops, so that its token is stored', async () => {
     const started = Promise.withResolvers<undefined>();
     const answer = Promise.withResolvers<Outcome<Credentials>>();
     const refresh = () => {
       started.resolve(undefined);
       return answer.promise;
     };
-    const { clock, session, store } = setUp({ auth: { refresh } });
+    const { clock, session, store, stop } = setUp({ auth: { refresh } });
     clock.advance(3_600_000);
     const call = session.context('v2');
     await started.promise;
-    let closed = false;
-    const closing = session.close().then(() => {
-      closed = true;
-    });
-    await Promise.resolve();
-    expect(closed).toBe(false);
+    stop();
     answer.resolve({ ok: true, value: renewed });
-    await closing;
-    expect(openConnection(store.saved(), oauthConnection().connectorId)).toMatchObject({ value: { revision: 1 } });
     expect(await call).toMatchObject({ error: { code: 'aborted' } });
+    expect(store.stored().connection.revision).toBe(1);
   });
 });

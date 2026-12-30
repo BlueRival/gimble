@@ -1,14 +1,13 @@
-import { ObjectType } from '../index.js';
-import type { Connector, ConnectorVersion, JsonObject } from '../connector.js';
+import { type CrmConnector, ObjectType } from '../index.js';
+import type { ConnectorVersion } from '../connector.js';
 import { agreementFaults } from './agreement.js';
 import { checkConnector, connectorChecks, type Fault } from './connector-check.js';
 import { handlerOf } from './fixture-connector.js';
-import { changesFaults } from './change-checks.js';
 import { fixtureChecks, fixtureFaults } from './fixture-checks.js';
 import type { Fixtures, VersionFixtures } from './fixtures.js';
 
 /** The name of every check of the contract suite, in the order of the report. */
-export const contractChecks = [...connectorChecks, 'fixtures', ...fixtureChecks, 'changes'] as const;
+export const contractChecks = [...connectorChecks, 'fixtures', ...fixtureChecks] as const;
 
 /** The name of one check of the contract suite. */
 export type CheckName = (typeof contractChecks)[number];
@@ -24,9 +23,8 @@ export type CheckResult = {
 export type ContractReport = readonly CheckResult[];
 
 export interface ContractInput {
-  readonly connector: Connector;
-  /** The options the connector's `configure` takes. */
-  readonly options: JsonObject;
+  /** The connector, made with options that turn on every way to sign in it has. */
+  readonly connector: CrmConnector;
   /** The connector's fixtures, as `loadFixtures` reads them. */
   readonly fixtures: Fixtures;
 }
@@ -71,20 +69,16 @@ function results(check: CheckName, failures: readonly Failure[]): readonly Check
 }
 
 /** The fixture checks on the fixtures of every version the connector has. */
-async function runFaults(input: ContractInput, versions: Readonly<Record<string, ConnectorVersion>>) {
-  const { connector, options, fixtures } = input;
-  const runs = Object.entries(fixtures).filter(([version]) => Object.hasOwn(versions, version));
+async function runFaults({ connector, fixtures }: ContractInput) {
+  const runs = Object.entries(fixtures).filter(([version]) => Object.hasOwn(connector.versions, version));
   const found = await Promise.all(
     runs.map(async ([version, given]) => ({
       version,
-      ...(await fixtureFaults({ connector, options, version, fixtures: given })),
+      ...(await fixtureFaults({ connector, version, fixtures: given })),
     })),
   );
   const agreement = agreementFaults(found).map((fault) => ({ check: 'agreement' as const, ...fault }));
-  const changes = await Promise.all(
-    runs.map(async ([version, given]) => changesFaults({ connector, options, version, fixtures: given })),
-  );
-  return [...found.flatMap(({ faults }) => faults), ...agreement, ...changes.flat()];
+  return [...found.flatMap(({ faults }) => faults), ...agreement];
 }
 
 /**
@@ -92,23 +86,16 @@ async function runFaults(input: ContractInput, versions: Readonly<Record<string,
  * check. It calls no test framework: the connector's test asserts that the report has no failures.
  */
 export async function runConnectorContract(input: ContractInput): Promise<ContractReport> {
-  const { connector, options, fixtures } = input;
-  const faults = checkConnector(connector, options);
-  const { versions } = connector.configure(options);
-  const ran = await runFaults(input, versions);
-  return [
-    ...connectorChecks.flatMap((check) =>
-      results(
-        check,
-        faults.filter((fault) => fault.check === check),
-      ),
+  const { connector, fixtures } = input;
+  const unused = fixtureFailures(connector.versions, fixtures).map((fault) => ({
+    check: 'fixtures' as const,
+    ...fault,
+  }));
+  const faults = [...checkConnector(connector), ...unused, ...(await runFaults(input))];
+  return contractChecks.flatMap((check) =>
+    results(
+      check,
+      faults.filter((fault) => fault.check === check),
     ),
-    ...results('fixtures', fixtureFailures(versions, fixtures)),
-    ...([...fixtureChecks, 'changes'] as const).flatMap((check) =>
-      results(
-        check,
-        ran.filter((fault) => fault.check === check),
-      ),
-    ),
-  ];
+  );
 }

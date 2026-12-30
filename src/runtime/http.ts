@@ -1,13 +1,13 @@
 import type { Classification, Classifier, HttpClient, HttpRequest, HttpResponse } from '../contract/http.js';
 import { fail, type Failure, type Outcome } from '../contract/outcome.js';
 import type { Limit, Limiter } from '../contract/services.js';
-import type { Credentials, QuotaReading } from '../model/connection.js';
+import type { Credentials } from '../model/connection.js';
 import { bounded } from './bounded.js';
 import { describe, describeIssues } from './describe.js';
 import type { Environment } from './environment.js';
 import { allowedUrl } from './hosts.js';
 import { parseJson } from './parse.js';
-import { type Origin, report, runHook, type Site } from './report.js';
+import { type Origin, report, type Site } from './report.js';
 import { basicSignature, buildRequest, type Signature, signedBody } from './request.js';
 import { gaveUp, retryDelay } from './retry.js';
 
@@ -22,7 +22,6 @@ export interface Access {
   apply: (credentials: Credentials) => Signature;
   readonly limiter: Limiter;
   limits: (operation: string) => readonly Limit[];
-  onQuota: (quota: QuotaReading) => void;
 }
 
 export interface HttpSettings {
@@ -84,8 +83,8 @@ interface Signed {
   readonly credentials?: Credentials;
 }
 
-/** The answer of every call on a closed handle. */
-export const aborted = fail('aborted', 'The connection was closed before the call was done.');
+/** The answer of every call once the core stopped. */
+export const aborted = fail('aborted', 'The core was stopped before the call was done.');
 
 async function sign(access: Access | undefined, { auth, body }: HttpRequest): Promise<Outcome<Signed>> {
   if (auth !== 'grant' && body?.kind === 'signed') {
@@ -104,19 +103,15 @@ function siteOf({ env, origin }: HttpSettings, { operation }: HttpRequest): Site
   return { env, origin, operation };
 }
 
-/** Tells the hook of the operator that an attempt went out, and how it ended. */
-function onRequest({ env, origin }: HttpSettings, attempt: Attempt, end: { sentAt: number; status?: number }) {
-  const { connectionId } = origin;
-  return runHook(env, 'onRequest', () =>
-    env.hooks.onRequest?.({
-      connectorId: origin.connectorId,
-      ...(connectionId === undefined ? {} : { connectionId }),
-      operation: attempt.job.request.operation,
-      ...(end.status === undefined ? {} : { status: end.status }),
-      attempt: attempt.number,
-      durationMs: env.clock.now() - end.sentAt,
-    }),
-  );
+/** Tells the operator that an attempt went out, and how it ended. */
+function logRequest({ env, origin }: HttpSettings, attempt: Attempt, end: { sentAt: number; status?: number }) {
+  env.logger.debug('request_done', {
+    ...origin,
+    operation: attempt.job.request.operation,
+    ...(end.status === undefined ? {} : { status: end.status }),
+    attempt: attempt.number,
+    durationMs: env.clock.now() - end.sentAt,
+  });
 }
 
 /** Waits for the limiter, sends, and reads the whole response. Rejects when no response arrives. */
@@ -139,9 +134,12 @@ async function exchange(
   }
 }
 
-function read(access: Access | undefined, response: HttpResponse, classify: Classifier): Reply {
+function read({ env, origin }: HttpSettings, response: HttpResponse, classify: Classifier): Reply {
   const classification = classify(response);
-  if (classification.kind !== 'error' && classification.quota !== undefined) access?.onQuota(classification.quota);
+  if (classification.kind !== 'error' && classification.quota !== undefined) {
+    const { rule, remaining } = classification.quota;
+    env.logger.debug('quota_told', { ...origin, rule, remaining });
+  }
   if (classification.kind === 'ok') return { kind: 'accepted', response };
   return { kind: 'refused', refusal: classification, status: response.status };
 }
@@ -169,8 +167,8 @@ async function send(settings: HttpSettings, attempt: Attempt): Promise<Reply> {
   );
   const response = ended.kind === 'done' ? ended.value : undefined;
   const status = response === undefined ? {} : { status: response.status };
-  if (sentAt !== undefined) await onRequest(settings, attempt, { sentAt, ...status });
-  if (response !== undefined) return read(settings.access, response, classify);
+  if (sentAt !== undefined) logRequest(settings, attempt, { sentAt, ...status });
+  if (response !== undefined) return read(settings, response, classify);
   if (signal.aborted) return { kind: 'aborted' };
   return noResponse(ended.kind === 'timeout', lost);
 }
@@ -214,8 +212,8 @@ async function run(settings: HttpSettings, job: Job): Promise<Ended> {
   return { outcome: aborted };
 }
 
-async function reported(site: Site, failure: Failure, status?: number): Promise<Failure> {
-  return { ok: false, error: await report(site, failure, status) };
+function reported(site: Site, failure: Failure, status?: number): Failure {
+  return { ok: false, error: report(site, failure, status) };
 }
 
 async function text(

@@ -66,7 +66,7 @@ const fixturesWith = (pipelineCalls: Readonly<Record<string, CallFixture>>): Fix
 });
 
 async function results(fixtures: Fixtures) {
-  const report = await runConnectorContract({ connector: httpConnector(versionChanges), options: {}, fixtures });
+  const report = await runConnectorContract({ connector: httpConnector(versionChanges), fixtures });
   return report.filter(({ check }) => check === 'read' || check === 'request');
 }
 

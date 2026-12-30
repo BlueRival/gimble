@@ -1,21 +1,22 @@
 // The edge to the outside: the clock, randomness, the network, and what the operator listens to.
 import { randomBytes } from 'node:crypto';
-import type { Clock, Hooks, Logger } from '../contract/services.js';
+import type { Clock, Logger } from '../contract/services.js';
 
-/** What the application may replace. Every part is optional. */
+/** What tests replace. Every part is optional. */
 export interface Runtime {
   /** Defaults to `globalThis.fetch`. */
   readonly fetch?: typeof globalThis.fetch;
   /** Defaults to the clock of the system. */
   readonly clock?: Clock;
   /** Defaults to no output. */
-  readonly logger?: Logger;
-  readonly hooks?: Hooks;
+  readonly logger?: Logger | undefined;
 }
 
 export interface Random {
   /** 256 random bits as 43 characters that are safe in a URL. */
   id: () => string;
+  /** A UUID v7 (RFC 9562) of this moment: ids that are made later sort after it. */
+  uuid: (nowMs: number) => string;
   /** A number from 0 up to 1. */
   fraction: () => number;
 }
@@ -24,7 +25,6 @@ export interface Environment {
   readonly fetch: typeof globalThis.fetch;
   readonly clock: Clock;
   readonly logger: Logger;
-  readonly hooks: Hooks;
   readonly random: Random;
 }
 
@@ -55,8 +55,18 @@ export const systemClock = clockOf();
 /** A clock for work that must not keep the process alive. */
 export const backgroundClock = clockOf((timer) => timer.unref());
 
+function uuidV7(nowMs: number): string {
+  const bytes = randomBytes(16);
+  bytes.writeUIntBE(nowMs, 0, 6);
+  // The version is in the high half of byte 6, and the variant in the two high bits of byte 8.
+  bytes.writeUInt8(0x70 + (bytes.readUInt8(6) % 0x10), 6);
+  bytes.writeUInt8(0x80 + (bytes.readUInt8(8) % 0x40), 8);
+  return bytes.toString('hex').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
+}
+
 const systemRandom: Random = {
   id: () => randomBytes(32).toString('base64url'),
+  uuid: uuidV7,
   fraction: () => Math.random(),
 };
 
@@ -69,7 +79,6 @@ export function createEnvironment(runtime: Runtime): Environment {
     fetch: runtime.fetch ?? ((...request) => globalThis.fetch(...request)),
     clock: runtime.clock ?? systemClock,
     logger: runtime.logger ?? silentLogger,
-    hooks: runtime.hooks ?? {},
     random: systemRandom,
   };
 }

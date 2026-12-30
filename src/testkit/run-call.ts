@@ -4,6 +4,7 @@ import {
   CompanyCreate,
   CompanyUpdate,
   ContactCreate,
+  CredentialsError,
   CustomFields,
   ContactUpdate,
   type Crm,
@@ -150,13 +151,28 @@ export interface CallOf {
   readonly input?: JsonObject;
 }
 
+/** What an application learns when the CRM no longer accepts its credentials, which a call throws. */
+function refusal({ message, reference = 'none' }: CredentialsError): Ended {
+  return { ok: false, error: { code: 'auth_required', message, retryable: false, reference } };
+}
+
+async function settled(call: () => Promise<Ended>): Promise<Ended> {
+  try {
+    return await call();
+  } catch (error) {
+    if (error instanceof CredentialsError) return refusal(error);
+    throw error;
+  }
+}
+
 /** Makes the call of a call fixture through the Crm, the way an application would. */
 export function runCall(crm: Crm, { objectType, operation, input = {} }: CallOf): Promise<Ended> {
   const call = callsOf(crm)[objectType][operation];
-  return call === undefined ? Promise.resolve('convert is an operation of leads only.') : call(input);
+  if (call === undefined) return Promise.resolve('convert is an operation of leads only.');
+  return settled(() => call(input));
 }
 
 /** Walks every page of the list a call fixture names through the Crm's `all`. */
 export function runAll(crm: Crm, { objectType, input = {} }: Omit<CallOf, 'operation'>): Promise<Ended> {
-  return callsOf(crm)[objectType].all(input);
+  return settled(() => callsOf(crm)[objectType].all(input));
 }

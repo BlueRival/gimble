@@ -1,11 +1,8 @@
 import type { z } from 'zod';
 import type { objectSchemas, RecordOf } from '../contract/objects.js';
-import type { WatchInput, WatchStep } from '../model/changes.js';
-import type { QuotaReading } from '../model/connection.js';
 import type { FieldDefinition } from '../model/fields.js';
 import type { Capabilities, DeletedRecord, ListQuery, ObjectType, Page, SearchQuery } from '../model/operations.js';
 import type { LeadConvert, LeadConvertResult } from '../model/people.js';
-import type { Instant, SavedWatch, WatchId } from '../model/primitives.js';
 import type { Result } from '../model/result.js';
 import type { DeleteOptions, UpdateOptions } from '../model/shared.js';
 
@@ -53,41 +50,15 @@ export interface LeadApi extends ApiOf<'lead'> {
 /** The fields of the records of one connection, the ones its tenant added included. */
 export interface FieldsApi {
   list: (objectType: ObjectType) => Promise<Result<readonly FieldDefinition[]>>;
-  /** Forgets the kept definitions of this object, so the next call that needs them asks the CRM. */
-  refresh: (objectType: ObjectType) => void;
-}
-
-/** A watch that runs. */
-export interface Watch {
-  /** The CRM sends it in the address of every request. Store `watch` under it. */
-  readonly watchId: WatchId;
-  /** Holds the secret of the watch. Store it as a secret. */
-  readonly watch: SavedWatch;
-  /** When the CRM ends the watch. Start one that `replaces` it before then. Absent when it does not end by itself. */
-  readonly endsAt?: Instant;
-  /**
-   * What an administrator of the CRM account must do before the CRM sends anything. Absent when nothing is left to do.
-   * It can hold the secret of the watch, so show it to nobody else and do not log it.
-   */
-  readonly steps?: readonly WatchStep[];
-}
-
-/** Tells the application about records that change. `capabilities()` says which changes a connection can report. */
-export interface ChangesApi {
-  /**
-   * Asks the CRM to call an address of the application when records change. Pass each request to `receiveChanges`.
-   * Keep a watch that was replaced until its `endsAt`, or for a day: requests for it can still arrive.
-   */
-  watch: (input: Input<typeof WatchInput>) => Promise<Result<Watch>>;
-  /** Ends a watch. It succeeds when the CRM has ended it already. */
-  stop: (input: { readonly watch: string }) => Promise<Result<void>>;
 }
 
 /**
  * One connection, opened: reads and writes the records of one customer's CRM account. It looks the same whichever CRM
  * is behind it, and knows nothing of how the customer signed in.
+ *
+ * Every method throws `CredentialsError` when the CRM no longer accepts the credentials of the connection.
  */
-export interface Client {
+export interface Crm {
   readonly users: ApiOf<'user'>;
   readonly companies: ApiOf<'company'>;
   readonly contacts: ApiOf<'contact'>;
@@ -102,13 +73,4 @@ export interface Client {
   readonly fields: FieldsApi;
   /** What works on this connection. Anything that is not in it returns `unsupported`. */
   capabilities: () => Promise<Result<Capabilities>>;
-  /** The last quota readings that the CRM sent. Empty when it has not sent any. */
-  limits: () => Promise<Result<readonly QuotaReading[]>>;
-  /** Ends the calls in flight and forgets everything. Resolves once a token refresh that was already sent is saved. */
-  close: () => Promise<void>;
-}
-
-/** What `connect` gives an application that stores its connections itself: a client, and the watches of the account. */
-export interface Crm extends Client {
-  readonly changes: ChangesApi;
 }

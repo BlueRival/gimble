@@ -184,7 +184,8 @@
       }
     },
     {
-      // The testkit uses core the way a connector's test does: only through what the package publishes.
+      // The testkit uses core the way a connector's test does: only through what the package publishes, and assemble(),
+      // which takes a clock and a network.
       "files": ["src/testkit/**/*.ts", "src/testkit.ts"],
       "rules": {
         "no-restricted-imports": [
@@ -193,8 +194,8 @@
             "patterns": [
               { "group": ["gimble", "gimble/**", "@gimble/**"], "message": "Import ../index.js or ../connector.js." },
               {
-                "group": ["../**", "!../index.js", "!../connector.js"],
-                "message": "The testkit uses only the public entry points of core: ../index.js and ../connector.js."
+                "group": ["../**", "!../index.js", "!../connector.js", "!../core", "!../core/create-core.js"],
+                "message": "The testkit uses only ../index.js, ../connector.js and assemble() of ../core/create-core.js."
               }
             ]
           }

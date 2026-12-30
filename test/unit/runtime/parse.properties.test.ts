@@ -1,17 +1,10 @@
-// Property tests (checklist E11) for every function that reads a value from outside: vendor bytes, cursors, saved
-// connections and the limits an operator passes in. The seed is fixed, so a run is the same every time.
+// Property tests (checklist E11) for every function that reads a value from outside: vendor bytes and
+// cursors. The seed is fixed, so a run is the same every time.
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import type { LimitRule } from '../../../src/model/connection.js';
-import { ConnectorId } from '../../../src/model/primitives.js';
-import type { Target } from '../../../src/runtime/connect.js';
 import { decodeCursor, encodeCursor, openCursor, wrapCursor } from '../../../src/runtime/cursor.js';
-import { change } from '../../../src/runtime/manage.js';
 import { decodeOpaque, encodeOpaque, parseInput, parseJson } from '../../../src/runtime/parse.js';
-import { openConnection, saveConnection } from '../../../src/runtime/saved.js';
-import { oauthConnection } from '../../samples/connections.js';
-import { mockConnector } from '../../support/mock-connector.js';
 
 const runs = { seed: 20261220, numRuns: 200 };
 const text = fc.string({ unit: 'binary', maxLength: 60 });
@@ -116,56 +109,6 @@ describe('cursors', () => {
         const opened = decodeCursor(encodeCursor(value), schema);
         expect(opened).toMatchObject({ ok: true });
         expect(JSON.stringify(opened.ok ? opened.value : null)).toBe(JSON.stringify(value));
-      }),
-      runs,
-    );
-  });
-});
-
-describe('saved connections', () => {
-  it('open only what was saved, for its own connector, and refuse any other text without throwing', async () => {
-    const saved = saveConnection(oauthConnection());
-    const { connectorId } = oauthConnection();
-    expect(openConnection(saved, connectorId)).toEqual({ ok: true, value: oauthConnection() });
-    await fc.assert(
-      fc.property(fc.stringMatching(/^[a-z][a-z0-9-]{1,39}$/), (other) => {
-        expect(openConnection(saved, ConnectorId.parse(other)).ok).toBe(other === connectorId);
-      }),
-      runs,
-    );
-    await fc.assert(
-      fc.property(text, (bytes) => {
-        expect(openConnection(bytes, oauthConnection().connectorId)).toMatchObject({ ok: false });
-      }),
-      runs,
-    );
-  });
-});
-
-describe('limits the operator passes in', () => {
-  const target: Target = { connector: mockConnector(), options: {} };
-  const connection = saveConnection(oauthConnection());
-  const rule = fc.record({
-    kind: fc.constantFrom('rate', 'concurrency', 'daily_quota'),
-    scope: fc.constantFrom('tenant', 'grant', 'app'),
-    limit: fc.integer({ min: -2, max: 5 }),
-    windowMs: fc.integer({ min: -2, max: 5 }),
-  });
-  type Rule = typeof rule extends fc.Arbitrary<infer T> ? T : never;
-  const asRule = ({ kind, scope, limit, windowMs }: Rule): LimitRule =>
-    kind === 'rate' ? { kind, scope, limit, windowMs } : { kind, scope, limit };
-
-  it('are kept when every rule is valid, and refused with the path of each wrong number otherwise', async () => {
-    await fc.assert(
-      fc.property(fc.array(rule, { maxLength: 4 }), (rules) => {
-        const limits = rules.map(asRule);
-        const wrong = limits.flatMap((limit, index) => [
-          ...(limit.limit > 0 ? [] : [`limits.${String(index)}.limit`]),
-          ...(limit.kind !== 'rate' || limit.windowMs > 0 ? [] : [`limits.${String(index)}.windowMs`]),
-        ]);
-        const changed = change({ ...target, connection, limits });
-        const paths = changed.ok ? [] : (changed.error.issues ?? []).map(({ path }) => path);
-        expect(paths).toEqual(wrong);
       }),
       runs,
     );

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AuthorizationId, ConnectorId, Instant, TenantId } from './primitives.js';
+import { AuthorizationId, Instant, TenantId } from './primitives.js';
 
 /** Values a connector keeps for itself, such as the address of the tenant. Only the connector reads them. */
 export const Attributes = z.record(z.string(), z.string()).readonly();
@@ -56,20 +56,14 @@ export const QuotaReading = z
   .readonly();
 export type QuotaReading = z.infer<typeof QuotaReading>;
 
-/** What a sign-in gives: the credentials, and the accounts they reach. */
-export const SignedIn = z
-  .strictObject({ credentials: Credentials, tenants: z.array(TenantSummary).readonly() })
-  .readonly();
+/** What a sign-in gives: the credentials, and the account they reach. */
+export const SignedIn = z.strictObject({ credentials: Credentials, tenant: TenantSummary }).readonly();
 export type SignedIn = z.infer<typeof SignedIn>;
 
-/** What is inside a `SavedConnection`. */
+/** What Gimble knows about one connection that signed in. */
 export const ConnectionData = z
   .strictObject({
-    format: z.literal(1),
-    connectorId: ConnectorId,
-    connectorVersion: z.string().min(1),
     tenant: TenantSummary,
-    limitsOverride: z.array(LimitRule).readonly().exactOptional(),
     /** New at each sign-in. */
     authorizationId: AuthorizationId,
     /** Goes up by one at each token refresh. */
@@ -78,16 +72,3 @@ export const ConnectionData = z
   })
   .readonly();
 export type ConnectionData = z.infer<typeof ConnectionData>;
-
-/** What an operator can read about a saved connection. It holds no credentials. */
-export const ConnectionSummary = z
-  .strictObject({
-    connectorId: ConnectorId,
-    connectorVersion: z.string().min(1),
-    tenantId: TenantId,
-    tenantName: z.string().exactOptional(),
-    /** The limits set for this connection, or those of the connector when none are set. */
-    limits: z.array(LimitRule).readonly(),
-  })
-  .readonly();
-export type ConnectionSummary = z.infer<typeof ConnectionSummary>;

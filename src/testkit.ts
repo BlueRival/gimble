@@ -7,11 +7,10 @@ export type { CheckName, CheckResult, ContractInput, ContractReport } from './te
 export { loadFixtures } from './testkit/fixtures.js';
 export type {
   CallFixture,
-  ChangesFixture,
   Fixtures,
   FieldsFixture,
   SettingsFixture,
-  SetupFixture,
+  SignInFixture,
   VersionFixtures,
 } from './testkit/fixtures.js';
 export { generate } from './testkit/generate.js';
@@ -20,5 +19,10 @@ export type { WritableType } from './testkit/makers.js';
 export type { Profile, Refs } from './testkit/values.js';
 export { storageChecks } from './testkit/storage-checks.js';
 export type { StorageCheck } from './testkit/storage-checks.js';
-export { routeChecks } from './testkit/route-checks.js';
-export type { RouteCheck, RouteSetup, StartApplication, StartedApplication } from './testkit/route-checks.js';
+export { transportChecks } from './testkit/transport-checks.js';
+export type {
+  StartApplication,
+  StartedApplication,
+  TransportCheck,
+  TransportSetup,
+} from './testkit/transport-checks.js';

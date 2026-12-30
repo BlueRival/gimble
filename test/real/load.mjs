@@ -1,6 +1,6 @@
 import * as core from '@gimble/core';
 import * as pointer from 'gimble';
 
-if (typeof core.connect !== 'function') throw new Error('The core has no connect function.');
-if (pointer.connect !== core.connect) throw new Error('gimble gives another connect than @gimble/core.');
+if (typeof core.createCore !== 'function') throw new Error('The core has no createCore function.');
+if (pointer.createCore !== core.createCore) throw new Error('gimble gives another createCore than @gimble/core.');
 console.log('Loaded with import.');

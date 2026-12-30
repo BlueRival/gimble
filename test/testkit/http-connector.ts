@@ -8,10 +8,10 @@ import {
   type ListQuery,
 } from '@gimble/core';
 import { Credentials, SignedIn, TenantSettings } from '@gimble/core/connector';
-import type { CallFixture, FixtureResponse, Fixtures } from '../../src/testkit/fixtures.js';
+import type { CallFixture, FixtureResponse, Fixtures, SignInFixture } from '../../src/testkit/fixtures.js';
 import type { CallContext, Classifier, ConnectorVersion, FieldsContext, HttpRequest } from '@gimble/core/connector';
 import { z } from 'zod';
-import { apply, companyFeatures, field, mockConnector, mockVersion } from './mock-connector.js';
+import { apply, companyFeatures, field, key, mockConnector, mockVersion, oauth } from './mock-connector.js';
 
 const Token = z.strictObject({ access_token: z.string(), tenant: z.string() });
 export const Vendor = z.strictObject({ id: z.string(), name: z.string() });
@@ -124,15 +124,17 @@ export function httpConnector(changes: Partial<ConnectorVersion> = {}) {
   return mockConnector({
     auth: {
       apply,
-      authorizationUrl: ({ state }) => `https://login.example.com/?state=${state}`,
-      exchange: async ({ http }, { callbackParams }) => {
-        const token = request('token', 'https://api.example.com/token');
-        const got = await http.json({ ...token, method: 'POST', auth: 'none', query: callbackParams }, Token, classify);
-        if (!got.ok) return got;
-        const { access_token: accessToken, tenant } = got.value.value;
-        const credentials = { kind: 'oauth', accessToken, refreshToken: 'refresh-0', attributes: {} };
-        const tenants = [{ tenantId: tenant, name: 'Example Ltd', attributes: {} }];
-        return { ok: true, value: SignedIn.parse({ credentials, tenants }) };
+      oauth: {
+        ...oauth,
+        exchange: async ({ http }, { returned: { code = '' } }) => {
+          const token = request('token', 'https://api.example.com/token');
+          const got = await http.json({ ...token, method: 'POST', auth: 'none', query: { code } }, Token, classify);
+          if (!got.ok) return got;
+          const { access_token: accessToken, tenant } = got.value.value;
+          const credentials = { kind: 'oauth', accessToken, refreshToken: 'refresh-0', attributes: {} };
+          const signedIn = { credentials, tenant: { tenantId: tenant, name: 'Example Ltd', attributes: {} } };
+          return { ok: true, value: SignedIn.parse(signedIn) };
+        },
       },
       refresh: async ({ http }) => {
         const token = request('token', 'https://api.example.com/token');
@@ -148,11 +150,12 @@ export function httpConnector(changes: Partial<ConnectorVersion> = {}) {
 
 export const source = 'https://developer.example.com/docs';
 /** The sign-in that `httpConnector` makes, and what the CRM answers. */
-export const setup = {
+export const oauthFixture: SignInFixture = {
   source,
-  callbackParams: { code: 'c-1' },
+  returned: { code: 'c-1' },
   responses: [{ status: 200, body: { access_token: 'a-1', tenant: 't-1' } }],
 };
+export const signIn = { oauth: oauthFixture };
 export const company: FixtureResponse = { status: 200, body: { id: 'c-1', name: 'Example Ltd' } };
 
 /** A fixture that gets company c-1. */
@@ -168,7 +171,7 @@ const calls = {
   create: { source, operation: 'create', input: { name: 'Example Ltd' }, responses: [company], expect: { ok: true } },
 } satisfies Record<string, CallFixture>;
 /** Fixtures that `httpConnector` meets: one version that signs in and uses each operation it lists on companies. */
-export const httpVersionFixtures = { calls: { company: calls }, fields: { company: noFields }, setup };
+export const httpVersionFixtures = { calls: { company: calls }, fields: { company: noFields }, signIn };
 export const httpFixtures: Fixtures = { v1: httpVersionFixtures };
 
 /** The capabilities `narrowingConnector` gives when its plan answers `modifiedSince: 'none'`. */
@@ -182,17 +185,25 @@ export const capabilities = { source, responses: [plan], capabilities: narrowed 
 /** A connector that signs in with an API key, which it checks with one request. */
 export function apiKeyConnector() {
   return mockConnector({
-    manifest: { grantTypes: ['api_key'] },
-    setup: { inputs: () => [], plan: () => ({ ok: true, value: { kind: 'api_key', apiKey: 'k-1', attributes: {} } }) },
     auth: {
       apply,
-      verifyApiKey: async ({ http }) => {
-        const checked = await http.text({ ...request('me', 'https://api.example.com/me'), auth: 'none' }, classify);
-        if (!checked.ok) return checked;
-        const credentials = { kind: 'api_key', apiKey: 'k-1', attributes: {} };
-        return { ok: true, value: SignedIn.parse({ credentials, tenants: [{ tenantId: 't-1', attributes: {} }] }) };
+      key: {
+        ...key,
+        signIn: async ({ http }, { apiKey }) => {
+          const checked = await http.text({ ...request('me', 'https://api.example.com/me'), auth: 'none' }, classify);
+          if (!checked.ok) return checked;
+          const credentials = { kind: 'api_key', apiKey, attributes: {} };
+          return { ok: true, value: SignedIn.parse({ credentials, tenant: { tenantId: 't-1', attributes: {} } }) };
+        },
       },
     },
     versions: { v1: httpVersion() },
   });
 }
+
+/** The sign-in of `apiKeyConnector`. */
+export const keyFixture: SignInFixture = {
+  source,
+  values: { apiKey: 'k-1' },
+  responses: [{ status: 200, body: 'me' }],
+};

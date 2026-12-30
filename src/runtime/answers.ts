@@ -1,9 +1,8 @@
+import type { Answers } from '../contract/connector.js';
 import type { Outcome } from '../contract/outcome.js';
 import type { Issue } from '../model/errors.js';
-import type { InputField } from '../model/setup.js';
+import type { InputField } from '../model/input.js';
 import { invalid } from './checks.js';
-
-export type Answers = Readonly<Record<string, string>>;
 
 function problemOf({ type, required, options = [] }: InputField, answer: string): string | undefined {
   if (answer === '') return required ? 'This answer is required.' : undefined;

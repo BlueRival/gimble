@@ -1,17 +1,21 @@
 import { Credentials, SignedIn } from '@gimble/core/connector';
-import { SetupStep } from '@gimble/core';
-import type { ConfiguredConnector, Connector, ConnectorManifest, FieldsContext } from '@gimble/core/connector';
-import { describe, expect, test } from 'vitest';
-import type { SetupFixture } from '../../../src/testkit/fixtures.js';
-import { answersOf, openCrm } from '../../../src/testkit/open-crm.js';
+import type { CrmConnector } from '@gimble/core';
+import type { DirectSignIn } from '@gimble/core/connector';
+import { describe, expect, test, vi } from 'vitest';
+import type { SignInFixture } from '../../../src/testkit/fixtures.js';
+import { openCrm } from '../../../src/testkit/open-crm.js';
 import { replayClock } from '../../../src/testkit/replay-clock.js';
-import { apply, companyFeatures, mockConnector, mockVersion } from '../../testkit/mock-connector.js';
+import {
+  apply,
+  companyFeatures,
+  failed,
+  key,
+  mockConnector,
+  mockVersion,
+  oauth,
+} from '../../testkit/mock-connector.js';
 
-const tenants = [
-  { tenantId: 't-1', attributes: {} },
-  { tenantId: 't-2', attributes: {} },
-];
-const signedIn = (expiresAt?: string, count = 1) =>
+const signedIn = (expiresAt?: string) =>
   SignedIn.parse({
     credentials: {
       kind: 'oauth',
@@ -20,117 +24,88 @@ const signedIn = (expiresAt?: string, count = 1) =>
       attributes: {},
       ...(expiresAt === undefined ? {} : { accessTokenExpiresAt: expiresAt }),
     },
-    tenants: tenants.slice(0, count),
+    tenant: { tenantId: 't-1', attributes: {} },
   });
-const region = { key: 'region', label: 'Region', type: 'text', required: false } as const;
 
-/** What the mock connector saw: the setup answers, the tenant it read fields for, and its refreshes. */
-interface Seen {
-  readonly answers: Readonly<Record<string, string>>[];
-  readonly tenants: string[];
-  refreshes: number;
-}
-const seen = (): Seen => ({ answers: [], tenants: [], refreshes: 0 });
-
-interface Parts {
-  readonly signIn?: SignedIn;
-  readonly plan?: ConfiguredConnector['setup']['plan'];
-  readonly manifest?: Partial<ConnectorManifest>;
-}
-
-function connectorFor(log: Seen, { signIn = signedIn(), plan, manifest = {} }: Parts) {
-  const list = async ({ tenant }: FieldsContext) => {
-    log.tenants.push(tenant.tenantId);
-    return { ok: true as const, value: { items: [] } };
-  };
-  return mockConnector({
-    manifest,
-    setup: {
-      inputs: () => [region],
-      plan:
-        plan ??
-        ((values) => {
-          log.answers.push(values);
-          return { ok: true, value: { kind: 'authorization_code', attributes: {} } };
-        }),
-    },
-    auth: {
-      apply,
-      authorizationUrl: () => 'https://example.com/sign-in',
-      exchange: async () => ({ ok: true, value: signIn }),
-      refresh: async () => {
-        log.refreshes += 1;
-        return { ok: true, value: Credentials.parse({ kind: 'oauth', accessToken: 'a-2', attributes: {} }) };
-      },
-    },
-    versions: {
-      v1: mockVersion({
-        features: { company: companyFeatures() },
-        fields: { list, settings: async () => ({ ok: true, value: {} }) },
-      }),
-    },
+/** A connector whose two ways to sign in give `result`. */
+function connectorFor(result: SignedIn, changes: Partial<CrmConnector['auth']> = {}) {
+  const exchange = vi.fn<typeof oauth.exchange>(async () => ({ ok: true, value: result }));
+  const signIn = vi.fn<DirectSignIn['signIn']>(async () => ({ ok: true, value: result }));
+  const refresh = vi.fn(async () => ({
+    ok: true as const,
+    value: Credentials.parse({ kind: 'oauth', accessToken: 'a-2', attributes: {} }),
+  }));
+  const fields = [{ key: 'region', label: 'Region', type: 'text', required: false }] as const;
+  const connector = mockConnector({
+    auth: { apply, oauth: { ...oauth, fields, exchange }, key: { ...key, signIn }, refresh, ...changes },
+    versions: { v1: mockVersion({ features: { company: companyFeatures() } }) },
   });
+  return { connector, exchange, signIn, refresh };
 }
 
-const setup = (changes: Partial<SetupFixture> = {}): SetupFixture => ({ source: 'test', responses: [], ...changes });
-const open = (connector: Connector, fixture = setup(), version = 'v1') =>
+const open = (connector: CrmConnector, method: 'oauth' | 'key', fixture: Partial<SignInFixture> = {}) =>
   openCrm({
     connector,
-    options: {},
-    version,
-    setup: fixture,
+    method,
+    signIn: { source: 'test', responses: [], ...fixture },
     fetch: () => Promise.reject(new Error('No request is expected.')),
     clock: replayClock(() => false),
   });
 
 describe('openCrm', () => {
-  test('answers the setup form with the fixture inputs', async () => {
-    const log = seen();
-    expect(await open(connectorFor(log, {}), setup({ inputs: { region: 'eu' } }))).toMatchObject({ ok: true });
-    expect(log.answers).toEqual([{ region: 'eu' }]);
+  test('goes through the browser with the answers and the returned values of the fixture', async () => {
+    const { connector, exchange } = connectorFor(signedIn());
+    const fixture = { values: { region: 'eu' }, returned: { code: 'c-1' } };
+    expect(await open(connector, 'oauth', fixture)).toMatchObject({ ok: true });
+    const [, input] = exchange.mock.calls[0] ?? [];
+    expect(input).toMatchObject({ values: { region: 'eu' }, returned: { code: 'c-1', state: expect.any(String) } });
   });
 
-  test('chooses the first tenant when the fixture names none, and the named one otherwise', async () => {
-    const log = seen();
-    const parts = { signIn: signedIn(undefined, 2), manifest: { tenancy: 'many_per_grant' as const } };
-    for (const account of [undefined, 't-2']) {
-      const opened = await open(connectorFor(log, parts), setup(account === undefined ? {} : { account }));
-      if (!opened.ok) throw new Error(opened.message);
-      await opened.crm.fields.list('company');
-    }
-    expect(log.tenants).toEqual(['t-1', 't-2']);
+  test('signs in with the values of the fixture when there is no browser', async () => {
+    const { connector, signIn } = connectorFor(signedIn());
+    expect(await open(connector, 'key', { values: { apiKey: 'k-1' } })).toMatchObject({ ok: true });
+    expect(signIn).toHaveBeenCalledWith(expect.anything(), { apiKey: 'k-1' });
   });
 
-  test('fails a setup whose account is not one of the tenants', async () => {
-    const parts = { signIn: signedIn(undefined, 2), manifest: { tenancy: 'many_per_grant' as const } };
-    expect(await open(connectorFor(seen(), parts), setup({ account: 't-9' }))).toEqual({
+  test('says why a sign-in failed', async () => {
+    const { connector } = connectorFor(signedIn(), {
+      oauth: { ...oauth, exchange: failed },
+      key: { ...key, signIn: failed },
+    });
+    expect(await open(connector, 'oauth')).toMatchObject({
       ok: false,
-      message: 'The setup failed: Some of the input is not valid. The issues name it.',
+      message: expect.stringMatching(/^The sign-in with oauth failed: .*internal/),
+    });
+    expect(await open(connector, 'key')).toMatchObject({
+      ok: false,
+      message: expect.stringContaining('apiKey: This answer is required.'),
     });
   });
 
-  test('fails a version the connector does not have', async () => {
-    expect(await open(connectorFor(seen(), {}), setup(), 'v9')).toEqual({
+  test('fails when the address of the sign-in page has no state, because the CRM could not give it back', async () => {
+    const authorizationUrl = () => ({ ok: true as const, value: 'https://login.example.com/' });
+    const { connector } = connectorFor(signedIn(), { oauth: { ...oauth, authorizationUrl } });
+    expect(await open(connector, 'oauth')).toMatchObject({
       ok: false,
-      message:
-        'Version "v9" could not be opened: The connector does not have this version. Choose one it has with change().',
+      message: expect.stringContaining('has no query parameter state'),
+    });
+  });
+
+  test('gives what is wrong with a connector that cannot be used', async () => {
+    const { connector } = connectorFor(signedIn());
+    expect(await open({ ...connector, defaultVersion: 'v9' }, 'oauth')).toMatchObject({
+      ok: false,
+      message: expect.stringContaining('is not a valid CrmConnector'),
     });
   });
 
   test('keeps the refreshed credentials of the connection', async () => {
-    const log = seen();
-    const signIn = signedIn('2025-01-01T00:00:00Z');
-    const opened = await open(connectorFor(log, { signIn }));
+    const { connector, refresh } = connectorFor(signedIn('2025-01-01T00:00:00Z'));
+    const opened = await open(connector, 'oauth');
     if (!opened.ok) throw new Error(opened.message);
     await opened.crm.fields.list('company');
     await opened.crm.fields.list('company');
-    expect(log.refreshes).toBe(1);
-  });
-
-  test('answers an account choice that offers no tenant with an empty value', () => {
-    const field = { key: 'account', label: 'Account', type: 'choice', required: true };
-    const step = SetupStep.parse({ kind: 'form', setupId: 's'.repeat(22), setup: 'saved', fields: [field] });
-    if (step.kind === 'ready') throw new Error('A form is expected.');
-    expect(answersOf(step)).toEqual({ account: '' });
+    await opened.close();
+    expect(refresh).toHaveBeenCalledOnce();
   });
 });

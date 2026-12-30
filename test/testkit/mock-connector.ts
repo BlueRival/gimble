@@ -1,15 +1,14 @@
 /** A mock connector that keeps every rule, and parts to break one rule at a time. */
-import {
-  type ConfiguredConnector,
-  type Connector,
-  type ConnectorManifest,
-  type ConnectorVersion,
-  type FieldFeature,
-  type FeatureOf,
-  type ObjectFeature,
-  type ObjectHandlers,
+import type { CrmConnector } from '@gimble/core';
+import type {
+  BrowserSignIn,
+  ConnectorVersion,
+  DirectSignIn,
+  FieldFeature,
+  FeatureOf,
+  ObjectFeature,
+  ObjectHandlers,
 } from '@gimble/core/connector';
-import { ConnectorId } from '@gimble/core';
 
 export const field = (changes: Partial<FieldFeature> = {}): FieldFeature => ({
   readable: true,
@@ -56,31 +55,33 @@ export function mockVersion(changes: Partial<ConnectorVersion>): ConnectorVersio
   };
 }
 
-interface Parts extends Partial<ConfiguredConnector> {
-  readonly manifest?: Partial<ConnectorManifest>;
-}
+export const failed = async () => ({
+  ok: false as const,
+  error: { code: 'internal' as const, message: 'Not used.', retryable: false },
+});
 
-export function mockConnector({ manifest, ...parts }: Parts): Connector {
-  const configured: ConfiguredConnector = {
-    setup: { inputs: () => [], plan: () => ({ ok: true, value: { kind: 'authorization_code', attributes: {} } }) },
-    auth: { apply: () => ({}) },
+export const oauth: BrowserSignIn = {
+  fields: [],
+  pkce: false,
+  authorizationUrl: ({ state }) => ({ ok: true, value: `https://login.example.com/?state=${state}` }),
+  exchange: failed,
+};
+export const key: DirectSignIn = {
+  fields: [{ key: 'apiKey', label: 'API key', type: 'secret', required: true }],
+  signIn: failed,
+};
+export const apply = () => ({});
+
+export function mockConnector(changes: Partial<CrmConnector> = {}): CrmConnector {
+  return {
+    name: 'acme-crm',
+    displayName: 'Acme CRM',
+    allowedHosts: ['api.example.com'],
+    limits: [],
+    auth: { oauth, refresh: failed, apply },
     versions: { v1: mockVersion({}) },
     defaultVersion: 'v1',
-    ...parts,
-  };
-  return {
-    manifest: {
-      id: ConnectorId.parse('acme-crm'),
-      displayName: 'Acme CRM',
-      tenancy: 'one_per_grant',
-      grantTypes: ['authorization_code'],
-      pkce: true,
-      refreshTokenRotation: 'every_refresh',
-      allowedHosts: ['api.example.com'],
-      limits: [],
-      ...manifest,
-    },
-    configure: () => configured,
+    ...changes,
   };
 }
 
@@ -99,10 +100,6 @@ const companyFields = [
   'addresses',
   'status',
 ];
-export const failed = async () => ({
-  ok: false as const,
-  error: { code: 'internal' as const, message: 'Not used.', retryable: false },
-});
 export const companies = (): NonNullable<ObjectHandlers['company']> => ({
   get: failed,
   create: failed,
@@ -117,9 +114,5 @@ export function version(changes: Partial<ConnectorVersion> = {}): ConnectorVersi
   return mockVersion({ features: { company: companyFeatures() }, objects: { company: companies() }, ...changes });
 }
 
-export const signIn = { authorizationUrl: () => 'https://example.com/sign-in', exchange: failed, refresh: failed };
-export const apply = () => ({});
-
-export function connector(changes: { versions?: Record<string, ConnectorVersion>; defaultVersion?: string } = {}) {
-  return mockConnector({ auth: { ...signIn, apply }, versions: { v1: version() }, defaultVersion: 'v1', ...changes });
-}
+export const connector = (changes: Partial<CrmConnector> = {}) =>
+  mockConnector({ versions: { v1: version() }, ...changes });

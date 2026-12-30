@@ -15,7 +15,7 @@ const settings = async () => ({ ok: true as const, value: {} });
 async function limited(changes: Partial<Features> = {}) {
   const deal = handlers();
   const narrow = vi.fn(async () => ({ ok: true as const, value: { deal: features(changes) } }));
-  const opened = await openCrm({ objects: { deal }, version: { features: { deal: features(changes) }, narrow } });
+  const opened = openCrm({ objects: { deal }, version: { features: { deal: features(changes) }, narrow } });
   return { ...opened, deal, narrow };
 }
 
@@ -39,7 +39,7 @@ describe('what a connection does not support', () => {
       ok: true as const,
       value: { items: [definition({ unifiedField: 'ownerId', readOnly: true })] },
     });
-    const { crm } = await openCrm({ objects: { deal }, version: { fields: { list, settings } } });
+    const { crm } = openCrm({ objects: { deal }, version: { fields: { list, settings } } });
     expect(await crm.deals.create({ name: 'a', ownerId: 'u-1' })).toMatchObject({ ok: false });
     expect(await crm.deals.create({ name: 'a' })).toMatchObject({ ok: true });
     expect(deal.create).toHaveBeenCalledTimes(1);
@@ -47,7 +47,7 @@ describe('what a connection does not support', () => {
 
   it('does not accept a unified field as a custom field to read', async () => {
     const list = async () => ({ ok: true as const, value: { items: [definition({ unifiedField: 'ownerId' })] } });
-    const { crm } = await openCrm({ objects: { deal: handlers() }, version: { fields: { list, settings } } });
+    const { crm } = openCrm({ objects: { deal: handlers() }, version: { fields: { list, settings } } });
     const refused = await crm.deals.get('d-1', { fields: ['tier'] });
     expect(refused).toMatchObject({ error: { issues: [{ path: 'fields.0' }] } });
   });
@@ -56,20 +56,20 @@ describe('what a connection does not support', () => {
 it('a stage is left to the CRM when the connection has no pipelines', async () => {
   const deal = handlers();
   const fields = { name: field(), stageId: field() };
-  const { crm } = await openCrm({ objects: { deal }, version: { features: { deal: features({ fields }) } } });
+  const { crm } = openCrm({ objects: { deal }, version: { features: { deal: features({ fields }) } } });
   expect(await crm.deals.update('d-1', { stageId: 's-9' })).toMatchObject({ ok: true });
 });
 
 it('a call gives the failure of the token refresh', async () => {
-  const refresh = async () => fail('auth_required', 'Connect the account again.');
-  const { crm, clock } = await openCrm({ objects: { deal: handlers() }, auth: { refresh } });
+  const refresh = async () => fail('unavailable', 'The CRM is down.', { retryable: true });
+  const { crm, clock } = openCrm({ objects: { deal: handlers() }, auth: { refresh } });
   clock.advance(7_200_000);
-  expect(await crm.deals.get('d-1')).toMatchObject({ error: { code: 'auth_required' } });
+  expect(await crm.deals.get('d-1')).toMatchObject({ error: { code: 'unavailable' } });
 });
 
 it('a delete gives no value, whatever the connector returns', async () => {
   const junk: { ok: true; value: undefined; note: string } = { ok: true, value: undefined, note: 'from the vendor' };
-  const { crm } = await openCrm({ objects: { deal: { ...handlers(), delete: async () => junk } } });
+  const { crm } = openCrm({ objects: { deal: { ...handlers(), delete: async () => junk } } });
   expect(await crm.deals.delete('d-1')).toStrictEqual({ ok: true, value: undefined });
 });
 
@@ -82,7 +82,7 @@ describe('converting a lead', () => {
     const convert = vi.fn<Convert>(async () => ({ ok: true, value: result }));
     const list = async () => ({ ok: true as const, value: { items: [pipeline()] } });
     const lead = features({ convertRequires: ['deal.closeDate'] });
-    const opened = await openCrm({
+    const opened = openCrm({
       objects: { lead: { convert }, pipeline: { list } },
       version: { features: { lead, pipeline: features() } },
     });

@@ -74,7 +74,7 @@ interface Position {
 
 /** Finds out where a list goes on. The version that made a cursor also finishes it. */
 function positionOf(session: Session, operation: string, cursor: string | undefined): Outcome<Position> {
-  const owner = { connector: session.connectorId, operation };
+  const owner = { connector: session.connector, operation };
   const position = (versionName: string, next: Position['next']): Outcome<Position> => ({
     ok: true,
     value: { versionName, next, wrap: (following) => wrapCursor(owner, versionName, following) },

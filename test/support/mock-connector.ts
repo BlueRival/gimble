@@ -1,11 +1,4 @@
-import type {
-  ConfiguredConnector,
-  Connector,
-  ConnectorManifest,
-  ConnectorVersion,
-  ObjectFeatures,
-} from '../../src/contract/connector.js';
-import { ConnectorId } from '../../src/model/primitives.js';
+import type { ConnectorVersion, CrmConnector, ObjectFeatures } from '../../src/contract/connector.js';
 import { features } from '../samples/features.js';
 
 /** One version of the API of an invented vendor. It has no objects and no fields until `changes` adds them. */
@@ -26,14 +19,13 @@ export function mockFeatures(...objectTypes: readonly (keyof ObjectFeatures)[]):
   return Object.fromEntries(objectTypes.map((objectType) => [objectType, features()]));
 }
 
-interface Parts extends Partial<ConfiguredConnector> {
-  readonly manifest?: Partial<ConnectorManifest>;
-}
-
-/** A connector for an invented vendor. Its functions are the ones a test gives it. */
-export function mockConnector({ manifest, ...parts }: Parts = {}): Connector {
-  const configured: ConfiguredConnector = {
-    setup: { inputs: () => [], plan: () => ({ ok: true, value: { kind: 'authorization_code', attributes: {} } }) },
+/** A connector for an invented vendor. Its functions are the ones a test gives it. It has no way to sign in. */
+export function mockConnector(changes: Partial<CrmConnector> = {}): CrmConnector {
+  return {
+    name: 'acme-crm',
+    displayName: 'Acme CRM',
+    allowedHosts: ['api.example.com'],
+    limits: [],
     auth: {
       apply: (credentials) => ({
         headers: { authorization: credentials.kind === 'oauth' ? credentials.accessToken : credentials.apiKey },
@@ -41,20 +33,6 @@ export function mockConnector({ manifest, ...parts }: Parts = {}): Connector {
     },
     versions: { v2: mockVersion() },
     defaultVersion: 'v2',
-    ...parts,
-  };
-  return {
-    manifest: {
-      id: ConnectorId.parse('acme-crm'),
-      displayName: 'Acme CRM',
-      tenancy: 'one_per_grant',
-      grantTypes: ['authorization_code'],
-      pkce: true,
-      refreshTokenRotation: 'every_refresh',
-      allowedHosts: ['api.example.com'],
-      limits: [],
-      ...manifest,
-    },
-    configure: () => configured,
+    ...changes,
   };
 }

@@ -2,13 +2,12 @@ import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
 import type { Classifier, HttpRequest } from '../../../src/contract/http.js';
 import { fail, type Outcome } from '../../../src/contract/outcome.js';
-import type { DiagnosticEvent, RequestEvent } from '../../../src/contract/services.js';
-import type { Credentials, QuotaReading } from '../../../src/model/connection.js';
+import type { Credentials } from '../../../src/model/connection.js';
 import { createEnvironment } from '../../../src/runtime/environment.js';
 import { type Access, createHttpClient } from '../../../src/runtime/http.js';
 import { createLimiter } from '../../../src/runtime/limiter.js';
 import { gaveUp } from '../../../src/runtime/retry.js';
-import { oauthConnection } from '../../samples/connections.js';
+import { mockLogger } from '../../support/mock-logger.js';
 import { fakeClock } from '@gimble/core/testkit';
 import { json, mockFetch, type Sent } from '@gimble/core/testkit';
 
@@ -35,19 +34,14 @@ const token = (accessToken: string): Credentials => ({ kind: 'oauth', accessToke
 function setUp(answer: Parameters<typeof mockFetch>[0], access: Partial<Access> = {}) {
   const clock = fakeClock();
   const network = mockFetch(answer);
-  const diagnostics: DiagnosticEvent[] = [];
-  const requests: RequestEvent[] = [];
+  const log = mockLogger();
   const closing = new AbortController();
-  const hooks = {
-    onDiagnostic: (event: DiagnosticEvent) => void diagnostics.push(event),
-    onRequest: (event: RequestEvent) => void requests.push(event),
-  };
   const http = createHttpClient({
     env: {
-      ...createEnvironment({ clock, fetch: network.fetch, hooks }),
-      random: { id: () => 'reference-1', fraction: () => 0.5 },
+      ...createEnvironment({ clock, fetch: network.fetch, logger: log.logger }),
+      random: { id: () => 'reference-1', uuid: () => 'uuid-1', fraction: () => 0.5 },
     },
-    origin: { connectorId: oauthConnection().connectorId, version: 'v2', connectionId: 'c-1' },
+    origin: { connector: 'acme-crm', version: 'v2', connectionId: 'c-1' },
     allowedHosts: ['api.example.com'],
     signal: closing.signal,
     access: {
@@ -58,11 +52,10 @@ function setUp(answer: Parameters<typeof mockFetch>[0], access: Partial<Access> 
       }),
       limiter: createLimiter({ clock }),
       limits: () => [],
-      onQuota: () => undefined,
       ...access,
     },
   });
-  return { http, clock, sent: network.sent, diagnostics, requests, closing };
+  return { http, clock, sent: network.sent, failures: log.failures, closing };
 }
 
 describe('sending', () => {
@@ -105,8 +98,7 @@ describe('sending', () => {
     expect(sent[1]?.headers.get('authorization')).toBe('Basic cGF0OnNlY3JldA==');
   });
 
-  test('requests keep to the limits, and the remaining quota is passed on', async () => {
-    const quotas: QuotaReading[] = [];
+  test('requests keep to the limits', async () => {
     let open = 0;
     let most = 0;
     const answer = async () => {
@@ -117,17 +109,14 @@ describe('sending', () => {
     };
     const { http } = setUp(answer, {
       limits: () => [{ key: 'one', kind: 'concurrency', limit: 1 }],
-      onQuota: (quota) => void quotas.push(quota),
     });
-    const quota: QuotaReading = { rule: 'rate', remaining: 3 };
 
-    await Promise.all([1, 2, 3].map(() => http.text(list, () => ({ kind: 'ok', quota }))));
+    await Promise.all([1, 2, 3].map(() => http.text(list, classify)));
 
     expect(most).toBe(1);
-    expect(quotas).toEqual([quota, quota, quota]);
   });
 
-  test('an address the manifest does not allow is refused and nothing is sent', async () => {
+  test('an address the connector does not allow is refused and nothing is sent', async () => {
     const { http, sent } = setUp(() => json(200, {}));
 
     const result = await http.text({ ...list, url: 'https://evil.test/' }, classify);
@@ -137,19 +126,19 @@ describe('sending', () => {
   });
 
   test('an answer of another shape tells the operator where, and the application nothing of it', async () => {
-    const { http, diagnostics } = setUp(() => json(200, { vendorField: 'x' }));
+    const { http, failures } = setUp(() => json(200, { vendorField: 'x' }));
 
     const result = await http.json(list, z.object({ vendorField: z.number() }), classify);
 
     expect(result).toMatchObject({ ok: false, error: { code: 'response_invalid', reference: 'reference-1' } });
     expect(JSON.stringify(result)).not.toContain('vendorField');
-    expect(diagnostics[0]?.vendorMessage).toContain('vendorField');
+    expect(failures()[0]?.['vendorMessage']).toContain('vendorField');
   });
 });
 
 describe('retries', () => {
   test('a read is tried four times with growing delays, and reported once', async () => {
-    const { http, clock, sent, diagnostics, requests } = setUp(() => json(429, {}));
+    const { http, clock, sent, failures } = setUp(() => json(429, {}));
     const result = http.text(list, classify);
     for (const delay of [250, 500, 1000]) {
       await clock.whenSleeping(delay);
@@ -158,13 +147,7 @@ describe('retries', () => {
 
     expect(await result).toMatchObject({ ok: false, error: { code: 'rate_limited', retryable: true } });
     expect(sent).toHaveLength(4);
-    expect(requests.map(({ attempt, status }) => [attempt, status])).toEqual([
-      [1, 429],
-      [2, 429],
-      [3, 429],
-      [4, 429],
-    ]);
-    expect(diagnostics).toMatchObject([{ reference: 'reference-1', vendorStatus: 429, vendorCode: 'E429' }]);
+    expect(failures()).toMatchObject([{ reference: 'reference-1', vendorStatus: 429, vendorCode: 'E429' }]);
   });
 
   test('the delay the CRM asks for wins, and one that is too long is handed to the application', async () => {
@@ -178,13 +161,13 @@ describe('retries', () => {
   });
 
   test('a write that gets no answer is not sent again, and the error says it may have been done', async () => {
-    const { http, sent, diagnostics } = setUp(() => new Error('socket hang up'));
+    const { http, sent, failures } = setUp(() => new Error('socket hang up'));
 
     const result = await http.text(create, classify);
 
     expect(result).toMatchObject({ error: { code: 'unavailable', message: expect.stringContaining('may have been') } });
     expect(sent).toHaveLength(1);
-    expect(diagnostics[0]?.vendorMessage).toBe('socket hang up');
+    expect(failures()[0]?.['vendorMessage']).toBe('socket hang up');
   });
 
   test('a create refused for too many requests is sent again, because it did nothing', async () => {
@@ -263,10 +246,10 @@ describe('refused credentials', () => {
 
   test('when there are no new credentials, the operator still sees what the CRM said', async () => {
     const gone: Outcome<never> = fail('auth_required', 'Sign in again.');
-    const { http, diagnostics } = setUp(() => json(401, {}), { renew: async () => gone });
+    const { http, failures } = setUp(() => json(401, {}), { renew: async () => gone });
 
     expect(await http.text(list, classify)).toMatchObject({ error: { message: 'Sign in again.' } });
-    expect(diagnostics).toMatchObject([{ vendorCode: 'E401', vendorStatus: 401 }]);
+    expect(failures()).toMatchObject([{ vendorCode: 'E401', vendorStatus: 401 }]);
   });
 });
 
@@ -283,22 +266,4 @@ test('closing while a request is on its way, or while waiting for a retry, ends 
   await clock.whenSleeping(30_000);
   closing.abort();
   expect(await request).toMatchObject({ error: { code: 'aborted' } });
-});
-
-test('a hook that throws or never ends does not fail the request', async () => {
-  const clock = fakeClock();
-  const { fetch } = mockFetch(() => json(200, {}));
-  const run = (onRequest: () => Promise<void>) =>
-    createHttpClient({
-      env: createEnvironment({ clock, fetch, hooks: { onRequest } }),
-      origin: { connectorId: 'acme-crm', version: 'v2' },
-      allowedHosts: ['api.example.com'],
-      signal: new AbortController().signal,
-    }).text({ ...list, auth: 'none' }, classify);
-
-  expect((await run(() => Promise.reject(new Error('broken')))).ok).toBe(true);
-  const slow = run(() => new Promise(() => undefined));
-  await clock.whenSleeping(5000);
-  clock.advance(5000);
-  expect((await slow).ok).toBe(true);
 });

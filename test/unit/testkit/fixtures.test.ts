@@ -30,15 +30,17 @@ function faultsOf(files: Readonly<Record<string, string | object>>): string {
 }
 
 describe('fixturesOf', () => {
-  test('gathers calls, field definitions, settings, capabilities and setup of every version into one value', () => {
+  test('gathers calls, field definitions, settings, capabilities and sign-ins of every version into one value', () => {
     const capabilities = { source, responses: [response], capabilities: { objects: {} } };
-    const setup = { source, inputs: { domain: 'example' }, account: 't-2', responses: [response] };
+    const oauth = { source, values: { domain: 'example' }, returned: { code: 'c-1' }, responses: [response] };
+    const key = { source, values: { apiKey: 'k-1' }, responses: [] };
     const result = fixturesOf({
       'v1/contact/get.json': JSON.stringify(call),
       'v1/contact/missing.json': JSON.stringify(failure),
       'v1/fields/contact.json': JSON.stringify({ source, responses: [response], definitions: [definition] }),
       'v1/settings.json': JSON.stringify({ source, responses: [response], settings: { defaultCurrency: 'USD' } }),
-      'v1/setup.json': JSON.stringify(setup),
+      'v1/sign-in/oauth.json': JSON.stringify(oauth),
+      'v1/sign-in/key.json': JSON.stringify(key),
       'v1/capabilities.json': JSON.stringify(capabilities),
       'v2/contact/get.json': JSON.stringify(call),
     });
@@ -52,9 +54,9 @@ describe('fixturesOf', () => {
           fields: { contact: fields },
           settings,
           capabilities,
-          setup,
+          signIn: { oauth, key },
         },
-        v2: { calls: { contact: { get: call } }, fields: {} },
+        v2: { calls: { contact: { get: call } }, fields: {}, signIn: {} },
       },
     });
   });
@@ -74,24 +76,18 @@ describe('fixturesOf', () => {
     expect(faultsOf({ 'v1/capabilities.json': capabilities })).toMatch(fault);
   });
 
-  test('reads a changes file, and checks the time of each request', () => {
-    const request = { method: 'POST', url: 'https://app.example.com/changes', headers: {}, body: '[]' };
-    const received = { at: '2026-01-01T00:00:00Z', request, changes: [] };
-    const changes = { source, received: [received] };
-    const read = fixturesOf({ 'v1/changes.json': JSON.stringify(changes) });
-    expect(read).toEqual({ ok: true, fixtures: { v1: { calls: {}, fields: {}, changes } } });
-    const wrong = { source, received: [{ ...received, at: 'today' }] };
-    expect(faultsOf({ 'v1/changes.json': wrong })).toMatch(/^v1\/changes\.json at "received\.0\.at"/u);
-  });
-
   test('names a file that is not JSON', () => {
     expect(faultsOf({ 'v1/contact/get.json': '{ "source": ' })).toMatch(/^v1\/contact\/get\.json is not JSON/u);
   });
 
-  test('names a file outside the layout: an unknown object, a wrong depth, or not .json', () => {
-    expect(
-      faultsOf({ 'v1/contract/get.json': call, 'v1/contact/old/get.json': call, 'v1/contact/notes.txt': 'notes' }),
-    ).toMatch(/^v1\/contact\/notes\.txt[^\n]*\nv1\/contact\/old\/get\.json[^\n]*\nv1\/contract\/get\.json/u);
+  test('names a file outside the layout: an unknown object or way to sign in, a wrong depth, or not .json', () => {
+    const files = ['contact/notes.txt', 'contact/old/get.json', 'contract/get.json', 'sign-in/token.json'];
+    const given = Object.fromEntries(files.map((file) => [`v1/${file}`, call]));
+    const found = faultsOf(given).split('\n');
+    expect(found).toHaveLength(files.length);
+    files.forEach((file, index) => {
+      expect(found[index]).toContain(`v1/${file} is not a fixture path`);
+    });
   });
 
   test('refuses a key the format does not have', () => {
@@ -102,10 +98,10 @@ describe('fixturesOf', () => {
     const faults = faultsOf({
       'v1/contact/missing.json': { ...failure, expect: { ok: false } },
       'v1/contact/get.json': { ...call, responses: [] },
-      'v1/setup.json': { source, callbackParams: { code: 1 }, responses: [response] },
+      'v1/sign-in/oauth.json': { source, returned: { code: 1 }, responses: [response] },
     });
     expect(faults).toMatch(
-      /get\.json at "responses"[\s\S]*missing\.json at "expect\.code"[\s\S]*setup\.json at "callbackParams\.code"/u,
+      /get\.json at "responses"[\s\S]*missing\.json at "expect\.code"[\s\S]*oauth\.json at "returned\.code"/u,
     );
   });
 });
@@ -114,7 +110,9 @@ describe('loadFixtures', () => {
   const directory = (name: string) => fileURLToPath(new URL(`../../testkit/fixtures/loader/${name}`, import.meta.url));
 
   test('reads every file below the directory into one value', async () => {
-    expect(await loadFixtures(directory('sound'))).toEqual({ v1: { calls: { contact: { get: call } }, fields: {} } });
+    expect(await loadFixtures(directory('sound'))).toEqual({
+      v1: { calls: { contact: { get: call } }, fields: {}, signIn: {} },
+    });
   });
 
   test('throws a usage error that lists the faults', async () => {

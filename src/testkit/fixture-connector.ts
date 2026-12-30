@@ -1,12 +1,10 @@
-import type { ObjectType, Operation } from '../index.js';
+import type { AuthMethod, CrmConnector, ObjectType, Operation } from '../index.js';
 import type {
   AuthContext,
   CallContext,
-  Connector,
   ConnectorAuth,
   ConnectorVersion,
-  Credentials,
-  ExchangeInput,
+  DirectSignIn,
   Failure,
   FieldsHandler,
   HttpClient,
@@ -14,6 +12,8 @@ import type {
   LeadHandler,
   ObjectFeatures,
   ObjectHandlers,
+  Outcome,
+  SignedIn,
 } from '../connector.js';
 import { fixtureHeader } from './fixture-network.js';
 
@@ -32,18 +32,49 @@ function within<C extends AuthContext>(ctx: C, file: string): C {
   return { ...ctx, http: tagged(ctx.http, file) };
 }
 
-function signIn(auth: ConnectorAuth, file: string): ConnectorAuth {
-  const { exchange, verifyApiKey, refresh } = auth;
+/** Every way to sign in, in the order in which the testkit chooses one. */
+export const authMethods = [
+  'oauth',
+  'clientCredentials',
+  'key',
+  'certificate',
+] as const satisfies readonly AuthMethod[];
+
+/** Hears of the credentials that a sign-in gave. */
+type Heard = (signedIn: SignedIn) => void;
+
+const noting =
+  (heard: Heard) =>
+  (outcome: Outcome<SignedIn>): Outcome<SignedIn> => {
+    if (outcome.ok) heard(outcome.value);
+    return outcome;
+  };
+
+function direct(given: DirectSignIn | undefined, file: string, heard: Heard): DirectSignIn | undefined {
+  if (given === undefined) return undefined;
+  const { fields, signIn } = given;
+  return { fields, signIn: async (ctx, values) => noting(heard)(await signIn(within(ctx, file), values)) };
+}
+
+/** The ways to sign in with their requests marked, and `refresh` marked with the fixture of the way in use. */
+function markedAuth(auth: ConnectorAuth, { version, method, heard }: Marking): ConnectorAuth {
+  const { oauth, refresh, ...others } = auth;
+  const fileOf = (name: AuthMethod) => `${version}/sign-in/${name}.json`;
+  const [clientCredentials, key, certificate] = (['clientCredentials', 'key', 'certificate'] as const).map((name) =>
+    direct(auth[name], fileOf(name), heard),
+  );
   return {
-    ...auth,
-    ...(exchange && { exchange: (ctx: AuthContext, input: ExchangeInput) => exchange(within(ctx, file), input) }),
-    ...(verifyApiKey && {
-      verifyApiKey: (ctx: AuthContext, input: Parameters<typeof verifyApiKey>[1]) =>
-        verifyApiKey(within(ctx, file), input),
+    ...others,
+    ...(oauth && {
+      oauth: {
+        ...oauth,
+        exchange: async (ctx, input) => noting(heard)(await oauth.exchange(within(ctx, fileOf('oauth')), input)),
+      },
     }),
-    ...(refresh && {
-      refresh: (ctx: AuthContext, credentials: Credentials) => refresh(within(ctx, file), credentials),
-    }),
+    ...(clientCredentials && { clientCredentials }),
+    ...(key && { key }),
+    ...(certificate && { certificate }),
+    ...(refresh && { refresh: async (ctx, credentials) => refresh(within(ctx, fileOf(method)), credentials) }),
   };
 }
 
@@ -76,23 +107,36 @@ function marked(given: ConnectorVersion, version: string): ConnectorVersion {
   };
 }
 
+/** How `fixtureConnector` marks a connector. */
+export interface Marking {
+  readonly version: string;
+  /** The way to sign in that the connection uses. */
+  readonly method: AuthMethod;
+  readonly heard: Heard;
+}
+
 /**
- * The connector with every request of its sign-in, field definitions, settings, `narrow` and pipeline list marked with
+ * The connector with every request of its sign-ins, field definitions, settings, `narrow` and pipeline list marked with
  * the fixture file of `version` that answers it. Core reads pipelines before a deal write, so `pipeline/list.json`
  * answers that read in every call. Requests of the other object handlers are not marked: the call fixture that runs
- * answers them.
+ * answers them. New connections use `version`.
  */
-export function fixtureConnector(connector: Connector, version: string): Connector {
+export function fixtureConnector(connector: CrmConnector, marking: Marking): CrmConnector {
+  const { version } = marking;
+  const { versions, auth } = connector;
+  const given = versions[version];
   return {
-    manifest: connector.manifest,
-    configure: (options) => {
-      const configured = connector.configure(options);
-      const given = configured.versions[version];
-      const versions =
-        given === undefined ? configured.versions : { ...configured.versions, [version]: marked(given, version) };
-      return { ...configured, auth: signIn(configured.auth, `${version}/setup.json`), versions };
-    },
+    ...withParts(connector),
+    auth: markedAuth(auth, marking),
+    versions: given === undefined ? versions : { ...versions, [version]: marked(given, version) },
+    defaultVersion: version,
   };
+}
+
+/** The parts of a connector by name, because an object made by a class does not spread. */
+export function withParts(connector: CrmConnector, changes: Partial<CrmConnector> = {}): CrmConnector {
+  const { name, displayName, allowedHosts, limits, auth, versions, defaultVersion } = connector;
+  return { name, displayName, allowedHosts, limits, auth, versions, defaultVersion, ...changes };
 }
 
 /** A handler that every operation accepts in place of its own. It gets the context core gives every handler. */
@@ -106,19 +150,15 @@ export interface HandlerPlace {
 }
 
 /** The connector with one handler replaced by `probe`. The rest stays as it is. */
-export function withProbe(connector: Connector, place: HandlerPlace, probe: Probe): Connector {
+export function withProbe(connector: CrmConnector, place: HandlerPlace, probe: Probe): CrmConnector {
   const { version, objectType, handler } = place;
-  return {
-    manifest: connector.manifest,
-    configure: (options) => {
-      const configured = connector.configure(options);
-      const given = configured.versions[version];
-      if (given === undefined) return configured;
-      const replaced = { ...given.objects[objectType], [handler]: probe };
-      const objects: ObjectHandlers = { ...given.objects, [objectType]: replaced };
-      return { ...configured, versions: { ...configured.versions, [version]: { ...given, objects } } };
-    },
+  const given = connector.versions[version];
+  if (given === undefined) return connector;
+  const objects: ObjectHandlers = {
+    ...given.objects,
+    [objectType]: { ...given.objects[objectType], [handler]: probe },
   };
+  return withParts(connector, { versions: { ...connector.versions, [version]: { ...given, objects } } });
 }
 
 /** The name of the handler function of each operation. */

@@ -1,5 +1,3 @@
-import type { ErrorCode } from '../model/errors.js';
-
 export interface Clock {
   /** Milliseconds since 1970 in UTC. */
   now: () => number;
@@ -9,44 +7,15 @@ export interface Clock {
 
 export type LogFields = Readonly<Record<string, string | number | boolean>>;
 
-/** Receives events with stable snake_case names. It never receives credentials. */
+/**
+ * Receives events with stable snake_case names. It never receives credentials. The event `call_failed` has what the CRM
+ * said in `vendorMessage`, which can hold data of the customer.
+ */
 export interface Logger {
   debug: (event: string, fields: LogFields) => void;
   info: (event: string, fields: LogFields) => void;
   warn: (event: string, fields: LogFields) => void;
   error: (event: string, fields: LogFields) => void;
-}
-
-/** One attempt of one request to the CRM. */
-export interface RequestEvent {
-  readonly connectorId: string;
-  readonly connectionId?: string;
-  readonly operation: string;
-  /** Absent when no response arrived. */
-  readonly status?: number;
-  /** The first attempt is 1. */
-  readonly attempt: number;
-  readonly durationMs: number;
-}
-
-/** One failure, with what the CRM said about it. `vendorMessage` can hold customer data. */
-export interface DiagnosticEvent {
-  /** The `reference` of the error the application got. */
-  readonly reference: string;
-  readonly connectorId: string;
-  readonly version: string;
-  readonly connectionId?: string;
-  readonly operation: string;
-  readonly errorCode: ErrorCode;
-  readonly vendorStatus?: number;
-  readonly vendorCode?: string;
-  readonly vendorMessage?: string;
-}
-
-/** Functions the operator passes in. A hook that fails or is slow never fails a call. */
-export interface Hooks {
-  onRequest?: (event: RequestEvent) => void | Promise<void>;
-  onDiagnostic?: (event: DiagnosticEvent) => void | Promise<void>;
 }
 
 /** One limit to respect. Requests with the same `key` count together. */

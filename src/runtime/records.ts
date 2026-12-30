@@ -73,7 +73,7 @@ export async function receiveRecord<R extends Row>(
   schema: z.ZodType<R, object>,
   outcome: Outcome<R>,
 ): Promise<Outcome<R>> {
-  const record = await received(answered.site, schema, outcome);
+  const record = received(answered.site, schema, outcome);
   if (!record.ok) return record;
   const read = await readCustomFields(answered, [record.value], () => '');
   return read.ok ? { ok: true, value: read.value(record.value) } : read;
@@ -85,7 +85,7 @@ export async function receiveRecords<R extends Row>(
   schema: z.ZodType<R, object>,
   outcome: Outcome<Page<R>>,
 ): Promise<Outcome<Page<R>>> {
-  const listed = await received<Page<R>, Page<object>>(answered.site, page(schema), outcome);
+  const listed = received<Page<R>, Page<object>>(answered.site, page(schema), outcome);
   if (!listed.ok) return listed;
   const read = await readCustomFields(answered, listed.value.items, (index) => `items.${index}.`);
   return read.ok ? { ok: true, value: { ...listed.value, items: listed.value.items.map(read.value) } } : read;

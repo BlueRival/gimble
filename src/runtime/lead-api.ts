@@ -2,11 +2,12 @@ import { objectSchemas } from '../contract/objects.js';
 import type { Outcome } from '../contract/outcome.js';
 import { LeadConvert, LeadConvertResult } from '../model/people.js';
 import type { LeadApi } from './api.js';
-import { type Handle, type Plan, runCall } from './call.js';
+import { type Plan, runCall } from './call.js';
 import { checkConvert } from './checks.js';
 import { createObjectApi } from './object-api.js';
 import { received } from './output.js';
 import { checkPlace, readId, readInput, specOf } from './plans.js';
+import type { Session } from './session.js';
 
 const spec = specOf('lead', objectSchemas.lead, ({ objects }) => objects.lead);
 const { objectType, handler } = spec;
@@ -29,11 +30,11 @@ function planConvert(versionName: string, lead: string, given: object): Outcome<
 }
 
 /** The operations of leads on one connection. */
-export function createLeadApi(handle: Handle): LeadApi {
+export function createLeadApi(session: Session): LeadApi {
   return {
-    ...createObjectApi(handle, spec),
+    ...createObjectApi(session, spec),
     convert: (id, input) =>
-      runCall(handle, { objectType, operation: 'convert', handler }, ({ versionName }) =>
+      runCall(session, { objectType, operation: 'convert', handler }, ({ versionName }) =>
         planConvert(versionName, id, input),
       ),
   };

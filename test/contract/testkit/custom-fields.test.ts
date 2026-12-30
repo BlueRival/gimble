@@ -3,7 +3,7 @@ import type { CallContext, JsonObject } from '@gimble/core/connector';
 import { describe, expect, test } from 'vitest';
 import { runConnectorContract } from '../../../src/testkit/contract.js';
 import { CallFixture, FieldsFixture } from '../../../src/testkit/fixtures.js';
-import { classify, httpConnector, listCompanies, setup, source } from '../../testkit/http-connector.js';
+import { classify, httpConnector, listCompanies, signIn, source } from '../../testkit/http-connector.js';
 import { companies } from '../../testkit/mock-connector.js';
 import { z } from 'zod';
 
@@ -40,8 +40,8 @@ const tiered = httpConnector({ objects: { company: { ...companies(), get: tiered
 
 /** The report entries of check custom_fields that fail. */
 async function customFaults(company: Readonly<Record<string, CallFixture>>, definitions = [field('tier', 'text')]) {
-  const v1 = { calls: { company }, fields: fieldsOf(definitions), setup };
-  const report = await runConnectorContract({ connector: tiered, options: {}, fixtures: { v1 } });
+  const v1 = { calls: { company }, fields: fieldsOf(definitions), signIn };
+  const report = await runConnectorContract({ connector: tiered, fixtures: { v1 } });
   return report.filter((entry) => entry.check === 'custom_fields' && !entry.passed);
 }
 const place = 'Version "v1", company case "get":';

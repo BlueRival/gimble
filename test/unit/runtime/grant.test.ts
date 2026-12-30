@@ -2,7 +2,6 @@ import { describe, expect, test } from 'vitest';
 import { fail, type Outcome } from '../../../src/contract/outcome.js';
 import type { ConnectionData, Credentials } from '../../../src/model/connection.js';
 import { createGrant, type Grant } from '../../../src/runtime/grant.js';
-import { openConnection, saveConnection } from '../../../src/runtime/saved.js';
 import { keyConnection, oauthConnection } from '../../samples/connections.js';
 import { fakeClock } from '@gimble/core/testkit';
 import { mockStore } from '../../support/mock-store.js';
@@ -44,17 +43,12 @@ const expired = {
 function setUp(connection: ConnectionData = oauthConnection(expired), answer?: Refresh) {
   const clock = fakeClock();
   const vendor = mockVendor(clock);
-  const store = mockStore(saveConnection(connection));
+  const store = mockStore(connection);
   const open = (from = connection): Grant =>
     createGrant({ clock, connection: from, update: store.update, refresh: answer ?? vendor.refresh });
   return { clock, sent: vendor.sent, store, open, grant: open() };
 }
 
-const inStore = (saved: string) => {
-  const opened = openConnection(saved, oauthConnection().connectorId);
-  if (!opened.ok) throw new Error('The saved value is broken');
-  return opened.value;
-};
 const issued = (accessToken: string) => ({ ok: true, value: { accessToken } });
 
 describe('a token that is not valid for long enough', () => {
@@ -65,7 +59,7 @@ describe('a token that is not valid for long enough', () => {
 
     expect(answers).toMatchObject([issued('access-1'), issued('access-1')]);
     expect(sent).toEqual(['refresh-0']);
-    expect(inStore(store.saved())).toMatchObject({ revision: 1, credentials: { refreshToken: 'refresh-1' } });
+    expect(store.stored().connection).toMatchObject({ revision: 1, credentials: { refreshToken: 'refresh-1' } });
   });
 
   test('two handles with the same saved value cause one refresh', async () => {
@@ -101,7 +95,7 @@ describe('a token that is not valid for long enough', () => {
 
     await grant.current();
 
-    expect(inStore(store.saved()).credentials).toMatchObject({ accessToken, refreshToken: 'refresh-0' });
+    expect(store.stored().connection.credentials).toMatchObject({ accessToken, refreshToken: 'refresh-0' });
   });
 
   test('a new refresh token does not take over when the old one ends', async () => {
@@ -110,7 +104,7 @@ describe('a token that is not valid for long enough', () => {
 
     await grant.current();
 
-    expect(inStore(store.saved()).credentials).not.toHaveProperty('refreshTokenExpiresAt');
+    expect(store.stored().connection.credentials).not.toHaveProperty('refreshTokenExpiresAt');
   });
 
   test('a new token that lives shorter than the margin is still refreshed once', async () => {
@@ -140,27 +134,27 @@ describe('a refused token', () => {
     expect(sent).toHaveLength(1);
   });
 
-  test('a refused API key is never refreshed, and later calls fail at once', async () => {
+  test('a refused API key is never refreshed, and is stored as refused, so later calls fail at once', async () => {
     const connection = keyConnection();
     const { grant, sent, store } = setUp(connection);
 
     expect(await grant.current()).toMatchObject({ ok: true, value: { apiKey: 'key-1' } });
     expect(await grant.renew(connection.credentials)).toMatchObject({ error: { code: 'auth_required' } });
     expect(await grant.current()).toMatchObject({ error: { code: 'auth_required' } });
-    expect([sent.length, store.updates()]).toEqual([0, 0]);
+    expect([sent.length, store.updates(), store.stored().ended]).toEqual([0, 1, true]);
   });
 });
 
 describe('what the store holds', () => {
   test('a newer sign-in wins, and a lower revision never does', async () => {
     const { grant, store, sent } = setUp(oauthConnection({ ...expired, revision: 4 }));
-    store.replace(saveConnection(oauthConnection({ revision: 3 })));
+    store.replace(oauthConnection({ revision: 3 }));
     expect(await grant.current()).toMatchObject(issued('access-1'));
-    expect(inStore(store.saved()).revision).toBe(5);
+    expect(store.stored().connection.revision).toBe(5);
 
     const again = oauthConnection({ authorizationId: 'authorization-number-0002' });
-    store.replace(saveConnection(again));
-    const renewed = await grant.renew(inStore(store.saved()).credentials);
+    store.replace(again);
+    const renewed = await grant.renew(store.stored().connection.credentials);
 
     // access-1 was not refused, so the handle goes on with it until it has to look.
     expect(renewed).toMatchObject(issued('access-1'));
@@ -169,25 +163,29 @@ describe('what the store holds', () => {
     expect(sent).toHaveLength(1);
   });
 
-  test('a version and limits that the operator changed stay', async () => {
-    const { grant, store } = setUp();
-    const limitsOverride = [{ kind: 'concurrency', scope: 'tenant', limit: 2 }];
-    store.replace(saveConnection(oauthConnection({ ...expired, connectorVersion: 'v3', limitsOverride })));
-
-    await grant.current();
-
-    expect(inStore(store.saved())).toMatchObject({ connectorVersion: 'v3', limitsOverride, revision: 1 });
-  });
-
-  test.each([
-    ['another account', saveConnection(oauthConnection({ tenant: { tenantId: 't-2', attributes: {} } }))],
-    ['a broken value', 'broken'],
-  ])('%s is refused and stays as it is', async (_, value) => {
+  test('another account is refused and stays as it is', async () => {
     const { grant, store, sent } = setUp();
-    store.replace(value);
+    const other = oauthConnection({ tenant: { tenantId: 't-2', attributes: {} } });
+    store.replace(other);
 
     expect(await grant.current()).toMatchObject({ error: { code: 'validation_failed' } });
-    expect(store.saved()).toBe(value);
+    expect(store.stored()).toEqual({ connection: other, ended: false });
+    expect(sent).toHaveLength(0);
+  });
+
+  test('a connection that another process found refused is refused here too, without asking the CRM', async () => {
+    const { grant, store, sent } = setUp();
+    store.replace(oauthConnection(expired), true);
+
+    expect(await grant.current()).toMatchObject({ error: { code: 'auth_required' } });
+    expect(sent).toHaveLength(0);
+  });
+
+  test('a connection that was deleted gives no credentials', async () => {
+    const { grant, store, sent } = setUp();
+    store.delete();
+
+    expect(await grant.current()).toMatchObject({ error: { code: 'auth_required' } });
     expect(sent).toHaveLength(0);
   });
 });
@@ -198,27 +196,12 @@ describe('a save that goes wrong', () => {
     store.failNextSave();
 
     expect(await grant.current()).toMatchObject({ error: { code: 'unavailable', retryable: true } });
-    expect(inStore(store.saved()).revision).toBe(0);
-    store.replace(saveConnection(oauthConnection({ ...expired, connectorVersion: 'v3' })));
+    expect(store.stored().connection.revision).toBe(0);
     expect(await grant.current()).toMatchObject(issued('access-1'));
 
     const credentials = { accessToken: 'access-1' };
-    expect(inStore(store.saved())).toMatchObject({ connectorVersion: 'v3', revision: 1, credentials });
+    expect(store.stored().connection).toMatchObject({ revision: 1, credentials });
     expect(sent).toHaveLength(1);
-  });
-
-  test('a token that waits to be saved outlives a saved value that cannot be read', async () => {
-    const { grant, store } = setUp();
-    const before = store.saved();
-    store.failNextSave();
-    await grant.current();
-    store.replace('broken');
-    await grant.current();
-    store.replace(before);
-
-    await grant.current();
-
-    expect(inStore(store.saved()).revision).toBe(1);
   });
 
   test('a token that another process saved later wins over one that was never saved', async () => {
@@ -226,7 +209,7 @@ describe('a save that goes wrong', () => {
     store.failNextSave();
     await grant.current();
     const credentials = { ...oauthConnection().credentials, accessToken: 'access-of-the-other' };
-    store.replace(saveConnection(oauthConnection({ revision: 1, credentials })));
+    store.replace(oauthConnection({ revision: 1, credentials }));
 
     expect(await grant.current()).toMatchObject(issued('access-of-the-other'));
   });
@@ -236,40 +219,31 @@ describe('a save that goes wrong', () => {
     store.runWork(2);
 
     expect(await grant.current()).toMatchObject(issued('access-1'));
-    expect(inStore(store.saved()).revision).toBe(1);
+    expect(store.stored().connection.revision).toBe(1);
     expect(sent).toHaveLength(1);
-  });
-
-  test('an update that never runs its work is a failure, not a token', async () => {
-    const connection = oauthConnection(expired);
-    const update = async () => 'nothing';
-    const grant = createGrant({ clock: fakeClock(), connection, update, refresh: mockVendor().refresh });
-
-    expect(await grant.current()).toMatchObject({ error: { code: 'unavailable' } });
   });
 });
 
 describe('a refresh that fails', () => {
   test('a connector that throws is a bug in Gimble, and the saved value stays', async () => {
     const { grant, store } = setUp(undefined, () => Promise.reject(new TypeError('Boom')));
-    const before = store.saved();
+    const before = store.stored();
 
     expect(await grant.current()).toMatchObject({ error: { code: 'internal' }, diagnostic: { message: 'Boom' } });
-    expect(store.saved()).toBe(before);
+    expect(store.stored()).toBe(before);
   });
 
-  test('an invalid grant is final, and each later call is a failure of its own', async () => {
+  test('an invalid grant is final and stored, and each later call is a failure of its own', async () => {
     const refusal = fail('auth_required', 'The sign-in has ended.', { reference: 'reference-1' });
     let asked = 0;
     const { grant, store } = setUp(undefined, async () => {
       asked += 1;
       return refusal;
     });
-    const before = store.saved();
 
     expect(await grant.current()).toEqual(refusal);
     expect(await grant.current()).toEqual(fail('auth_required', 'The sign-in has ended.'));
-    expect([asked, store.saved()]).toEqual([1, before]);
+    expect([asked, store.stored()]).toEqual([1, { connection: oauthConnection(expired), ended: true }]);
   });
 
   test('any other failure is shared by the calls that waited, and the next call tries again', async () => {
@@ -297,14 +271,5 @@ describe('a refresh that fails', () => {
 
     expect(await waiting).toMatchObject({ error: { code: 'timeout', retryable: true } });
     expect(stopped?.aborted).toBe(true);
-  });
-
-  test('settled waits until the new token is saved', async () => {
-    const { grant, store } = setUp();
-
-    void grant.current();
-    await grant.settled();
-
-    expect(inStore(store.saved()).revision).toBe(1);
   });
 });

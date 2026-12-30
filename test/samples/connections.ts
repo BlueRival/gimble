@@ -2,12 +2,9 @@ import { ConnectionData } from '../../src/model/connection.js';
 
 const authorizationId = 'authorization-number-0001';
 
-/** A saved connection with an OAuth grant. `changes` replaces parts of it. */
+/** A connection that signed in with OAuth. `changes` replaces parts of it. */
 export function oauthConnection(changes: object = {}): ConnectionData {
   return ConnectionData.parse({
-    format: 1,
-    connectorId: 'acme-crm',
-    connectorVersion: 'v2',
     tenant: { tenantId: 't-1', name: 'Example Ltd', attributes: {} },
     authorizationId,
     revision: 0,
@@ -22,7 +19,7 @@ export function oauthConnection(changes: object = {}): ConnectionData {
   });
 }
 
-/** A saved connection with an API key. */
+/** A connection that signed in with a key. */
 export function keyConnection(changes: object = {}): ConnectionData {
   return oauthConnection({ credentials: { kind: 'api_key', apiKey: 'key-1', attributes: {} }, ...changes });
 }

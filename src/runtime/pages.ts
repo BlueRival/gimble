@@ -14,7 +14,7 @@ interface Good<T> {
  */
 export async function* walkPages<T, Bad extends { readonly ok: false }>(
   load: (cursor: string | undefined) => Promise<Good<Page<T>> | Bad>,
-  endless: () => Promise<Bad>,
+  endless: () => Bad,
 ): AsyncGenerator<Good<T> | Bad, void, undefined> {
   const seen = new Set<string | undefined>();
   let cursor: string | undefined;
