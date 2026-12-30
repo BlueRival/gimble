@@ -1,3 +1,10 @@
+## 0.0.208 - 2026-12-30
+
+- Breaking: `createCore` replaces `connect`, `startSetup`, `continueSetup` and `createServer`. It takes a storage, a transport and connectors, and keeps, encrypts and renews all credentials itself.
+- Breaking: connectors, storages and transports are classes on new contracts.
+- A sign-in that the CRM ended is noticed at the first call that fails.
+- A connector's `timeoutMs` option now works.
+
 ## 0.0.207 - 2026-12-29
 
 - The table of what each CRM supports shows the newest connector releases: lead conversion in HubSpot, and the time a deal was closed in Zoho CRM and Dynamics 365 Sales.
