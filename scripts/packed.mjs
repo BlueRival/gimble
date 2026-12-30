@@ -34,6 +34,15 @@ export const exportDifference = (importNames, requireNames) => {
   ];
 };
 
+/** What npm says when no version of a package is in the range asked for, or none accepts the core beside it. */
+const NOTHING_FITS = /^npm (?:error|ERR!) code (?:ETARGET|ERESOLVE)$/m;
+
+/**
+ * Whether a failed `npm install` of a released package means that none fits the packed core yet, which a change of the
+ * contract causes until the package is released for it. Any other failure is a problem.
+ */
+export const isNotReleasedYet = (stderr) => NOTHING_FITS.test(stderr);
+
 /** The program of an example page of the website, and what it says it prints: the comment under each console.log. */
 export const exampleOf = (page) => {
   const code = /```javascript[^\n]*\n([\s\S]*?)```/.exec(page)?.[1];

@@ -1,20 +1,25 @@
 // Packs both packages exactly as npm would publish them, installs the
 // tarballs into a new empty project, and loads every entry point with import and with require.
 // Fails when an entry point does not load, or when import and require export different names. It also runs the example
-// of the website's overview page there, with mock packages around core, and compares what it prints with its comment.
+// of the website's overview page there, with the released packages around core and a mock network, and compares what it
+// prints with its comment.
 // Run after `npm run build` and `npm run pointer`.
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { entryPoints, exampleOf, exportDifference } from './packed.mjs';
+import { entryPoints, exampleOf, exportDifference, isNotReleasedYet } from './packed.mjs';
 
-// The packages that the example uses beside core, each with the file of test/real/packages that takes its place.
-const MOCKS = [
-  ['express', 'express.mjs'],
-  ['@gimble/express', 'gimble-express.mjs'],
-  ['@gimble/hubspot', 'gimble-hubspot.mjs'],
-  ['@gimble/storage-postgres', 'gimble-storage-postgres.mjs'],
+const STORAGE = '@gimble/storage-postgres';
+const STORAGE_MOCK = 'gimble-storage-postgres.mjs';
+const MOCK_VERSION = '0.0.0';
+
+// The packages that the example uses beside core, each with the mocks of test/real/packages that take its place while
+// no release of it fits the packed core.
+const AROUND = [
+  { name: '@gimble/express', mocks: { express: 'express.mjs', '@gimble/express': 'gimble-express.mjs' } },
+  { name: '@gimble/hubspot', mocks: { '@gimble/hubspot': 'gimble-hubspot.mjs' } },
+  { name: STORAGE, mocks: { [STORAGE]: STORAGE_MOCK } },
 ];
 
 const run = (command, args, cwd, { stderr = 'inherit', env = {} } = {}) =>
@@ -24,6 +29,8 @@ const run = (command, args, cwd, { stderr = 'inherit', env = {} } = {}) =>
     env: { ...process.env, ...env },
     stdio: ['ignore', 'pipe', stderr],
   });
+
+const INSTALL = ['install', '--ignore-scripts', '--no-audit', '--no-fund', '--no-package-lock', '--loglevel=error'];
 
 // The first line of the error a child process wrote, which names what failed to load.
 const firstErrorLine = (caught) => {
@@ -66,6 +73,44 @@ for (const entry of ['', '/connector', '/testkit']) {
 }
 `;
 
+// Core takes the released storage. Nothing starts it, because it would need a database: its own repository checks it with one.
+const ASSEMBLED = `
+import { createCore } from '@gimble/core';
+import { PostgresStorage } from '@gimble/storage-postgres';
+const transport = { start() {}, stop() {}, signInUrl() {}, returnUrl() {}, onSignInStarted() {}, onSignInReturned() {} };
+const storage = new PostgresStorage({ url: 'postgres://localhost/none' });
+createCore({ encryptionKey: process.env.GIMBLE_KEY, storage, transport, connectors: [] });
+`;
+
+/** Installs the newest release of a package that fits the packed core. False when there is none yet. */
+const installReleased = (name, oldest, project) => {
+  try {
+    run('npm', [...INSTALL, `${name}@>=${oldest}`], project, { stderr: 'pipe' });
+    return true;
+  } catch (caught) {
+    const stderr = caught instanceof Error && 'stderr' in caught ? String(caught.stderr) : '';
+    if (isNotReleasedYet(stderr)) return false;
+    throw new Error(`npm could not install ${name}: ${stderr}`, { cause: caught });
+  }
+};
+
+/** Puts mocks in the place of packages. */
+const mock = (files, { root, project }) => {
+  for (const [name, file] of Object.entries(files)) {
+    const folder = path.join(project, 'node_modules', name);
+    rmSync(folder, { recursive: true, force: true });
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(
+      path.join(folder, 'package.json'),
+      JSON.stringify({ name, version: MOCK_VERSION, exports: './index.mjs' }),
+    );
+    copyFileSync(path.join(root, 'test/real/packages', file), path.join(folder, 'index.mjs'));
+  }
+};
+
+const versionIn = (project, name) =>
+  JSON.parse(readFileSync(path.join(project, 'node_modules', name, 'package.json'), 'utf8')).version;
+
 let failures = 0;
 try {
   const root = process.cwd();
@@ -82,8 +127,7 @@ try {
   writeFileSync(path.join(project, 'package.json'), JSON.stringify({ name: 'packed-check', private: true }));
   writeFileSync(path.join(project, 'load.mjs'), LOADER);
   writeFileSync(path.join(project, 'same.mjs'), SAME);
-  const install = ['install', '--ignore-scripts', '--no-audit', '--no-fund', '--no-package-lock'];
-  run('npm', [...install, ...packed.map(({ file }) => file)], project);
+  run('npm', [...INSTALL, ...packed.map(({ file }) => file)], project);
 
   for (const { name } of packed) {
     const manifest = JSON.parse(readFileSync(path.join(project, 'node_modules', name, 'package.json'), 'utf8'));
@@ -116,17 +160,26 @@ try {
   }
   const example = exampleOf(readFileSync(path.join(root, 'site/pages/overview/examples/contacts.md'), 'utf8'));
   writeFileSync(path.join(project, 'example.mjs'), example.code);
-  for (const [name, file] of MOCKS) {
-    const folder = path.join(project, 'node_modules', name);
-    mkdirSync(folder, { recursive: true });
-    writeFileSync(
-      path.join(folder, 'package.json'),
-      JSON.stringify({ name, version: '0.0.0', exports: './index.mjs' }),
-    );
-    copyFileSync(path.join(root, 'test/real/packages', file), path.join(folder, 'index.mjs'));
-  }
+  copyFileSync(path.join(root, 'test/real/network.mjs'), path.join(project, 'network.mjs'));
   const settings = { GIMBLE_KEY: Buffer.alloc(32, 1).toString('base64'), HUBSPOT_TOKEN: 'token-1' };
-  const printed = run('node', ['example.mjs'], project, { env: settings }).trim();
+  const oldest = JSON.parse(readFileSync(path.join(root, 'test/real/released.json'), 'utf8'));
+  // npm removes what it did not install, so the mocks go in after the last release.
+  const unreleased = AROUND.filter(({ name }) => !installReleased(name, oldest[name], project));
+  for (const { name, mocks } of AROUND) {
+    if (unreleased.some((each) => each.name === name)) {
+      console.log(`No release of ${name} from ${oldest[name]} on fits this core yet, so the example uses a mock.`);
+      mock(mocks, { root, project });
+    } else {
+      console.log(`${name}@${versionIn(project, name)} is installed beside the packed core.`);
+    }
+  }
+  if (versionIn(project, STORAGE) !== MOCK_VERSION) {
+    writeFileSync(path.join(project, 'assembled.mjs'), ASSEMBLED);
+    run('node', ['assembled.mjs'], project, { env: settings });
+    console.log(`Core takes ${STORAGE}. The example runs with a mock of it, because it needs a database.`);
+    mock({ [STORAGE]: STORAGE_MOCK }, { root, project });
+  }
+  const printed = run('node', ['--import', './network.mjs', 'example.mjs'], project, { env: settings }).trim();
   if (printed === example.prints) {
     console.log('The example of the website prints what it says.');
   } else {
