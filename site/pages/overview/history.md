@@ -1,3 +1,7 @@
+## 0.0.209 - 2026-12-30
+
+- Fixed: the website refused the pages of 0.0.208.
+
 ## 0.0.208 - 2026-12-30
 
 - Breaking: `createCore` replaces `connect`, `startSetup`, `continueSetup` and `createServer`. It takes a storage, a transport and connectors, and keeps, encrypts and renews all credentials itself.
