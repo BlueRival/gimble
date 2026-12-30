@@ -191,6 +191,19 @@ const pageFaults = (files, folders, listed) =>
     return [...faults, ...yamlFaults(file, text, folder === 'overview' ? overviewSchema : furtherSchema)];
   });
 
+/** Section 6: every part that the contents of a page name is a second-level heading of its page.md, with that id. */
+export const contentsFaults = (files) =>
+  pageFolders([...files.keys()]).flatMap((folder) => {
+    const file = `pages/${folder}/page.yaml`;
+    const text = files.get(`pages/${folder}/page.md`);
+    const contents = parseOrUndefined(files.get(file) ?? '')?.hero?.contents;
+    if (text === undefined || !Array.isArray(contents)) return [];
+    const ids = [...text.matchAll(/^## .*\{#([A-Za-z0-9_-]+)[^}]*\}\s*$/gm)].map((match) => match[1]);
+    return contents
+      .filter(({ id }) => !ids.includes(id))
+      .map(({ id }) => `${file}: contents names the part "${id}", and no "## " heading of page.md has {#${id}}.`);
+  });
+
 const isDay = (day) => {
   const date = new Date(`${day}T00:00:00Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(day);
@@ -296,6 +309,7 @@ export const siteFaults = (files) => {
     ...missing,
     ...noOverview,
     ...pageFaults(files, folders, pages),
+    ...contentsFaults(files),
     ...markdownFaults(files, released),
     ...textFaults(files),
     ...emailSubjectFaults(new Map([...files].filter(([file]) => file.endsWith('.md') && !file.includes('/public/')))),

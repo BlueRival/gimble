@@ -1,7 +1,15 @@
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { badgeFaults, historyFaults, homepageFaults, linkFaults, paragraphFaults, siteFaults } from './site.mjs';
+import {
+  badgeFaults,
+  contentsFaults,
+  historyFaults,
+  homepageFaults,
+  linkFaults,
+  paragraphFaults,
+  siteFaults,
+} from './site.mjs';
 
 const project = [
   'schema: 2',
@@ -211,5 +219,24 @@ describe('paragraphFaults', () => {
       `<div>${long}</div>`,
     ];
     expect(paragraphFaults(blocks.join('\n\n'))).toEqual([]);
+  });
+});
+
+describe('contentsFaults', () => {
+  const page = (ids) => ({
+    'pages/guide/page.yaml': `type: content\nhero:\n  contents:\n${ids.map((id) => `    - { id: ${id} }\n`).join('')}`,
+    'pages/guide/page.md': '## Start here {#start}\n\nText.\n\n## The end {#end .tint}\n\nText.\n',
+  });
+  const faults = (files) => contentsFaults(new Map(Object.entries(files)));
+
+  it('refuses a part that the page does not have', () => {
+    expect(faults(page(['start', 'changes', 'end']))).toEqual([
+      'pages/guide/page.yaml: contents names the part "changes", and no "## " heading of page.md has {#changes}.',
+    ]);
+  });
+
+  it('passes when every part is there, and a page without contents', () => {
+    expect(faults(page(['end', 'start']))).toEqual([]);
+    expect(faults({ 'pages/guide/page.yaml': 'type: content\n', 'pages/guide/page.md': 'Text.\n' })).toEqual([]);
   });
 });

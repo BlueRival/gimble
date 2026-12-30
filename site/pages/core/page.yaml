@@ -2,7 +2,7 @@ schema: 2
 type: content
 label: Core
 title: The gimble server, how customers link their CRM - BlueRival
-description: Sign-in, stored connections, token renewal and webhooks for your customers' CRM accounts, inside your own Node.js server and database.
+description: Sign-in, stored connections and token renewal for your customers' CRM accounts, inside your own Node.js server and database.
 hero:
   title: The gimble server
   lead: A customer links their CRM in the morning. Weeks later the sign-in runs out, and the customer is the first to notice. The gimble server runs inside your app, renews each sign-in, and tells you when a person has to sign in again.
@@ -11,6 +11,5 @@ hero:
     - { id: sign-in }
     - { id: connections }
     - { id: renewal }
-    - { id: changes }
     - { id: databases }
     - { id: server }
