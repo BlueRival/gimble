@@ -1,6 +1,7 @@
 schema: 2
 name: gimble
 type: npm-package
+package: '@gimble/core'
 released: true
 categories: [crm, apis]
 mascot: gibbon
@@ -44,45 +45,49 @@ needs_package: true
 packages:
   - package: '@gimble/hubspot'
     use: Connects gimble to HubSpot.
+    group: CRMs
     page: crms
     anchor: hubspot
     repository: https://github.com/BlueRival/gimble-hubspot-connector
   - package: '@gimble/salesforce'
     use: Connects gimble to Salesforce.
+    group: CRMs
     page: crms
     anchor: salesforce
     repository: https://github.com/BlueRival/gimble-salesforce-connector
   - package: '@gimble/pipedrive'
     use: Connects gimble to Pipedrive.
+    group: CRMs
     page: crms
     anchor: pipedrive
     repository: https://github.com/BlueRival/gimble-pipedrive-connector
   - package: '@gimble/zoho-crm'
     use: Connects gimble to Zoho CRM.
+    group: CRMs
     page: crms
     anchor: zoho-crm
     repository: https://github.com/BlueRival/gimble-zoho-crm-connector
   - package: '@gimble/dynamics-365'
     use: Connects gimble to Dynamics 365 Sales.
+    group: CRMs
     page: crms
     anchor: dynamics-365
     repository: https://github.com/BlueRival/gimble-dynamics-365-connector
   - package: '@gimble/freshsales'
     use: Connects gimble to Freshsales.
+    group: CRMs
     page: crms
     anchor: freshsales
     repository: https://github.com/BlueRival/gimble-freshsales-connector
   - package: '@gimble/express'
     use: Serves the sign-in routes of gimble in an Express application.
+    group: Web frameworks
     page: crms
     anchor: express
     repository: https://github.com/BlueRival/gimble-express
   - package: '@gimble/storage-postgres'
     use: Keeps the CRM connections of gimble in a PostgreSQL database.
+    group: Databases
     page: core
     anchor: storage-postgres
     repository: https://github.com/BlueRival/gimble-storage-postgres
-  - package: '@gimble/core'
-    use: Holds the part of gimble that is the same for every CRM. The package gimble passes it on.
-    page: core
-    anchor: server
