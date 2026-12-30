@@ -1,6 +1,6 @@
 {
   "name": "@gimble/core",
-  "version": "0.0.213",
+  "version": "0.0.214",
   "type": "module",
   "description": "One TypeScript interface for many CRM systems. Early preview.",
   "keywords": [
