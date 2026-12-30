@@ -74,6 +74,7 @@ const npmName = z.string().regex(/^(@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]
 const furtherPackage = z.strictObject({
   package: npmName,
   use: line,
+  group: line.optional(),
   page: pageName,
   anchor: pageName.optional(),
   repository: httpsAddress.optional(),
