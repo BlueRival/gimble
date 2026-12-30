@@ -183,7 +183,8 @@ export interface DirectSignIn {
   the CRM must send it back as the query parameter `state`. The connector passes `state` and `returnUrl` on as they are.
 - When the browser comes back with the parameter `error`, core ends the sign-in and does not call `exchange`.
 - A connector turns what a person signs in with into credentials that need no refresh, or that last longer, when the CRM
-  has a way to do that. It happens inside `exchange`, and nobody outside the connector knows.
+  has a way to do that. It happens inside `exchange`, and nobody outside the connector knows. The credentials can be of
+  the kind `api_key`, which core uses as they are and never renews.
 - Values that later calls need (instance URL, API domain, data center) go in `credentials.attributes` or
   `tenant.attributes`. The connector defines and checks their shape with its own zod schema. Core treats them as an
   opaque string map.
