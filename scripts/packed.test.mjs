@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { entryPoints, exampleOf, exportDifference } from './packed.mjs';
+import { entryPoints, exampleOf, exportDifference, isNotReleasedYet } from './packed.mjs';
 
 const both = { import: { default: './dist/esm/index.js' }, require: { default: './dist/cjs/index.js' } };
 
@@ -38,6 +38,16 @@ describe('exportDifference', () => {
       'startSetup: import only',
       'close: require only',
     ]);
+  });
+});
+
+describe('isNotReleasedYet', () => {
+  it.each(['ETARGET', 'ERESOLVE'])('is true when npm finds no version that fits (%s)', (code) => {
+    expect(isNotReleasedYet(`npm warn x\nnpm error code ${code}\nnpm error more`)).toBe(true);
+  });
+
+  it('is false for any other failure, so that a broken network never passes for one', () => {
+    expect(isNotReleasedYet('npm error code ENOTFOUND\nnpm error ETARGET is not the code')).toBe(false);
   });
 });
 

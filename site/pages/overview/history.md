@@ -1,3 +1,7 @@
+## 0.0.213 - 2026-12-30
+
+- Internal: the check of the packed package runs with the released packages.
+
 ## 0.0.212 - 2026-12-30
 
 - Internal: the project page names the core as the main package and groups the packages.

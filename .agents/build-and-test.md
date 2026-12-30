@@ -164,8 +164,12 @@ Layers:
    editors that follow a map find the TypeScript source), then `npm run check:packed`: each published package is
    packed as npm would publish it, the tarballs are installed into a new empty project, and every entry point in
    `exports` must load with `import` and with `require` and give the same export names both ways. The example
-   of the website's overview page runs in that project too, with mock packages for the database, the web framework and the
-   CRM (`test/real/packages/`). Then `npm run check:examples`: the three `examples/`
+   of the website's overview page runs in that project too, with the newest releases of `@gimble/express` and
+   `@gimble/hubspot` that take the packed core, and a mock network (`test/real/network.mjs`). Core is given the released
+   `@gimble/storage-postgres`, and the example runs with a mock of it, since it needs a database.
+   `test/real/released.json` names the oldest release of each that is made for the contract in this repository. A change
+   that breaks the contract raises those to the versions that will be released for it. Until those are on npm the
+   check says so and uses the mocks in `test/real/packages/`; after that it uses the releases by itself. Then `npm run check:examples`: the three `examples/`
    projects import the built packages through their published entry
    points (strict TypeScript compile with library checks on, `node` ESM run, `node` CommonJS run).
 4. Each storage package runs `storageChecks` against a real database, and each transport package runs `transportChecks`
