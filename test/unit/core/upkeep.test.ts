@@ -25,6 +25,26 @@ describe('the upkeep', () => {
     expect(asked.refreshed).toMatchObject([{}, { refreshToken: 'refresh-2' }]);
   });
 
+  it('never renews a key that a connector made from a sign-in in the browser', async () => {
+    const { connector, asked } = signInConnector();
+    const { oauth } = connector.auth;
+    if (oauth === undefined) throw new Error('oauth');
+    const exchange: typeof oauth.exchange = async (ctx, input) => {
+      const got = await oauth.exchange(ctx, input);
+      const credentials = { kind: 'api_key', apiKey: 'long-lived-1', attributes: {} } as const;
+      return got.ok ? { ok: true, value: { ...got.value, credentials } } : got;
+    };
+    const keyed = { ...connector, auth: { ...connector.auth, oauth: { ...oauth, exchange } } };
+    const { own, signIn, clock, round } = await coreWorld({ connectors: [keyed] });
+    const id = await signIn();
+    clock.advance(60 * weekMs);
+    await round();
+    expect(asked.refreshed).toEqual([]);
+    expect(await own.auth.status(id)).toBe('ready');
+    expect(await (await own.connect(id)).deals.get('d-1')).toMatchObject({ ok: true });
+    expect(asked.exchanged).toHaveLength(1);
+  });
+
   it('leaves a connection to one of many processes', async () => {
     const { connector, asked } = signInConnector();
     const first = await coreWorld({ connectors: [connector] });

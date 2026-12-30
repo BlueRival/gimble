@@ -1,5 +1,9 @@
 # Change log
 
+## 0.0.214 - 2026-12-30
+
+- Internal: a test that a key made from a sign-in in the browser is never renewed.
+
 ## 0.0.213 - 2026-12-30
 
 - Internal: the check of the packed package runs with the released packages.
