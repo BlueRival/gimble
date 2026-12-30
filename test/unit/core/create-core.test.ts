@@ -53,6 +53,10 @@ describe('createCore', () => {
     expect(() => make([connector], 'short')).toThrow(UsageError);
   });
 
+  it('takes a connector made by a class that leaves its timeout undefined', () => {
+    expect(make([mockConnector({ timeoutMs: undefined })]).connectors()).toHaveLength(1);
+  });
+
   it('gives a connector by its name, and throws for a name it does not have', () => {
     const core = make([mockConnector()]);
     expect(core.connector('acme-crm').name).toBe('acme-crm');
