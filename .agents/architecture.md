@@ -568,8 +568,9 @@ interface TransportOptions<App, Request> {
   proxy that changes the path. `null` means the path of `publicUrl`.
 - `app` can be a part of the application that has its own middleware, such as a router whose requests already went
   through the session. `userId` reads the user from the request. It gives `undefined` when nobody is signed in.
-- `refused` is answered with 404. A handler that throws is answered with 500, without the reason. Every answer says
-  `no-store`.
+- Only GET requests reach core. `refused` is answered with 404. An error of a handler or of `userId` goes to the web
+  framework, which answers 500. A redirect says `cache-control: no-store`.
+- After `stop`, no request reaches core.
 - `transportChecks` of the testkit has one check for each rule. A package passes a function that starts an application
   with its transport.
 

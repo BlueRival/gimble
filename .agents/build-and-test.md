@@ -164,7 +164,8 @@ Layers:
    editors that follow a map find the TypeScript source), then `npm run check:packed`: each published package is
    packed as npm would publish it, the tarballs are installed into a new empty project, and every entry point in
    `exports` must load with `import` and with `require` and give the same export names both ways. The example
-   of the website's overview page runs in that project too, with the connector from npm. Then `npm run check:examples`: the three `examples/`
+   of the website's overview page runs in that project too, with mock packages for the database, the web framework and the
+   CRM (`test/real/packages/`). Then `npm run check:examples`: the three `examples/`
    projects import the built packages through their published entry
    points (strict TypeScript compile with library checks on, `node` ESM run, `node` CommonJS run).
 4. Each storage package runs `storageChecks` against a real database, and each transport package runs `transportChecks`

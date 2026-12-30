@@ -8,7 +8,7 @@ Your app uses the same TypeScript types across CRMs for users, companies, contac
 
 ### Connectors
 
-Each CRM has its own connector package, such as `@gimble/hubspot` for HubSpot. Your app passes the connector to gimble. Only the connector needs to know the vendor's API. [Compare what each CRM supports](/oss/gimble/crms)
+Each CRM has its own connector package, such as `@gimble/hubspot` for HubSpot. Your app passes the connectors it uses to gimble. Only the connector needs to know the vendor's API. [Compare what each CRM supports](/oss/gimble/crms)
 
 ### What each connection supports
 
@@ -16,7 +16,7 @@ Each connection lists the operations it supports, so your code doesn't have to c
 
 ### Where connections are stored
 
-Your app stores each connection and passes it to gimble when needed. The library has no database, files or settings of its own.
+gimble keeps your customers' sign-ins in your own database, encrypted with your key, and renews them before they end. It stores no CRM records. [See how the core works](/oss/gimble/core)
 
 ## Install
 

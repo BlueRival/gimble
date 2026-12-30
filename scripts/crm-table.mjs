@@ -27,7 +27,6 @@ const functions = [
   ['delete', ['delete']],
   ['list_deleted', ['listDeleted']],
   ['convert', ['convert']],
-  ['changes', ['server.watch']],
 ];
 
 const code = (name) => `<code>${name}</code>`;
@@ -35,14 +34,11 @@ const listed = (words) => (words.length < 2 ? words.join('') : `${words.slice(0,
 const codes = (names) => listed(names.map(code));
 const verb = (names, one, many) => (names.length === 1 ? one : many);
 
-const has = (crm, type, operation) =>
-  operation === 'changes'
-    ? crm.changes?.[type] !== undefined
-    : crm.objects[type]?.operations.includes(operation) === true;
+const has = (crm, type, operation) => crm.objects[type]?.operations.includes(operation) === true;
 
 /** The values that at least one CRM has for an object, in the order they first appear. */
 const anywhere = (crms, type, valuesOf) => [
-  ...new Set(crms.filter((crm) => crm.objects[type] !== undefined).flatMap((crm) => valuesOf(crm.objects[type], crm))),
+  ...new Set(crms.filter((crm) => crm.objects[type] !== undefined).flatMap((crm) => valuesOf(crm.objects[type]))),
 ];
 
 const fieldsWhere = (test) => (object) =>
@@ -130,11 +126,6 @@ const sharedLimits = [
     object.deletedWindowDays === undefined ? [] : [object.deletedWindowDays],
     ([days]) => `${code('listDeleted')} goes back ${days} days.`,
   ],
-  ({ missing }) => [
-    ['changes'],
-    missing((_, crm) => crm.changes?.[crm.type] ?? []),
-    (kinds) => `${code('server.watch')} doesn't report records that are ${listed(kinds).replace(' and ', ' or ')}.`,
-  ],
   ({ object }) => [
     ['expectedVersion'],
     object.optimisticConcurrency ? [] : [true],
@@ -187,10 +178,9 @@ const limitsOf = (crms, crm) =>
   objects.flatMap(([type, title]) => {
     const object = crm.objects[type];
     if (object === undefined) return [];
-    const typed = crms.map((each) => ({ ...each, type }));
     const missing = (valuesOf) => {
-      const own = valuesOf(object, { ...crm, type });
-      return anywhere(typed, type, valuesOf).filter((value) => !own.includes(value));
+      const own = valuesOf(object);
+      return anywhere(crms, type, valuesOf).filter((value) => !own.includes(value));
     };
     const others = crms.filter((each) => each !== crm).flatMap((each) => each.objects[type] ?? []);
     const about = { object, others, missing, gaps: fieldGaps(missing) };
@@ -254,7 +244,7 @@ const row = (label, cells) => `<tr><th scope="row">${label}</th>${cells.join('')
 const objectRows = (crms, notes, [type, title, handle]) =>
   group(
     crms,
-    `${title} ${code(`client.${handle}`)}`,
+    `${title} ${code(`crm.${handle}`)}`,
     functions
       .filter(([operation]) => crms.some((crm) => has(crm, type, operation)))
       .map(([operation, names]) =>
@@ -289,7 +279,7 @@ const noteList = (notes) => ['<ol class="gimble-notes">', ...notes.map(noteItem)
 
 /**
  * The table as HTML, and under each CRM's anchor the notes that explain where it says "Partly". Each CRM has an
- * `anchor`, a `name`, its `objects` and its `changes`.
+ * `anchor`, a `name` and its `objects`.
  */
 export const crmTable = (crms) => {
   const notes = notesOf(crms);

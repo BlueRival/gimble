@@ -14,36 +14,48 @@ export const crmsPage = path.join(repository, 'site/pages/crms/page.md');
 // A connector says what it supports without a request, so it gets values of no use anywhere.
 const samples = [{ clientId: 'sample', clientSecret: 'sample' }, { clientId: 'sample' }, {}];
 
-const configured = (connector) => {
+/** What `make` gives for the first sample that it takes, or undefined. */
+const madeWith = (make) => {
   for (const options of samples) {
     try {
-      return connector.configure(options);
+      return make(options);
     } catch {
       // The next sample may be what this connector takes.
     }
   }
-  throw new Error(`${connector.manifest.displayName} takes none of the sample options in scripts/crms.mjs.`);
+  return undefined;
+};
+
+// A connector is a class. One from before createCore is an object with a manifest and a function `configure`.
+// The second kind goes when every connector on npm is a class.
+const connectorOf = (value) => {
+  if (value?.manifest !== undefined) {
+    const { displayName } = value.manifest;
+    return madeWith((options) => ({ displayName, ...value.configure(options) }));
+  }
+  const made = typeof value === 'function' ? madeWith((options) => new value(options)) : undefined;
+  return made?.versions === undefined ? undefined : made;
 };
 
 // The operations are the methods a connector has, and only one of them has a name of two words.
 const operationsOf = (handler) => Object.keys(handler).map((name) => (name === 'listDeleted' ? 'list_deleted' : name));
 
 const declared = ({ connector, anchor }) => {
-  const { versions, defaultVersion, changes } = configured(connector);
+  const { displayName, versions, defaultVersion } = connector;
   const { features, objects } = versions[defaultVersion];
   const both = Object.entries(objects).map(([type, handler]) => [
     type,
     { ...features[type], operations: operationsOf(handler) },
   ]);
-  return {
-    anchor,
-    name: connector.manifest.displayName,
-    objects: Object.fromEntries(both),
-    changes: changes?.supports,
-  };
+  return { anchor, name: displayName, objects: Object.fromEntries(both) };
 };
 
-const connectorIn = (exports) => Object.values(exports).find((value) => value?.manifest !== undefined);
+/** The connector that the package `name` exports, made with sample options. */
+export const connectorIn = (name, exports) => {
+  const [connector] = Object.values(exports).flatMap((value) => connectorOf(value) ?? []);
+  if (connector === undefined) throw new Error(`${name} has no connector that takes a sample in scripts/crms.mjs.`);
+  return connector;
+};
 
 /** The table and the notes for the connectors as they are installed, in the order of their sections on the page. */
 export const currentParts = async (page) => {
@@ -55,7 +67,7 @@ export const currentParts = async (page) => {
   const found = await Promise.all(
     placed
       .toSorted((one, other) => one.place - other.place)
-      .map(async (each) => ({ anchor: each.anchor, connector: connectorIn(await import(each.package)) })),
+      .map(async (each) => ({ anchor: each.anchor, connector: connectorIn(each.package, await import(each.package)) })),
   );
   return crmTable(found.map(declared));
 };

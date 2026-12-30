@@ -1,116 +1,115 @@
 ## Add it to your app {#start}
 
-The server is for people and CRMs: the pages of a sign-in, the requests a CRM sends, and the upkeep between them. The rest of your code uses [a client](/oss/gimble/client) to read and write.
+The core stands between three parts that you choose: a storage for the sign-ins, a transport for your web framework, and a connector for each CRM. You make each part with its own options and hand it over.
 
-```javascript Example of a gimble server
-import { routes } from '@gimble/express';
-import { hubspot } from '@gimble/hubspot';
-import { createServer } from '@gimble/core';
-import { connect } from '@gimble/storage-postgres';
+```javascript Example of a gimble core
+import { createCore } from '@gimble/core';
+import { ExpressTransport } from '@gimble/express';
+import { HubSpot } from '@gimble/hubspot';
+import { PostgresStorage } from '@gimble/storage-postgres';
 import express from 'express';
 
-const storage = connect({ url: process.env.DATABASE_URL });
-await storage.prepare();
+const app = express();
+// Put your own sign-in here. It says who is signed in to your app.
 
-const options = { clientId: process.env.HUBSPOT_CLIENT_ID, clientSecret: process.env.HUBSPOT_CLIENT_SECRET };
-
-const server = createServer({
-  publicUrl: 'https://app.example.com/crm',
-  returnTo: 'https://app.example.com/settings',
-  storage,
-  keys: [Buffer.from(process.env.GIMBLE_KEY, 'base64')],
-  target: async (name) => (name === 'hubspot' ? { connector: hubspot, options } : undefined),
+const core = createCore({
+  encryptionKey: process.env.GIMBLE_KEY,
+  storage: new PostgresStorage({ url: process.env.DATABASE_URL }),
+  transport: new ExpressTransport({
+    app,
+    publicUrl: 'https://app.example.com/crm',
+    subpath: null,
+    userId: (request) => request.session.userId,
+  }),
+  connectors: [
+    new HubSpot({ clientId: process.env.HUBSPOT_CLIENT_ID, clientSecret: process.env.HUBSPOT_CLIENT_SECRET }),
+  ],
 });
 
-const app = express();
-// Put your own sign-in here. It says who is signed in to your app, and which customer they belong to.
-app.use('/crm', routes(server, async (request) => ({ user: 'user-1', group: 'customer-1' })));
+await core.start();
 app.listen(3000);
 ```
 
-`GIMBLE_KEY` is 32 random bytes in base64. `openssl rand -base64 32` makes one. To offer another CRM, install its connector and give it a name in `target`.
+`GIMBLE_KEY` is 32 random bytes in base64. This command makes one:
+
+```shell Make an encryption key
+openssl rand -base64 32
+```
+
+If a proxy in front of your app changes the path, `subpath` is the path that reaches your app. Call `core.stop()` before your process ends.
 
 ## Let a customer sign in {#sign-in}
 
-Each CRM has its own sign-in: a page of its own, a key to paste, or an account to choose first. Your settings page handles two cases for all of them: go to an address, or show a form.
+One customer has an administrator who can approve an app. The next one has only a key that somebody copied from a settings page. `connectors` lists the ways to sign in that each CRM has and that you set up, so your settings page can offer the right ones.
 
-```javascript Connect button in the browser
-async function connectCrm() {
-  const response = await fetch('/crm/setups', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ target: 'hubspot' }),
-  });
-  const step = await response.json();
-  if (step.kind === 'redirect') location.assign(step.url);
-  if (step.kind === 'form') showForm(step.setupId, step.fields);
-}
+```javascript List the ways to sign in
+core.connectors();
+// [{ name: 'hubspot', displayName: 'HubSpot', auth: [{ method: 'oauth', flow: true, fields: [] }, ...] }]
 ```
 
-Send the answers of a form to `/crm/setups/<setupId>`. After the sign-in the browser returns to `returnTo`, with the id of the new connection in the address. [The README](https://github.com/BlueRival/gimble#createserver) lists every route.
+With `flow`, a person signs in at the CRM in the browser. Send them to the `url` you get, and keep the `id` with the customer it belongs to.
 
-A sign-in can be finished only by the person who started it, within 30 minutes. Tokens never reach the browser.
+```javascript Sign in at the CRM
+const hubspot = core.connector('hubspot');
 
-## See who is connected {#connections}
-
-When a customer writes that their CRM stopped syncing, the first thing to look up is which account they linked and whether it still works. Every connection is in a group: any id of yours, such as a tenant.
-
-```javascript List and end connections
-const connections = await server.connections({ group: 'customer-1' });
-for (const { connectionId, target, account, signInNeeded } of connections) {
-  console.log(connectionId, target, account, signInNeeded);
-}
-
-const everyone = await server.allConnections(); // for a page that only you see
-
-const [{ connectionId }] = connections;
-await server.disconnect({ group: 'customer-1', connectionId });
+const { id, url } = await hubspot.auth.oauth.create({
+  userId: 'user-1',
+  successUrl: 'https://app.example.com/settings/crm',
+  failureUrl: 'https://app.example.com/settings/crm/failed',
+});
 ```
 
-Both lists come 100 at a time. One group never sees the connections of another.
+The browser ends at `successUrl` with the parameter `connectionId`, or at `failureUrl` with an `error` as well. Only the user who started the sign-in can finish it, within 30 minutes.
+
+Without `flow`, ask for the `fields` in a form of your own. The key is tried at the CRM before it is stored.
+
+```javascript Sign in with a key
+const made = await hubspot.auth.key.create({ accessToken: 'the key of the customer' });
+if (made.ok) console.log(made.id);
+else console.log(made.issues.map((issue) => issue.message));
+```
+
+[The README](https://github.com/BlueRival/gimble#authoauth) lists every way to sign in and every error.
+
+## Know which connections work {#connections}
+
+When a customer writes that their CRM stopped syncing, the first thing to look up is whether their sign-in still works. `status` answers that for an id. `delete` ends the connection, and also the sign-in at the CRM when the CRM has a way to do that.
+
+```javascript Check and end a connection
+await hubspot.auth.status(id); // 'pending', 'ready' or 'failed'
+await hubspot.auth.delete(id);
+```
+
+gimble knows no customers and no users. Your app decides who may use which id.
 
 ## Keep every sign-in alive {#renewal}
 
-Some CRMs give a new refresh token at each renewal and refuse the old one. When two of your servers renew at the same moment, the customer can be locked out.
+Some CRMs give a new refresh token at each renewal and refuse the old one. When two of your processes renew at the same moment, the customer can be locked out.
 
-The gimble server renews each connection under a lock in your database. One process does it, and the others wait for the result.
+A started core takes a connection out of your database before it renews it, so one process does it and the others use the result. It also renews connections that nobody used for a week. One process or many can share this work, and nothing else has to run.
 
-It also renews connections that nobody used for a week. One process or many can share this work, and nothing else has to run. When only a person can help, `onSignInNeeded` tells you which connection it is.
+When only a person can help, `connect` and every call on the connection throw a `CredentialsError`. Start a sign-in with `replace`, and the same id works again.
 
 ```javascript Ask a customer to sign in again
-const server = createServer({
-  ...settings,
-  onSignInNeeded: async ({ group, connectionId }) => {
-    await mailAdministrators(group, `/settings/crm/${connectionId}`);
-  },
-});
+import { CredentialsError } from '@gimble/core';
+
+try {
+  const crm = await hubspot.connect(id);
+  await crm.contacts.list();
+} catch (error) {
+  if (!(error instanceof CredentialsError)) throw error;
+  const again = await hubspot.auth.oauth.create({ userId, successUrl, failureUrl, replace: error.connectionId });
+  await mailAdministrators(again.url);
+}
 ```
-
-## Hear about changes {#changes}
-
-Without webhooks, a deal that was won at 9 shows up in your app after the next sync. Each CRM reports changes in its own form and proves them in its own way. The server checks the proof and gives you one form.
-
-```javascript Watch contacts and deals
-const server = createServer({
-  ...settings,
-  onChanges: async ({ group, connectionId, changes }) => {
-    // changes: [{ objectType: 'deal', id: '...', change: 'updated', ... }]
-    await saveForLater(group, connectionId, changes);
-  },
-});
-
-const watch = await server.watch({ group: 'customer-1', connectionId, objectTypes: ['contact', 'deal'] });
-```
-
-A watch that a CRM ends after some days is started again before then. [The table of the CRMs](/oss/gimble/crms#support) says which changes each one reports.
 
 ## Databases {#databases}
 
-The connections stay in the database you already run. It holds credentials and what keeps them fresh, and no CRM records. Tokens and account names are encrypted with your key before they get there.
+The sign-ins stay in the database you already run. It holds credentials and what keeps them fresh, and no CRM records. Tokens and keys are encrypted with your key before they get there.
 
 ### PostgreSQL {#storage-postgres}
 
-`@gimble/storage-postgres` keeps the connections in one table, which `prepare` makes and brings up to date. Its tests run against a real PostgreSQL. [Its README](https://github.com/BlueRival/gimble-storage-postgres#readme) describes the table.
+`@gimble/storage-postgres` keeps the sign-ins in one table, which it makes when the core starts. Its tests run against a real PostgreSQL. [Its README](https://github.com/BlueRival/gimble-storage-postgres#readme) describes the table.
 
 ```shell Install the PostgreSQL storage
 npm install @gimble/core @gimble/storage-postgres
@@ -118,11 +117,11 @@ npm install @gimble/core @gimble/storage-postgres
 
 ### Another database
 
-A storage is an object with seven functions. The testkit has [a check for each rule](https://github.com/BlueRival/gimble/blob/main/docs/testkit.md#storagechecks) that it must keep.
+A storage is a class with the type `Storage`. The testkit has [a check for each rule](https://github.com/BlueRival/gimble/blob/main/docs/testkit.md#storagechecks) that it must keep.
 
 ## The package {#server}
 
-`@gimble/core` holds the server, the client, and the types of every record. The connector of a CRM adds what is special to it. `gimble` is a short name for the same package.
+`@gimble/core` holds the core, and the types of every record. The connector of a CRM adds what is special to it. `gimble` is a short name for the same package.
 
 ```shell Install gimble with a connector
 npm install @gimble/core @gimble/hubspot
