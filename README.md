@@ -42,7 +42,7 @@ Runs on Node.js 22.12 or newer. The package `gimble` is a short name for this on
 A core is made from a storage, a transport and the connectors you use. This one keeps the sign-ins in PostgreSQL, serves
 the sign-in pages in Express, and reaches HubSpot:
 
-```ts
+```js
 import { createCore } from '@gimble/core';
 import { ExpressTransport } from '@gimble/express';
 import { HubSpot } from '@gimble/hubspot';

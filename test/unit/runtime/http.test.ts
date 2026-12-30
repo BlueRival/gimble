@@ -55,10 +55,24 @@ function setUp(answer: Parameters<typeof mockFetch>[0], access: Partial<Access> 
       ...access,
     },
   });
-  return { http, clock, sent: network.sent, failures: log.failures, closing };
+  return { http, clock, sent: network.sent, failures: log.failures, logged: log.of, closing };
 }
 
 describe('sending', () => {
+  test('nothing is sent when there are no credentials that work', async () => {
+    const refusal = fail('auth_required', 'The sign-in has ended.');
+    const { http, sent } = setUp(() => json(200, {}), { current: async () => refusal });
+    expect(await http.text(list, classify)).toMatchObject({ error: { code: 'auth_required' } });
+    expect(sent).toEqual([]);
+  });
+
+  test('what the CRM says about a quota goes to the log of the operator', async () => {
+    const { http, logged } = setUp(() => json(200, {}));
+    const reading = () => ({ kind: 'ok', quota: { rule: 'daily_quota', remaining: 12 } }) as const;
+    await http.text(list, reading);
+    expect(logged('quota_told')).toMatchObject([{ connectionId: 'c-1', rule: 'daily_quota', remaining: 12 }]);
+  });
+
   test('a body is sent as a form or as text of its own type', async () => {
     const { http, sent } = setUp(() => json(200, {}));
     const form = { kind: 'form', value: { grant_type: 'x', scope: 'a b&c' } } as const;

@@ -39,6 +39,15 @@ async function setUp(changes: Partial<Deals> = {}) {
 const paths = (result: { readonly ok: true } | { readonly ok: false; readonly error: CrmError }) =>
   result.ok ? undefined : [...new Set(result.error.issues?.map(({ path }) => path))];
 
+it('a call refuses input that is wrong, names what is wrong in it, and asks the connector nothing', async () => {
+  const { crm, deals } = await setUp();
+  expect(paths(await crm.deals.list({ pageSize: 0 }))).toEqual(['pageSize']);
+  expect(paths(await crm.deals.list({ cursor: 'made-up' }))).toEqual(['cursor']);
+  expect(paths(await crm.deals.get('d-1', { fields: [''] }))).toEqual(['fields.0']);
+  expect(paths(await crm.deals.update('d-1', { name: 'Roof' }, { expectedVersion: '' }))).toEqual(['expectedVersion']);
+  for (const asked of [deals.list, deals.get, deals.update]) expect(asked).not.toHaveBeenCalled();
+});
+
 describe('a call', () => {
   it('passes the input of every read to the connector and gives its answer', async () => {
     const { crm, deals } = await setUp();

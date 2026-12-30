@@ -1,5 +1,6 @@
 import type { AuthContext, ConnectorAuth, CrmConnector } from '../../src/contract/connector.js';
 import { fail, type Outcome } from '../../src/contract/outcome.js';
+import type { CredentialStore, Storage } from '../../src/contract/storage.js';
 import type { CoreInput } from '../../src/core/api.js';
 import { assemble } from '../../src/core/create-core.js';
 import { Credentials, SignedIn } from '../../src/model/connection.js';
@@ -117,6 +118,12 @@ interface Parts extends Partial<CoreInput> {
   readonly answer?: Parameters<typeof mockFetch>[0];
   /** The storage of another world, as two processes share one. */
   readonly shared?: ReturnType<typeof memoryStorage>;
+}
+
+/** The storage of `shared` with some of its functions replaced. */
+export function storageWith(shared: ReturnType<typeof memoryStorage>, changes: Partial<CredentialStore>): Storage {
+  const store = { ...shared.storage.credentials(), ...changes };
+  return { ...shared.storage, credentials: () => store };
 }
 
 /** A core that runs, with a storage in memory, a browser and the connectors of a test. */

@@ -109,6 +109,35 @@ describe('a stored connection', () => {
     expect(await records.read(place)).toMatchObject({ contents });
   });
 
+  it('can be deleted by two processes at once, and only one of them ends its sign-in', async () => {
+    const { records, clock, rows } = await setUp();
+    const ending = Promise.withResolvers<undefined>();
+    const ends: string[] = [];
+    const first = records.remove(place, async () => {
+      ends.push('first');
+      await ending.promise;
+    });
+    const second = records.remove(place, async () => {
+      ends.push('second');
+      return Promise.resolve();
+    });
+    await clock.whenSleeping(50);
+    ending.resolve(undefined);
+    await first;
+    clock.advance(50);
+    await second;
+    expect([ends, rows.size]).toEqual([['first'], 0]);
+  });
+
+  it('is not put off when it was deleted in the meantime', async () => {
+    const { records, store, hold, rows } = await setUp();
+    const held = await store.claim(place.id, hold);
+    if (held === undefined) throw new Error('Another process has the record');
+    await store.delete(place.id);
+    await records.defer(held, hold.holdUntil);
+    expect(rows.size).toBe(0);
+  });
+
   it('gives false when it was deleted', async () => {
     const { records, store } = await setUp();
     await store.delete(place.id);

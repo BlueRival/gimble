@@ -109,6 +109,8 @@ describe('converting a lead', () => {
     const lost = await crm.leads.convert('l-1', { ...input, deal: misplaced });
     expect(lost).toMatchObject({ error: { issues: [{ path: 'deal.stageId' }] } });
     expect(await crm.leads.convert('', input)).toMatchObject({ error: { issues: [{ path: 'id' }] } });
+    const early = { ...input, deal: { name: 'a', closeDate: '' } };
+    expect(await crm.leads.convert('l-1', early)).toMatchObject({ error: { code: 'validation_failed' } });
     expect(convert).not.toHaveBeenCalled();
   });
 });

@@ -1,4 +1,4 @@
-import { Credentials, SignedIn } from '@gimble/core/connector';
+import { Credentials, fail, SignedIn } from '@gimble/core/connector';
 import type { CrmConnector } from '@gimble/core';
 import type { DirectSignIn } from '@gimble/core/connector';
 import { describe, expect, test, vi } from 'vitest';
@@ -88,6 +88,15 @@ describe('openCrm', () => {
     expect(await open(connector, 'oauth')).toMatchObject({
       ok: false,
       message: expect.stringContaining('has no query parameter state'),
+    });
+  });
+
+  test('says why a connector refuses the answers of the fixture', async () => {
+    const authorizationUrl = () => fail('validation_failed', 'The region is not known.');
+    const { connector } = connectorFor(signedIn(), { oauth: { ...oauth, authorizationUrl } });
+    expect(await open(connector, 'oauth')).toMatchObject({
+      ok: false,
+      message: expect.stringContaining('The region is not known.'),
     });
   });
 

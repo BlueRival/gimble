@@ -1,4 +1,5 @@
 import type { Clock } from '../contract/services.js';
+import { describe } from '../runtime/describe.js';
 
 export interface CycleInput {
   readonly clock: Clock;
@@ -25,7 +26,7 @@ export function startCycle({ clock, random, round, failed }: CycleInput): () => 
     try {
       return await round();
     } catch (error) {
-      failed(String(error));
+      failed(describe(error));
       return false;
     }
   };

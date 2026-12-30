@@ -108,6 +108,13 @@ describe('a sign-in in the browser', () => {
     expect(log.failures()).toMatchObject([{ connectionId: id, vendorCode: error, vendorMessage: 'Words of the CRM' }]);
   });
 
+  it('is cancelled when the CRM refuses without a description', async () => {
+    const { begin, comeBack, log } = await coreWorld();
+    const { id, state } = await begin();
+    expect(await comeBack({ state, error: 'access_denied' })).toEqual(wrong(id, 'denied'));
+    expect(log.failures()).toMatchObject([{ vendorCode: 'access_denied' }]);
+  });
+
   it.each([
     ['refuses the code', async () => fail('auth_required', 'No.')],
     ['throws', async () => Promise.reject(new Error('Broken'))],
@@ -156,6 +163,27 @@ describe('a sign-in for a connection that is there', () => {
     expect(await comeBack({ state: first.state, code: 'good' })).toEqual(refused);
     expect(await comeBack({ state: second.state, code: 'good' })).toMatchObject({ url: pages.successUrl });
     expect(await own.auth.status(first.id)).toBe('ready');
+  });
+
+  it('fails when another sign-in takes its place while the CRM gives the credentials', async () => {
+    const { oauth } = signInConnector().connector.auth;
+    if (oauth === undefined) throw new Error('The connector has no sign-in in the browser');
+    const [asked, answered] = [Promise.withResolvers<undefined>(), Promise.withResolvers<undefined>()];
+    const exchange: typeof oauth.exchange = async (ctx, input) => {
+      asked.resolve(undefined);
+      await answered.promise;
+      return oauth.exchange(ctx, input);
+    };
+    const made = signInConnector({}, { oauth: { ...oauth, exchange } });
+    const { own, begin, comeBack } = await coreWorld({ connectors: [made.connector] });
+    const first = await begin();
+    const back = comeBack({ state: first.state, code: 'good' });
+    await asked.promise;
+    const second = await begin({ replace: first.id });
+    answered.resolve(undefined);
+    expect(await back).toEqual(wrong(first.id, 'failed'));
+    expect(await own.auth.status(first.id)).toBe('pending');
+    expect(await comeBack({ state: second.state, code: 'good' })).toMatchObject({ url: pages.successUrl });
   });
 
   it('throws for an id that this connector does not have', async () => {

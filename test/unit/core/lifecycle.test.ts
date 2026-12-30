@@ -77,6 +77,16 @@ describe('the life of a core', () => {
     await lifecycle.stop();
   });
 
+  it('says why the start failed, also when the storage cannot be closed after it', async () => {
+    const broken = async (part: string) => Promise.reject(new Error(`${part} failed`));
+    const lifecycle = createLifecycle({
+      storage: { start: async () => Promise.resolve(), stop: async () => broken('storage.stop') },
+      transport: { start: async () => broken('transport.start'), stop: async () => Promise.resolve() },
+      upkeep: () => async () => Promise.resolve(),
+    });
+    await expect(lifecycle.start()).rejects.toThrow('transport.start failed');
+  });
+
   it('a stop during start waits for it, and two stops are one', async () => {
     const { lifecycle, order } = setUp();
     await Promise.all([lifecycle.start(), lifecycle.stop(), lifecycle.stop()]);

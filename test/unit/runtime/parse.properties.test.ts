@@ -35,6 +35,14 @@ describe('parseJson and parseInput', () => {
     );
   });
 
+  it('refuse what JSON cannot hold, never throwing', () => {
+    const loop: { self?: object } = {};
+    loop.self = loop;
+    for (const value of [loop, 1n, undefined, () => 1]) {
+      expect(parseInput(value, z.any())).toMatchObject({ ok: false });
+    }
+  });
+
   it('report every issue with the path of the value that is wrong', async () => {
     const schema = z.array(z.strictObject({ n: z.number().int() }));
     await fc.assert(

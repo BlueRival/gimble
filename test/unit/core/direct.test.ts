@@ -68,4 +68,27 @@ describe('a new key for a connection that is there', () => {
     const { own } = await coreWorld();
     await expect(own.auth.key.update(crypto.randomUUID(), { apiKey: 'k-2' })).rejects.toThrow('has no connection');
   });
+
+  it('throws when the connection is deleted while the CRM checks the key, and does not bring it back', async () => {
+    const checking = Promise.withResolvers<undefined>();
+    const asked = Promise.withResolvers<undefined>();
+    const { key } = signInConnector().connector.auth;
+    if (key === undefined) throw new Error('The connector has no key');
+    const slow: typeof key.signIn = async (ctx, values) => {
+      if (values['apiKey'] === 'k-2') {
+        asked.resolve(undefined);
+        await checking.promise;
+      }
+      return key.signIn(ctx, values);
+    };
+    const made = signInConnector({}, { key: { ...key, signIn: slow } });
+    const { own, signIn, storage } = await coreWorld({ connectors: [made.connector] });
+    const id = await signIn();
+    const updated = own.auth.key.update(id, { apiKey: 'k-2' });
+    await asked.promise;
+    await own.auth.delete(id);
+    checking.resolve(undefined);
+    await expect(updated).rejects.toThrow(`The connection "${id}" was deleted while it was updated.`);
+    expect(storage.rows.size).toBe(0);
+  });
 });

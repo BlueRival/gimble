@@ -258,6 +258,27 @@ describe('a refresh that fails', () => {
     expect(await grant.current()).toMatchObject(issued('access-0'));
   });
 
+  test('a refresh token that the CRM does not send again stays, with the time it ends', async () => {
+    const refreshTokenExpiresAt = '2026-04-01T00:00:00.000Z';
+    const old = oauthConnection({ credentials: { ...expired.credentials, refreshTokenExpiresAt } });
+    const answer = oauthConnection({ credentials: { kind: 'oauth', accessToken: 'access-1', attributes: {} } });
+    const { grant, store } = setUp(old, async () => ({ ok: true, value: answer.credentials }));
+
+    expect(await grant.current()).toMatchObject(issued('access-1'));
+    expect(store.stored().connection.credentials).toMatchObject({ refreshToken: 'refresh-0', refreshTokenExpiresAt });
+  });
+
+  test('new credentials that cannot be used are not stored, and the operator learns why', async () => {
+    const answers = [{ ok: true, value: JSON.parse('{"kind":"oauth","accessToken":""}') } as const];
+    const { grant, store } = setUp(undefined, async () => answers.shift() ?? fail('internal', 'Asked too often'));
+
+    expect(await grant.current()).toMatchObject({
+      error: { code: 'response_invalid' },
+      diagnostic: { message: expect.stringContaining('accessToken') },
+    });
+    expect(store.stored()).toEqual({ connection: oauthConnection(expired), ended: false });
+  });
+
   test('a refresh without an answer ends after 20 seconds', async () => {
     let stopped: AbortSignal | undefined;
     const { grant, clock } = setUp(undefined, (_, signal) => {

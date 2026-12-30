@@ -42,7 +42,7 @@ describe('the cycle of the upkeep', () => {
     await pass(1);
     await pass(2);
     await clock.whenSleeping(minuteMs);
-    expect(reasons).toEqual(['Error: The database is away.']);
+    expect(reasons).toEqual(['The database is away.']);
   });
 
   it('ends at once while it waits, and does nothing afterwards', async () => {

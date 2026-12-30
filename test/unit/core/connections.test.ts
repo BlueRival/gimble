@@ -3,7 +3,7 @@ import { fail } from '../../../src/contract/outcome.js';
 import { CredentialsError, UsageError } from '../../../src/index.js';
 import { deal } from '../../samples/deals.js';
 import { features } from '../../samples/features.js';
-import { coreWorld, encryptionKey, signInConnector } from '../../support/core-world.js';
+import { coreWorld, encryptionKey, signInConnector, storageWith } from '../../support/core-world.js';
 import { mockVersion } from '../../support/mock-connector.js';
 
 const refusing = () => {
@@ -85,6 +85,19 @@ describe('credentials that the CRM no longer accepts', () => {
     await signIn(id);
     await expect(old.deals.get('d-1')).rejects.toThrow(CredentialsError);
     expect(await own.auth.status(id)).toBe('ready');
+  });
+
+  it('make the call throw also when the database cannot note it, and the operator hears of that', async () => {
+    const { connector } = refusing();
+    const first = await coreWorld({ connectors: [connector] });
+    const id = await first.signIn();
+    const update = async () => Promise.reject(new Error('The database is gone.'));
+    const { own, log } = await coreWorld({
+      connectors: [connector],
+      storage: storageWith(first.storage, { update }),
+    });
+    await expect((await own.connect(id)).deals.get('d-1')).rejects.toThrow(CredentialsError);
+    expect(log.of('connection_not_saved')).toEqual([{ connectionId: id, reason: 'The database is gone.' }]);
   });
 });
 

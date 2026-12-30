@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { json } from '@gimble/core/testkit';
 import { fail } from '../../../src/contract/outcome.js';
-import { coreWorld, dayMs, signInConnector } from '../../support/core-world.js';
+import type { CredentialStore } from '../../../src/contract/storage.js';
+import { coreWorld, dayMs, signInConnector, storageWith } from '../../support/core-world.js';
 import { mockConnector } from '../../support/mock-connector.js';
 
 const weekMs = 7 * dayMs;
@@ -98,6 +100,40 @@ describe('the upkeep', () => {
     expect(log.of('upkeep_failed')).toMatchObject([{ connectionId: unreadable }]);
     await round();
     expect(log.of('upkeep_failed')).toHaveLength(1);
+  });
+
+  it('goes on after a round in which the database failed, and tells the operator', async () => {
+    const first = await coreWorld();
+    let rounds = 0;
+    const claimDue: CredentialStore['claimDue'] = async (query) => {
+      rounds += 1;
+      if (rounds === 1) throw new Error('The database is gone.');
+      return first.storage.storage.credentials().claimDue(query);
+    };
+    const storage = storageWith(first.storage, { claimDue });
+    await first.signIn();
+    const { clock, round, asked, log } = await coreWorld({ storage });
+    clock.advance(weekMs);
+    await round();
+    expect(log.of('upkeep_failed')).toEqual([{ reason: 'The database is gone.' }]);
+    await round();
+    expect(asked.refreshed).toHaveLength(1);
+  });
+
+  it('does not ask the CRM for a connection that ended while another process put it off', async () => {
+    const { own, signIn, clock, round, asked, storage, web } = await coreWorld({ answer: () => json(401, {}) });
+    const id = await signIn();
+    const store = storage.storage.credentials();
+    const { connector } = signInConnector({}, { refresh: async () => fail('auth_required', 'It ended.') });
+    const other = await coreWorld({ connectors: [connector], shared: storage });
+    other.clock.advance(weekMs);
+    await other.round();
+    expect(await own.auth.status(id)).toBe('failed');
+    const { version = 0 } = (await store.get(id)) ?? {};
+    await store.update(id, version, { dueAt: new Date(clock.now()).toISOString() });
+    await round();
+    expect([asked.refreshed, web.sent]).toEqual([[], []]);
+    expect((await store.get(id))?.dueAt).toBeNull();
   });
 
   it('ends with the core', async () => {
