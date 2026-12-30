@@ -1,3 +1,7 @@
+## 0.0.212 - 2026-12-30
+
+- Internal: the project page names the core as the main package and groups the packages.
+
 ## 0.0.211 - 2026-12-30
 
 - Internal: the core page of the website names the package `@gimble/core`.
