@@ -1,6 +1,6 @@
 {
   "name": "@gimble/core",
-  "version": "0.0.209",
+  "version": "0.0.210",
   "type": "module",
   "description": "One TypeScript interface for many CRM systems. Early preview.",
   "keywords": [
@@ -19,7 +19,7 @@
   "bugs": {
     "url": "https://github.com/BlueRival/gimble/issues"
   },
-  "license": "MIT",
+  "license": "Apache-2.0",
   "author": "BlueRival Software",
   "main": "./dist/cjs/index.js",
   "types": "./dist/cjs/index.d.ts",
@@ -69,7 +69,8 @@
     "dist",
     "src",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "NOTICE"
   ],
   "publishConfig": {
     "access": "public"

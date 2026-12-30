@@ -73,8 +73,8 @@ dist/                  build output, not committed
   "homepage": "https://bluerival.com/oss/gimble",
   "repository": { "type": "git", "url": "git+https://github.com/BlueRival/gimble.git" },
   "bugs": { "url": "https://github.com/BlueRival/gimble/issues" },
-  "license": "MIT",
-  "files": ["dist", "src", "README.md", "LICENSE"],
+  "license": "Apache-2.0",
+  "files": ["dist", "src", "README.md", "LICENSE", "NOTICE"],
   "sideEffects": false
 }
 ```

@@ -1,3 +1,7 @@
+## 0.0.210 - 2026-12-30
+
+- Changed: the license is now the Apache License 2.0, which includes a patent grant. It was MIT. Versions up to 0.0.209 keep the MIT license.
+
 ## 0.0.209 - 2026-12-30
 
 - Fixed: the website refused the pages of 0.0.208.
