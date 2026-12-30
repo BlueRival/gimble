@@ -34,11 +34,10 @@ when" is met. No test calls a vendor.
 ## M3. Core runtime
 
 - Do: HTTP client with the host check, classification and retries, limiter with quota readings, clock, ids, logger,
-  saved connections and setups, refresh coordination, API key grants, connector options, the setup loop, the `Crm`
-  factory with input and output validation, field definition cache, pagination, connector versions, `inspect` and
-  `change`, hooks.
+  the three contracts, `createCore` with sign-in, stored connections, refresh coordination and upkeep, the `Crm` with
+  input and output validation, field definition cache, pagination, connector versions.
 - Done when: the required refresh coordination, field cache and host check cases pass; retries and limiter are proven
-  on the fake clock; the setup and handle cases pass.
+  on the fake clock; the sign-in and connection cases pass.
 
 ## M4. Testkit and fake connector
 
@@ -46,7 +45,8 @@ when" is met. No test calls a vendor.
   testkit's tests) that uses every part of the contract, both grant kinds, two versions, and every custom field type;
   the generic client; the test data generator (`connector-contract.md` section 10).
 - Done when: the fake connector passes the contract suite, and a deliberately broken copy fails each of the eleven
-  suite checks. Two fake connectors with different features run the generic client unchanged. Every generated
+  numbered checks. `storageChecks` and `transportChecks` pass for the storage in memory and the mock
+  transport, and each fails on a broken copy. Two fake connectors with different features run the generic client unchanged. Every generated
   record passes the unified write schema and its field definitions for 1000 seeds, and one seed always gives the same
   values.
 
@@ -83,12 +83,7 @@ The connectors of M5 to M10 are in repositories of their own (`connectors.md`). 
 - Same shape for Freshsales. Needs a Freshsales trial account (owner). Settle the Unsettled list of
   its decisions with real calls first, and record each answer there before the code depends on it.
 
-## M11. Webhooks
-
-- Do: `crm.changes` and `receiveChanges` (`architecture.md` section 9; owner review), then a `ChangesHandler` for each
-  connector (`connector-contract.md` section 11). Every connector but Salesforce has its own.
-
-## M12. Release 0.1.0
+## M11. Release 0.1.0
 
 - Do: READMEs, generated capability table, publish of 0.1.0 (owner). The release queue (`.agents/build-and-test.md`, section 9) makes the release.
 - Done when: the owner has published, and a fresh project installs and runs each example from npm.
@@ -96,7 +91,7 @@ The connectors of M5 to M10 are in repositories of their own (`connectors.md`). 
 ## Later, each designed in the spec before code
 
 Products, price books and deal line items; custom objects; files and attachments; many to many contact and company
-links; bulk export APIs for large first syncs; teams and queues; client credentials and JWT bearer grants; delete
+links; bulk export APIs for large first syncs; teams and queues; webhooks, so that a CRM reports changes by itself (version 2); delete
 feeds that work from a change token instead of a time (Dynamics 365 change tracking); finding a user's environments
 through a discovery service; sovereign clouds; a shared limiter example; more connectors (candidates are listed in
 `connectors.md`).

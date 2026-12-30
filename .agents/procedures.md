@@ -21,7 +21,8 @@ Every procedure starts and ends the same way:
    by a call made by hand to a sandbox before the feature counts as done. The answer goes into the decisions there and into
    the mocked tests. No test calls the vendor.
 4. Branch from `main`. For each small step: write the test, see it fail, make it pass, commit. Unit tests first,
-   then contract tests, then the testkit's generic client where the connector contract is involved.
+   then contract tests, then the testkit's generic client where the connector contract is involved. A change to the contract of a
+   storage or a transport comes with its check in `storageChecks` or `transportChecks`.
 5. Change the documentation the feature affects in the same pull request: `README.md`, the package READMEs,
    `.agents/`, and `site/` when the website text changes. A new connector gets a section on `site/pages/crms`, an entry
    in `packages` of `site/project.yaml`, and a line in `devDependencies`. `npm run crms` then writes its column.

@@ -6,7 +6,8 @@ manual"). Items under "Unsettled" are settled by calls made by hand to a sandbox
 feature that depends on one is reported as not done. It may still be built when the docs state the specific
 (`roadmap.md`, the exception for connectors).
 
-Default limits below are starting values in each manifest. The operator overrides per connection.
+Default limits below are the starting values in each connector's `limits`. Where they depend on the plan of the customer,
+the connector takes them as an option.
 
 Words used below: `apiBase` is the address the connector's own code builds its requests on; it is private to the
 connector. A "README note" is text for operators in the connector's README, never a run-time value. "Pinned in one

@@ -1,8 +1,8 @@
 # Gimble
 
 Gimble is an open-source TypeScript library that puts one interface in front of many CRM systems. A host
-application passes in the connectors it uses, links any number of its customers' CRM accounts (each through the CRM that
-customer uses), and then reads and writes users, companies, contacts, leads, deals, pipelines, tasks, notes, calls
+application makes one core from a storage, a transport and the connectors it uses, links any number of its customers' CRM
+accounts (each through the CRM that customer uses), and then reads and writes users, companies, contacts, leads, deals, pipelines, tasks, notes, calls
 and meetings, including each customer's custom fields, through one set of types, whichever CRM is behind each link.
 
 - `@gimble/core` holds everything that is the same for every CRM. The package `gimble` holds no code: it passes on what
@@ -10,6 +10,8 @@ and meetings, including each customer's custom fields, through one set of types,
 - Each connector package (`@gimble/salesforce`, `@gimble/hubspot`, ...) is the only code that knows one
   vendor's API. It translates between that vendor's language and the unified model. Each is in a repository of its own,
   listed in `.agents/connectors.md`. This repository holds the contract they implement and the testkit that checks them.
+- Each transport package (one for each web framework) and each storage package (one for each database) is in a repository
+  of its own too. The testkit checks them as well.
 - The packages ship ESM, CommonJS and type declarations, so TypeScript and plain JavaScript (`import` or
   `require`) projects use the same package.
 
@@ -84,25 +86,25 @@ The measure of success: for any correctly written client of the unified interfac
 time, and the client works 100% with whatever part of the interface the new one supports, with no change to its code.
 
 - Every connector implements the one contract in `.agents/connector-contract.md`, with no additions.
-- Only the operator's config names a connector. `connect` is the factory: it assembles the connector, version and
-  credentials and returns a `Crm`, whose type is the same for every connection.
+- Only the code that makes the core and the code of the sign-in name a connector. `connect` gives a `Crm`, whose type is the same for
+  every connection.
 - No vendor name, type, code, message, raw record, API version or rule reaches the client, and there is no way around
-  the interface to the vendor's API. Vendor details for diagnosis go to the operator's log and hooks.
+  the interface to the vendor's API. Vendor details for diagnosis go to the operator's log.
 - What a connection supports is data the client reads (`capabilities()`). What is listed works; anything else returns
   `unsupported`.
 - Several versions of a vendor's API can be live at once. They are adapters inside the connector, chosen per connection.
 - The testkit's generic client runs unchanged against every connector and version. One that fails it does not ship.
 
-### Code only, no data
+### One core, made by the application
 
-- The library owns no data. Nothing is kept at module level, and nothing is read from or written to a database, file or
-  environment variable.
-- There is no library object to create first, no registry of connectors, and no list of open handles.
-- The application passes in what a handle needs, the connector included, and keeps what it wants to keep. State lives in
-  memory inside a handle and is gone when the handle is closed.
-- Exported functions are named for what they do (`connect`, `startSetup`), never for the library. A connector package
-  exports its connector as a constant under the vendor's name (`hubspot`). Consumers import a package as a namespace or
-  rename the import.
+- `createCore` is the one way in. It takes objects that the application made: one storage, one transport and any number
+  of connectors. It never makes one, and only needs that each has the interface of its contract.
+- Nothing is kept at module level and no environment variable is read. State lives in the core that the application made,
+  and what has to outlast the process is in the storage.
+- Core has no users, tenants, groups or permissions, and no list of connections. The application keeps the ids.
+- Exported functions are named for what they do (`createCore`, `connect`), never for the library. A connector, transport
+  or storage package exports a class under the name of what it connects to (`HubSpot`, `ExpressTransport`,
+  `PostgresStorage`), and the application makes the object with `new`.
 
 ### Boundaries
 
@@ -110,7 +112,9 @@ time, and the client works 100% with whatever part of the interface the new one 
   vendor behavior, the connector contract gets a generic concept for it, decided in the spec first.
 - Connectors never implement what core already does: retries, rate limiting, token refresh coordination,
   pagination loops, custom field value conversion, validation of unified output.
-- A problem is never fixed by moving it across the core/connector boundary. Fix it on the side that owns it.
+- Only a transport understands addresses and requests. Only core reads what a storage keeps. Connectors, transports and
+  storages never know each other.
+- A problem is never fixed by moving it across a boundary. Fix it on the side that owns it.
 
 ### Tests
 
