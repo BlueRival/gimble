@@ -1,4 +1,4 @@
-// Writes pointer/package.json and pointer/LICENSE. The package `gimble` holds no code: each file in pointer/ passes on
+// Writes pointer/package.json, pointer/LICENSE and pointer/NOTICE. The package `gimble` holds no code: each file in pointer/ passes on
 // one entry point of @gimble/core. Its manifest is made from package.json, so both have one version, and `gimble`
 // depends on that same version.
 
@@ -35,7 +35,7 @@ const pointer = {
     ),
   },
   exports: Object.fromEntries(entries.map((entry) => [entry, conditions(fileOf(entry))])),
-  files: ['*.mjs', '*.cjs', '*.d.mts', '*.d.cts', 'README.md', 'LICENSE'],
+  files: ['*.mjs', '*.cjs', '*.d.mts', '*.d.cts', 'README.md', 'LICENSE', 'NOTICE'],
   publishConfig,
   sideEffects,
   engines,
@@ -43,4 +43,4 @@ const pointer = {
 };
 
 writeFileSync(path.join(root, 'pointer/package.json'), `${JSON.stringify(pointer, null, 2)}\n`);
-copyFileSync(path.join(root, 'LICENSE'), path.join(root, 'pointer/LICENSE'));
+for (const file of ['LICENSE', 'NOTICE']) copyFileSync(path.join(root, file), path.join(root, 'pointer', file));

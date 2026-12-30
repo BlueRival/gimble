@@ -1,6 +1,7 @@
 # Made from package.json by scripts/make-pointer.mjs
 pointer/package.json
 pointer/LICENSE
+pointer/NOTICE
 
 # Logs
 logs

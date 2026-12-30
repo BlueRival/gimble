@@ -19,4 +19,7 @@ same functions.
 
 ## License
 
-[MIT](https://github.com/BlueRival/gimble/blob/main/LICENSE)
+Apache License 2.0. If you need a different license, write to oss@bluerival.com and we will discuss the details.
+
+See [LICENSE](https://github.com/BlueRival/gimble/blob/main/LICENSE) and [NOTICE](https://github.com/BlueRival/gimble/blob/main/NOTICE). Versions up to 0.0.209 keep the MIT license they were released
+under.
