@@ -557,7 +557,7 @@ type Next = { readonly url: string; readonly add: Readonly<Record<string, string
 interface TransportOptions<App, Request> {
   readonly app: App;
   readonly publicUrl: string;
-  readonly subpath: string | null;
+  readonly subpath?: string | null;
   readonly userId: (request: Request) => UserId | undefined | Promise<UserId | undefined>;
 }
 ```
@@ -566,7 +566,7 @@ interface TransportOptions<App, Request> {
   the requests, and adds the values of `add` to an address as query parameters. Core passes addresses on as text.
 - Core registers one function for each of the two events. A second function is an error.
 - `publicUrl` is the address a browser uses. `subpath` is the path under which the requests reach the application, for a
-  proxy that changes the path. `null` means the path of `publicUrl`.
+  proxy that changes the path. `null`, the default, means the path of `publicUrl`.
 - `app` can be a part of the application that has its own middleware, such as a router whose requests already went
   through the session. `userId` reads the user from the request. It gives `undefined` when nobody is signed in.
 - Only GET requests reach core. `refused` is answered with 404. An error of a handler or of `userId` goes to the web

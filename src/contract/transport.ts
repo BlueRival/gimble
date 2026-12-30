@@ -51,8 +51,11 @@ export interface TransportOptions<App, Request> {
   readonly app: App;
   /** The address the routes are under, as a browser sees it, such as "https://app.example.com/api/crm". */
   readonly publicUrl: string;
-  /** The path the routes are under in `app`, when a proxy changes the path. Null when it is the path of `publicUrl`. */
-  readonly subpath: string | null;
+  /**
+   * The path the routes are under in `app`, when a proxy changes the path. Null, the default, means the path of
+   * `publicUrl`.
+   */
+  readonly subpath?: string | null | undefined;
   /** Who sends this request. Undefined when nobody is signed in. */
   readonly userId: (request: Request) => UserId | undefined | Promise<UserId | undefined>;
 }

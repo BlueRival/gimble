@@ -41,7 +41,7 @@ function send(response: ServerResponse, next: Next, faults: Faults): void {
 const valuesOf = (query: string) => Object.fromEntries(new URLSearchParams(query));
 
 /** A transport on the HTTP server of Node.js, with no framework. */
-function httpTransport({ publicUrl, subpath, userId }: TransportSetup, faults: Faults) {
+function httpTransport({ publicUrl, subpath = null, userId }: TransportSetup, faults: Faults) {
   const handlers: { started?: (arrival: Started) => Promise<Next>; returned?: (arrival: Returned) => Promise<Next> } =
     {};
   const base = subpath === null || faults.ignoresSubpath === true ? new URL(publicUrl).pathname : subpath;

@@ -85,7 +85,7 @@ const goOn: Next = { url: 'https://login.example.com/authorize', add: {} };
 async function trial(start: StartApplication, given: Trial, use: (running: Running) => Promise<void>): Promise<void> {
   const { next = goOn, ...setup } = given;
   const { subpath = null } = setup;
-  const application = await start({ publicUrl, userId, ...setup, subpath });
+  const application = await start({ publicUrl, userId, ...setup });
   const { transport } = application;
   const arrivals: Arrivals = { started: [], returned: [] };
   const answer = async () => (typeof next === 'function' ? next() : Promise.resolve(next));
@@ -192,7 +192,7 @@ async function buildsAddresses(start: StartApplication) {
 }
 
 async function followsSubpath(start: StartApplication) {
-  for (const subpath of ['', '/inner']) {
+  for (const subpath of [null, '', '/inner']) {
     await trial(start, { subpath }, async ({ transport, pathOf, send: get, started }) => {
       const url = transport.signInUrl(connector, id);
       must(url.startsWith(`${publicUrl}/`), 'The option subpath changed an address that a browser sees.');
