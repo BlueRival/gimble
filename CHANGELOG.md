@@ -1,5 +1,9 @@
 # Change log
 
+## 0.1.1 - 2026-12-31
+
+- Fixed: the table of what each CRM supports is that of the connectors at 0.1.0.
+
 ## 0.1.0 - 2026-12-31
 
 - `crm.companies` is now `crm.organizations`, and every name with company in it follows, such as `organizationId`.
