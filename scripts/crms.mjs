@@ -40,11 +40,6 @@ const connectorOf = (value) => {
 // The operations are the methods a connector has, and only one of them has a name of two words.
 const operationsOf = (handler) => Object.keys(handler).map((name) => (name === 'listDeleted' ? 'list_deleted' : name));
 
-// Stopgap: a connector from before 0.1.0 says company where the model says organization. This goes when the development
-// dependencies are the connectors of 0.1.0.
-const renamed = (objects) =>
-  JSON.parse(JSON.stringify(objects).replaceAll('company', 'organization').replaceAll('Company', 'Organization'));
-
 const declared = ({ connector, anchor }) => {
   const { displayName, versions, defaultVersion } = connector;
   const { features, objects } = versions[defaultVersion];
@@ -52,7 +47,7 @@ const declared = ({ connector, anchor }) => {
     type,
     { ...features[type], operations: operationsOf(handler) },
   ]);
-  return { anchor, name: displayName, objects: renamed(Object.fromEntries(both)) };
+  return { anchor, name: displayName, objects: Object.fromEntries(both) };
 };
 
 /** The connector that the package `name` exports, made with sample options. */
