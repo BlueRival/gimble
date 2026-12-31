@@ -21,7 +21,7 @@ export const field = (changes: Partial<FieldFeature> = {}): FieldFeature => ({
 /** Features that fit every object type. A mock names only the fields its test uses. */
 export type MockFeature = ObjectFeature &
   FeatureOf<'user'> &
-  FeatureOf<'company'> &
+  FeatureOf<'organization'> &
   FeatureOf<'contact'> &
   FeatureOf<'lead'> &
   FeatureOf<'deal'> &
@@ -85,7 +85,9 @@ export function mockConnector(changes: Partial<CrmConnector> = {}): CrmConnector
   };
 }
 
-const companyFields = [
+export const types = [{ key: 'company', label: 'Company' }] as const;
+const organizationFields = [
+  'type',
   'name',
   'domain',
   'website',
@@ -93,25 +95,33 @@ const companyFields = [
   'description',
   'employeeCount',
   'annualRevenue',
-  'parentCompanyId',
+  'parentOrganizationId',
   'ownerId',
   'emails',
   'phones',
   'addresses',
   'status',
 ];
-export const companies = (): NonNullable<ObjectHandlers['company']> => ({
+export const organizations = (): NonNullable<ObjectHandlers['organization']> => ({
   get: failed,
   create: failed,
   update: failed,
   delete: failed,
   search: failed,
 });
-export const companyFeatures = () =>
-  features({ fields: Object.fromEntries(companyFields.map((name) => [name, field()])), searchFields: ['name'] });
+export const organizationFeatures = () =>
+  features({
+    fields: Object.fromEntries(organizationFields.map((name) => [name, field()])),
+    searchFields: ['name'],
+    types,
+  });
 
 export function version(changes: Partial<ConnectorVersion> = {}): ConnectorVersion {
-  return mockVersion({ features: { company: companyFeatures() }, objects: { company: companies() }, ...changes });
+  return mockVersion({
+    features: { organization: organizationFeatures() },
+    objects: { organization: organizations() },
+    ...changes,
+  });
 }
 
 export const connector = (changes: Partial<CrmConnector> = {}) =>

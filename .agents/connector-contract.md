@@ -102,9 +102,13 @@ export type ObjectFeature = Omit<ObjectCapabilities, 'operations' | 'fields'> & 
 // compiler refuses a missing or unknown field, and a `writtenThrough` that is not a field of the object.
 export type FeatureOf<K extends ObjectType> = Omit<ObjectFeature, 'fields'> & {
   readonly fields: Readonly<Record<UnifiedField<K>, FieldFeature & { readonly writtenThrough?: UnifiedField<K> }>>;
-};
+} & (K extends 'organization' ? Required<Pick<ObjectFeature, 'types'>> : object); // at least the type company
 export type ObjectFeatures = { readonly [K in ObjectType]?: FeatureOf<K> };
 ```
+
+The features of organizations list their `types`, `company` first. Every record carries the key of its type, and the
+testkit reports a record whose type is not listed. A create without a `type` makes a company. `type` is `create_only`
+wherever organizations can be created, with a create fixture that gives it.
 
 Operations are not listed in the features. They are derived from which handler methods exist (section 4), so the two can
 never disagree. `capabilities()` is built from the connection's version: its features, narrowed for the connection, plus
@@ -212,7 +216,7 @@ export interface LeadHandler extends ObjectHandler<Lead, LeadCreate, LeadUpdate>
 // One entry per ObjectType, typed by the unified read, create and update types of that object.
 export type ObjectHandlers = {
   readonly user?: ObjectHandler<User, never, never>;
-  readonly company?: ObjectHandler<Company, CompanyCreate, CompanyUpdate>;
+  readonly organization?: ObjectHandler<Organization, OrganizationCreate, OrganizationUpdate>;
   readonly contact?: ObjectHandler<Contact, ContactCreate, ContactUpdate>;
   readonly lead?: LeadHandler;
   readonly deal?: ObjectHandler<Deal, DealCreate, DealUpdate>;
@@ -272,7 +276,7 @@ Rules for handlers:
   reads and sends its HTML as it is. Core turns it into plain text for the application, and plain text into HTML before
   the handler gets the write. HTML that shows no text is no value.
 - A `clear` of a boolean custom field is sent as false when the vendor has no empty one.
-- A vendor with a field for a company's website and none for its domain gives `domain` from the website, and its
+- A vendor with a field for an organization's website and none for its domain gives `domain` from the website, and its
   connector passes every write through core's `domainToWebsite`. A `domain` alone is written as the website, and takes
   the place of the address that was there. With both, they must name the same domain, else the write is
   `validation_failed`. A `clear` of either one empties both. Such a `domain` is
@@ -558,7 +562,7 @@ The generator:
   does not list, and never writes a read-only field.
 - Is deterministic: a seeded generator inside the testkit, no `Math.random`. The same seed gives the same values.
 - Makes readable values from built-in word lists (ASCII source, invented and common words): first and last names,
-  company names, deal titles, task subjects, sentences for notes. No dependency for this.
+  organization names, deal titles, task subjects, sentences for notes. No dependency for this.
 - Keeps every value fictional: email addresses at `example.com`, `example.org` and `example.net` (reserved by
   RFC 2606), with the time given as `now` in it, phone numbers in the range 555-0100 to 555-0199, web sites under `example.com`, invented
   street names.

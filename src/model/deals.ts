@@ -40,7 +40,7 @@ const dealDetails = {
   /** The expected close date while the deal is open, and the actual one after. */
   closeDate: LocalDate.exactOptional(),
   lostReason: z.string().exactOptional(),
-  companyId: RemoteId.exactOptional(),
+  organizationId: RemoteId.exactOptional(),
   ownerId: RemoteId.exactOptional(),
   source: z.string().exactOptional(),
 };

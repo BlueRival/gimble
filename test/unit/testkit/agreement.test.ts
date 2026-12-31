@@ -3,7 +3,7 @@ import { agreementFaults, type CaseRecord } from '../../../src/testkit/agreement
 
 const record = (id: string, keys: readonly string[]) => ({ id, keys, customFields: {} });
 const get = (id: string, keys: readonly string[] = ['id', 'name']): CaseRecord => ({
-  objectType: 'company',
+  objectType: 'organization',
   name: 'get',
   record: record(id, keys),
 });
@@ -23,9 +23,9 @@ describe('agreementFaults', () => {
     expect(pair([get('c-1')], [get('c-2')])).toEqual([
       {
         version: 'v2',
-        objectType: 'company',
+        objectType: 'organization',
         message:
-          'Version "v2", company case "get": its record\'s id should be "c-1", as in version "v1", and was "c-2".',
+          'Version "v2", organization case "get": its record\'s id should be "c-1", as in version "v1", and was "c-2".',
       },
     ]);
   });
@@ -36,8 +36,8 @@ describe('agreementFaults', () => {
       { version: 'v2', records: [get('c-1', ['domain', 'id', 'name'])] },
     ]);
     expect(fault?.message).toBe(
-      'Version "v2", company case "get": its record should have the field keys of version "v1", and it lacks website ' +
-        'and has domain too.',
+      'Version "v2", organization case "get": its record should have the field keys of version "v1", ' +
+        'and it lacks website and has domain too.',
     );
   });
 
@@ -64,7 +64,7 @@ describe('agreementFaults', () => {
 
   test('compares only cases of the same object and name', () => {
     const contact: CaseRecord = { objectType: 'contact', name: 'get', record: record('p-1', ['id']) };
-    const list: CaseRecord = { objectType: 'company', name: 'list', record: record('c-5', ['id']) };
+    const list: CaseRecord = { objectType: 'organization', name: 'list', record: record('c-5', ['id']) };
     expect(pair([get('c-1')], [contact, list])).toEqual([]);
   });
 });

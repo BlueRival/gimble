@@ -35,7 +35,7 @@ export const undefinedField: z.input<typeof DealUpdate> = { name: undefined };
 // @ts-expect-error An id comes from the library.
 export const plainId: RemoteId = 'r-1';
 
-export function readsARecord(contact: Contact): Assert<Equal<typeof contact.companyId, RemoteId | undefined>> {
+export function readsARecord(contact: Contact): Assert<Equal<typeof contact.organizationId, RemoteId | undefined>> {
   // @ts-expect-error Records are read-only.
   contact.name = 'Other';
   // @ts-expect-error Lists in a record are read-only.

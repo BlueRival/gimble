@@ -9,11 +9,11 @@ import { told } from './call-checks.js';
 import type { CallOf, Ended } from './run-call.js';
 
 const at = '2026-01-01T00:00:00Z';
-const links = [{ objectType: 'company', id: 'c-0' }];
+const links = [{ objectType: 'organization', id: 'c-0' }];
 
 /** For each object, a value its create and update both take. Users and pipelines are read only. */
 const samples: Partial<Record<ObjectType, JsonObject>> = {
-  company: { name: 'Example Ltd' },
+  organization: { name: 'Example Ltd' },
   contact: { lastName: 'Example' },
   lead: { lastName: 'Example' },
   deal: { name: 'Example deal' },
@@ -32,7 +32,7 @@ const fixed: Readonly<Record<Exclude<Operation, 'create' | 'update' | 'convert'>
   search: { field: 'name', value: 'Example' },
   list_deleted: { since: at },
 };
-const convert = { id, input: { contact: { mode: 'create' }, company: { mode: 'none' } } };
+const convert = { id, input: { contact: { mode: 'create' }, organization: { mode: 'none' } } };
 
 /** The input the client gives an operation of an object, or undefined when the object has no such operation. */
 function inputOf(objectType: ObjectType, operation: Operation): JsonObject | undefined {

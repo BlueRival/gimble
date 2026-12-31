@@ -1,10 +1,10 @@
 ## What gimble is for
 
-Say one customer uses HubSpot and another uses Pipedrive. What HubSpot calls a company, Pipedrive calls an organization. With gimble, you write the code to look up a company once.
+Say one customer uses HubSpot and another uses Pipedrive. What HubSpot calls a company, Pipedrive calls an organization. With gimble, you write the code to look one up once.
 
 ### One interface
 
-Your app uses the same TypeScript types across CRMs for users, companies, contacts, leads, deals, pipelines, tasks, notes, calls and meetings. The types also cover each customer's custom fields.
+Your app uses the same TypeScript types across CRMs for users, organizations, contacts, leads, deals, pipelines, tasks, notes, calls and meetings. The types also cover each customer's custom fields.
 
 ### Connectors
 

@@ -2,7 +2,7 @@
 
 Gimble is an open-source TypeScript library that puts one interface in front of many CRM systems. A host
 application makes one core from a storage, a transport and the connectors it uses, links any number of its customers' CRM
-accounts (each through the CRM that customer uses), and then reads and writes users, companies, contacts, leads, deals, pipelines, tasks, notes, calls
+accounts (each through the CRM that customer uses), and then reads and writes users, organizations, contacts, leads, deals, pipelines, tasks, notes, calls
 and meetings, including each customer's custom fields, through one set of types, whichever CRM is behind each link.
 
 - `@gimble/core` holds everything that is the same for every CRM. The package `gimble` holds no code: it passes on what

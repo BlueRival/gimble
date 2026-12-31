@@ -2,29 +2,28 @@ import { type CrmConnector, FieldDefinition, type Issue, type ListQuery } from '
 import { type CallContext, SignedIn } from '@gimble/core/connector';
 import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
-import { type CheckName, runConnectorContract } from '../../../src/testkit/contract.js';
-import type { CallFixture, FixtureResponse, Fixtures, VersionFixtures } from '../../../src/testkit/fixtures.js';
+import { runConnectorContract } from '../../../src/testkit/contract.js';
+import type { CallFixture, FixtureResponse, Fixtures } from '../../../src/testkit/fixtures.js';
+import { faultsIn, versionOf } from '../../testkit/faults.js';
 import {
   apiKeyConnector,
   capabilities,
   classify,
-  company,
+  organization,
   getFixture as get,
   httpConnector,
-  httpFixtures,
   keyFixture,
-  listCompanies,
+  listOrganizations,
   narrowingConnector,
   request,
-  signIn,
   source,
 } from '../../testkit/http-connector.js';
-import { companies, failed } from '../../testkit/mock-connector.js';
+import { organizations, failed } from '../../testkit/mock-connector.js';
 
 const Links = z.looseObject({ links: z.array(z.string()) });
 const gone = { ok: false, code: 'not_found', retryable: false } as const;
 const tierJson = {
-  objectType: 'company',
+  objectType: 'organization',
   key: 'tier',
   label: 'Tier',
   type: 'text',
@@ -33,11 +32,6 @@ const tierJson = {
   readOnly: false,
 };
 const tier = FieldDefinition.parse(tierJson);
-
-const versionOf = (changes: Partial<VersionFixtures>): Fixtures => {
-  const { v1 } = httpFixtures;
-  return v1 === undefined ? {} : { v1: { ...v1, ...changes } };
-};
 
 /** The failing entries of checks 1 and 2, as check and message. */
 async function faults(fixtures: Fixtures, connector: CrmConnector = httpConnector()) {
@@ -50,8 +44,8 @@ async function faults(fixtures: Fixtures, connector: CrmConnector = httpConnecto
 describe('checks read and errors', () => {
   test('pass for a success, an error, a fields and a settings fixture that the connector meets', async () => {
     const fixtures = versionOf({
-      calls: { company: { get: get([company]), gone: get([{ status: 404, body: {} }], gone) } },
-      fields: { company: { source, responses: [{ status: 200, body: [tierJson] }], definitions: [tier] } },
+      calls: { organization: { get: get([organization]), gone: get([{ status: 404, body: {} }], gone) } },
+      fields: { organization: { source, responses: [{ status: 200, body: [tierJson] }], definitions: [tier] } },
       settings: { source, responses: [{ status: 200, body: { timeZone: 'UTC' } }], settings: { timeZone: 'UTC' } },
     });
     const report = await runConnectorContract({ connector: httpConnector(), fixtures });
@@ -62,63 +56,66 @@ describe('checks read and errors', () => {
   });
 
   test('fail a success fixture whose call returns an error, with the code and message', async () => {
-    expect(await faults(versionOf({ calls: { company: { get: get([{ status: 404, body: {} }]) } } }))).toEqual([
+    expect(await faults(versionOf({ calls: { organization: { get: get([{ status: 404, body: {} }]) } } }))).toEqual([
       [
         'read',
-        'Version "v1", company case "get": it should succeed and returned not_found ("The CRM refused the request.").',
+        'Version "v1", organization case "get": ' +
+          'it should succeed and returned not_found ("The CRM refused the request.").',
       ],
     ]);
   });
 
   test('fail an error fixture whose code or retryable differs', async () => {
     const wrong = get([{ status: 404, body: {} }], { ok: false, code: 'not_found', retryable: true });
-    expect(await faults(versionOf({ calls: { company: { get: wrong } } }))).toEqual([
+    expect(await faults(versionOf({ calls: { organization: { get: wrong } } }))).toEqual([
       [
         'errors',
-        'Version "v1", company case "get": it should return not_found with retryable true and returned ' +
+        'Version "v1", organization case "get": it should return not_found with retryable true and returned ' +
           'not_found ("The CRM refused the request.") with retryable false.',
       ],
     ]);
   });
 
   test('fail an error fixture whose call succeeds', async () => {
-    const wrong = get([company], { ok: false, code: 'not_found', retryable: false });
-    expect(await faults(versionOf({ calls: { company: { get: wrong } } }))).toEqual([
-      ['errors', 'Version "v1", company case "get": it should return not_found and succeeded.'],
+    const wrong = get([organization], { ok: false, code: 'not_found', retryable: false });
+    expect(await faults(versionOf({ calls: { organization: { get: wrong } } }))).toEqual([
+      ['errors', 'Version "v1", organization case "get": it should return not_found and succeeded.'],
     ]);
   });
 
   test('send the last response again, so the retries of a rate limit end with it', async () => {
     const limited = get([{ status: 429, body: {} }], { ok: false, code: 'rate_limited', retryable: true });
-    expect(await faults(versionOf({ calls: { company: { get: limited } } }))).toEqual([]);
+    expect(await faults(versionOf({ calls: { organization: { get: limited } } }))).toEqual([]);
   });
 
   test('name the missing file when no fixture answers a request', async () => {
-    expect(await faults(versionOf({ calls: { company: { get: get([company]) } }, fields: {}, signIn: {} }))).toEqual([
-      ['read', 'Version "v1", company case "get": No fixture answers the requests for v1/sign-in/oauth.json.'],
+    expect(
+      await faults(versionOf({ calls: { organization: { get: get([organization]) } }, fields: {}, signIn: {} })),
+    ).toEqual([
+      ['read', 'Version "v1", organization case "get": No fixture answers the requests for v1/sign-in/oauth.json.'],
     ]);
     const definitions = async ({ fields }: CallContext) => {
-      const read = await fields.definitions('company');
+      const read = await fields.definitions('organization');
       return read.ok ? failed() : read;
     };
-    const reader = httpConnector({ objects: { company: { ...companies(), get: definitions } } });
-    const fixtures = versionOf({ calls: { company: { get: get([company]) } }, fields: {} });
+    const reader = httpConnector({ objects: { organization: { ...organizations(), get: definitions } } });
+    const fixtures = versionOf({ calls: { organization: { get: get([organization]) } }, fields: {} });
     expect((await faults(fixtures, reader)).map(([, text]) => text)).toEqual([
-      'Version "v1", company case "get": No fixture answers the requests for v1/fields/company.json.',
+      'Version "v1", organization case "get": No fixture answers the requests for v1/fields/organization.json.',
     ]);
   });
 
   test('fail a call fixture whose input does not fit its operation', async () => {
-    const [message] = (await faults(versionOf({ calls: { company: { get: { ...get([company]), input: {} } } } }))).map(
-      ([, text]) => text,
-    );
-    expect(message).toMatch(/^Version "v1", company case "get": its input does not fit the operation: .*id/s);
+    const [message] = (
+      await faults(versionOf({ calls: { organization: { get: { ...get([organization]), input: {} } } } }))
+    ).map(([, text]) => text);
+    expect(message).toMatch(/^Version "v1", organization case "get": its input does not fit the operation: .*id/s);
   });
 
   test('fail a fields fixture whose definitions differ from what the connector gives', async () => {
-    const fields = { company: { source, responses: [{ status: 200, body: [] }], definitions: [tier] } };
+    const fields = { organization: { source, responses: [{ status: 200, body: [] }], definitions: [tier] } };
     expect(await faults(versionOf({ fields }))).toEqual([
-      ['read', 'Version "v1", v1/fields/company.json: they differ from the fixture.'],
+      ['read', 'Version "v1", v1/fields/organization.json: they differ from the fixture.'],
     ]);
   });
 
@@ -148,7 +145,7 @@ describe('checks read and errors', () => {
       (await faults(versionOf({ capabilities: refused }), narrowingConnector())).map(([, text]) => text),
     ).toContain(`${file}: reading them returned unavailable ("The CRM refused the request.").`);
     expect((await faults(versionOf({}), narrowingConnector())).map(([, text]) => text)).toContain(
-      'Version "v1", company case "get": No fixture answers the requests for v1/capabilities.json.',
+      'Version "v1", organization case "get": No fixture answers the requests for v1/capabilities.json.',
     );
   });
 
@@ -174,7 +171,7 @@ describe('checks read and errors', () => {
         return refresh(ctx, credentials);
       },
     };
-    const fixtures = versionOf({ calls: { company: { get: get([company]) } } });
+    const fixtures = versionOf({ calls: { organization: { get: get([organization]) } } });
     expect(await faults(fixtures, { ...base, auth })).toEqual([]);
     // One refresh on each connection: the call fixture's, the fields fixture's, and the ones checks hosts and client
     // open.
@@ -193,16 +190,16 @@ describe('checks read and errors', () => {
   });
 });
 
-/** A company get whose errors say what the CRM answered, the fault that check vendor_leak finds. */
+/** An organization get whose errors say what the CRM answered, the fault that check vendor_leak finds. */
 const telling = (say: (body: string) => Readonly<{ message: string; issues?: readonly Issue[] }>) =>
   httpConnector({
     objects: {
-      company: {
-        ...companies(),
+      organization: {
+        ...organizations(),
         get: async ({ http }) => {
-          const url = 'https://api.example.com/companies/c-1';
+          const url = 'https://api.example.com/organizations/c-1';
           const got = await http.text(
-            { method: 'GET', url, operation: 'company.get', retrySafe: true, auth: 'grant' },
+            { method: 'GET', url, operation: 'organization.get', retrySafe: true, auth: 'grant' },
             ({ bodyText }) => ({ kind: 'error', error: { code: 'not_found', retryable: false, ...say(bodyText) } }),
           );
           return got.ok ? failed() : got;
@@ -212,20 +209,14 @@ const telling = (say: (body: string) => Readonly<{ message: string; issues?: rea
   });
 
 /** The failing entries of `checks`, as check and message. */
-async function faultsIn(checks: readonly CheckName[], fixtures: Fixtures, connector: CrmConnector) {
-  const report = await runConnectorContract({ connector, fixtures });
-  return report.flatMap((entry) =>
-    checks.includes(entry.check) && !entry.passed ? [[entry.check, entry.message]] : [],
-  );
-}
-
 const laterFaults = (fixtures: Fixtures, connector: CrmConnector) =>
   faultsIn(['hosts', 'vendor_leak'], fixtures, connector);
 
 describe('checks hosts and vendor_leak', () => {
-  const gonePlace = 'Version "v1", company case "gone":';
-  const missing = { status: 404, body: { error: 'RECORD_MISSING', detail: 'No company has this id.' } };
-  const goneCase = (body: FixtureResponse = missing) => versionOf({ calls: { company: { gone: get([body], gone) } } });
+  const gonePlace = 'Version "v1", organization case "gone":';
+  const missing = { status: 404, body: { error: 'RECORD_MISSING', detail: 'No organization has this id.' } };
+  const goneCase = (body: FixtureResponse = missing) =>
+    versionOf({ calls: { organization: { gone: get([body], gone) } } });
 
   test('pass a connector whose requests stay on its hosts and whose errors say nothing of the CRM', async () => {
     const report = await runConnectorContract({ connector: httpConnector(), fixtures: goneCase() });
@@ -241,7 +232,7 @@ describe('checks hosts and vendor_leak', () => {
     expect(await laterFaults(goneCase(), wide)).toEqual([
       [
         'hosts',
-        'Version "v1", company case "gone": a request to outside.invalid was sent. ' +
+        'Version "v1", organization case "gone": a request to outside.invalid was sent. ' +
           'Only the hosts in allowedHosts may be reached.',
       ],
     ]);
@@ -260,7 +251,7 @@ describe('checks hosts and vendor_leak', () => {
         telling(() => ({ message: 'Acme CRM could not find it.' })),
       ),
     ).toEqual([
-      ['vendor_leak', 'Version "v1", company case "gone": the error contains the connector\'s name "Acme CRM".'],
+      ['vendor_leak', 'Version "v1", organization case "gone": the error contains the connector\'s name "Acme CRM".'],
     ]);
     expect(
       await laterFaults(
@@ -271,18 +262,18 @@ describe('checks hosts and vendor_leak', () => {
   });
 
   test('fail vendor_leak for an issue that repeats a response, also in a text body', async () => {
-    const text = { status: 404, body: 'Company c-1 was not found here.' };
-    const issue = (body: string) => ({ message: 'The company is missing.', issues: [{ path: 'id', message: body }] });
+    const text = { status: 404, body: 'Account c-1 was not found here.' };
+    const issue = (body: string) => ({ message: 'It is missing.', issues: [{ path: 'id', message: body }] });
     expect(await laterFaults(goneCase(text), telling(issue))).toEqual([
-      ['vendor_leak', `${gonePlace} the error contains "Company " from a response of the fixture.`],
+      ['vendor_leak', `${gonePlace} the error contains "Account " from a response of the fixture.`],
     ]);
   });
 });
 
-/** Gets company c-1 and asks for a retry after 2 seconds on a 429, whatever the response says. */
+/** Gets organization c-1 and asks for a retry after 2 seconds on a 429, whatever the response says. */
 async function hastyGet({ http }: CallContext) {
-  const request = { method: 'GET', url: 'https://api.example.com/companies/c-1', operation: 'company.get' } as const;
-  const got = await http.text({ ...request, retrySafe: true, auth: 'grant' }, ({ status }) =>
+  const asked = request('organization.get', 'https://api.example.com/organizations/c-1');
+  const got = await http.text(asked, ({ status }) =>
     status === 429 ? { kind: 'retry', reason: 'rate_limited', afterMs: 2000 } : { kind: 'ok' },
   );
   return got.ok ? failed() : got;
@@ -300,9 +291,9 @@ const made = (body: FixtureResponse['body'], method = 'POST') =>
     source,
     operation: 'create',
     input: { name: 'Example Ltd' },
-    responses: [company],
+    responses: [organization],
     expect: { ok: true },
-    request: { method, url: 'https://api.example.com/companies', body },
+    request: { method, url: 'https://api.example.com/organizations', body },
   }) as const;
 const refused = get([{ status: 401, body: {} }], { ok: false, code: 'auth_required', retryable: false });
 const limitedTo = { ok: false, code: 'rate_limited', retryable: true } as const;
@@ -310,22 +301,26 @@ const limited = (after: string) => get([{ status: 429, headers: { 'Retry-After':
 // A create reads the fields of the object first.
 const noFields = { source, responses: [{ status: 200, body: [] }], definitions: [] };
 const calls = (cases: Readonly<Record<string, CallFixture>>) =>
-  versionOf({ calls: { company: cases }, fields: { company: noFields } });
+  versionOf({ calls: { organization: cases }, fields: { organization: noFields } });
 const retryFaults = (fixtures: Fixtures, connector = httpConnector()) => faultsIn(retryChecks, fixtures, connector);
 
-/** Lists companies after it looked up where they are, which only the first page does. */
+/** Lists organizations after it looked up where they are, which only the first page does. */
 const lookingUp = (nextOf: (next: string | undefined, cursor: string | undefined) => string | undefined) => {
   const list = async (ctx: CallContext, query: ListQuery) => {
     if (query.cursor === undefined) {
-      const views = await ctx.http.json(request('company.views', 'https://api.example.com/views'), Links, classify);
+      const views = await ctx.http.json(
+        request('organization.views', 'https://api.example.com/views'),
+        Links,
+        classify,
+      );
       if (!views.ok) return views;
     }
-    const listed = await listCompanies(ctx, query);
+    const listed = await listOrganizations(ctx, query);
     if (!listed.ok) return listed;
     const next = nextOf(listed.value.nextCursor, query.cursor);
     return { ok: true as const, value: { items: listed.value.items, ...(next && { nextCursor: next }) } };
   };
-  return httpConnector({ objects: { company: { ...companies(), list } } });
+  return httpConnector({ objects: { organization: { ...organizations(), list } } });
 };
 const lookedUp = calls({ pages: list([{ status: 200, body: { links: [] } }, page('c-1', 'p2'), page('c-2')]) });
 
@@ -348,7 +343,7 @@ describe('checks pages, request, refresh and rate_limit', () => {
 
   test('fail pages when the walk ends before the last page of the fixture', async () => {
     expect(await retryFaults(calls({ pages: list([page('c-1'), page('c-2')]) }))).toEqual([
-      ['pages', 'Version "v1", company case "pages": walking all pages should send 2 requests and sent 1.'],
+      ['pages', 'Version "v1", organization case "pages": walking all pages should send 2 requests and sent 1.'],
     ]);
   });
 
@@ -357,7 +352,7 @@ describe('checks pages, request, refresh and rate_limit', () => {
     expect(await retryFaults(calls({ pages: broken }))).toEqual([
       [
         'pages',
-        'Version "v1", company case "pages": walking all pages: it should succeed and returned response_invalid ' +
+        'Version "v1", organization case "pages": walking all pages: it should succeed and returned response_invalid ' +
           '("The CRM sent an answer that Gimble does not understand.").',
       ],
     ]);
@@ -366,15 +361,15 @@ describe('checks pages, request, refresh and rate_limit', () => {
   test('fail pages when a walk over pages whose cursor repeats does not stop', async () => {
     // Drops the cursor of every page after the first, so a walk always stops at the second page.
     const listOnce = async (ctx: CallContext, query: ListQuery) => {
-      const listed = await listCompanies(ctx, query);
+      const listed = await listOrganizations(ctx, query);
       if (!listed.ok || query.cursor === undefined) return listed;
       return { ok: true as const, value: { items: listed.value.items } };
     };
-    const once = httpConnector({ objects: { company: { ...companies(), list: listOnce } } });
+    const once = httpConnector({ objects: { organization: { ...organizations(), list: listOnce } } });
     expect(await retryFaults(calls({ pages: list([page('c-1', 'p2'), page('c-2')]) }), once)).toEqual([
       [
         'pages',
-        'Version "v1", company case "pages": walking pages whose cursor repeats: it should return internal ' +
+        'Version "v1", organization case "pages": walking pages whose cursor repeats: it should return internal ' +
           'and succeeded.',
       ],
     ]);
@@ -397,15 +392,15 @@ describe('checks pages, request, refresh and rate_limit', () => {
   });
 
   test('pass a connector that sends two requests for each page', async () => {
-    // Reads what the companies of each page link to, after the page.
+    // Reads what the organizations of each page link to, after the page.
     const listLinked = async (ctx: CallContext, query: ListQuery) => {
-      const listed = await listCompanies(ctx, query);
+      const listed = await listOrganizations(ctx, query);
       if (!listed.ok) return listed;
-      const links = { method: 'GET', url: 'https://api.example.com/links', operation: 'company.links' } as const;
+      const links = { method: 'GET', url: 'https://api.example.com/links', operation: 'organization.links' } as const;
       const linked = await ctx.http.json({ ...links, retrySafe: true, auth: 'grant' }, Links, classify);
       return linked.ok ? listed : linked;
     };
-    const linking = httpConnector({ objects: { company: { ...companies(), list: listLinked } } });
+    const linking = httpConnector({ objects: { organization: { ...organizations(), list: listLinked } } });
     const links = { status: 200, body: { links: [] } };
     const fixtures = calls({
       pages: list([page('c-1', 'p2'), links, page('c-2'), links]),
@@ -416,10 +411,11 @@ describe('checks pages, request, refresh and rate_limit', () => {
 
   test('fail errors and pages when a request has no fixture to answer it', async () => {
     const pages = { ...list([page('c-1', 'p2'), page('c-2')]), expect: limitedTo };
-    const unsigned = versionOf({ calls: { company: { pages } }, fields: {}, signIn: {} });
-    const lacking = 'Version "v1", company case "pages": No fixture answers the requests for v1/sign-in/oauth.json.';
+    const unsigned = versionOf({ calls: { organization: { pages } }, fields: {}, signIn: {} });
+    const lacking =
+      'Version "v1", organization case "pages": No fixture answers the requests for v1/sign-in/oauth.json.';
     const walking =
-      'Version "v1", company case "pages": walking all pages: No fixture answers the requests for ' +
+      'Version "v1", organization case "pages": walking all pages: No fixture answers the requests for ' +
       'v1/sign-in/oauth.json.';
     expect(await faultsIn(['errors', 'pages'], unsigned, httpConnector())).toEqual([
       ['errors', lacking],
@@ -428,9 +424,9 @@ describe('checks pages, request, refresh and rate_limit', () => {
   });
 
   test('fail request when the handler sends no request', async () => {
-    const silent = httpConnector({ objects: { company: { ...companies(), create: failed } } });
+    const silent = httpConnector({ objects: { organization: { ...organizations(), create: failed } } });
     expect(await retryFaults(calls({ made: made({ name: 'Example Ltd' }) }), silent)).toEqual([
-      ['request', 'Version "v1", company case "made": the handler should send a request and sent none.'],
+      ['request', 'Version "v1", organization case "made": the handler should send a request and sent none.'],
     ]);
   });
 
@@ -438,26 +434,26 @@ describe('checks pages, request, refresh and rate_limit', () => {
     expect(await retryFaults(calls({ made: made({ name: 'Other Ltd' }) }))).toEqual([
       [
         'request',
-        'Version "v1", company case "made": the request\'s body should be {"name":"Other Ltd"} ' +
+        'Version "v1", organization case "made": the request\'s body should be {"name":"Other Ltd"} ' +
           'and was {"name":"Example Ltd"}.',
       ],
     ]);
     expect(await retryFaults(calls({ made: made({ name: 'Example Ltd' }, 'PUT') }))).toEqual([
-      ['request', 'Version "v1", company case "made": the request\'s method should be "PUT" and was "POST".'],
+      ['request', 'Version "v1", organization case "made": the request\'s method should be "PUT" and was "POST".'],
     ]);
   });
 
   test('fail request when the query or the address differs from the fixture', async () => {
-    const asked = { method: 'GET', url: 'https://api.example.com/companies', query: { limit: '10' } };
+    const asked = { method: 'GET', url: 'https://api.example.com/organizations', query: { limit: '10' } };
     expect(await retryFaults(calls({ pages: list([page('c-1')], asked) }))).toEqual([
-      ['request', 'Version "v1", company case "pages": the request\'s query should be {"limit":"10"} and was {}.'],
+      ['request', 'Version "v1", organization case "pages": the request\'s query should be {"limit":"10"} and was {}.'],
     ]);
     const elsewhere = { method: 'GET', url: 'https://api.example.com/accounts' };
     expect(await retryFaults(calls({ pages: list([page('c-1')], elsewhere) }))).toEqual([
       [
         'request',
-        'Version "v1", company case "pages": the request\'s url should be "https://api.example.com/accounts" ' +
-          'and was "https://api.example.com/companies".',
+        'Version "v1", organization case "pages": the request\'s url should be "https://api.example.com/accounts" ' +
+          'and was "https://api.example.com/organizations".',
       ],
     ]);
   });
@@ -469,23 +465,23 @@ describe('checks pages, request, refresh and rate_limit', () => {
     expect(await retryFaults(calls({ refused }), noRefresh)).toEqual([
       [
         'refresh',
-        'Version "v1", company case "refused": a refused access token should lead to 1 refresh and 2 requests, ' +
+        'Version "v1", organization case "refused": a refused access token should lead to 1 refresh and 2 requests, ' +
           'and led to 0 refreshes and 1 request.',
       ],
     ]);
   });
 
   test('skip refresh on a connection that signs in with an API key', async () => {
-    const keyed = versionOf({ calls: { company: { refused } }, fields: {}, signIn: { key: keyFixture } });
+    const keyed = versionOf({ calls: { organization: { refused } }, fields: {}, signIn: { key: keyFixture } });
     expect(await retryFaults(keyed, apiKeyConnector())).toEqual([]);
   });
 
   test('fail rate_limit when a retry does not wait as long as the response asked', async () => {
-    const hasty = httpConnector({ objects: { company: { ...companies(), get: hastyGet } } });
+    const hasty = httpConnector({ objects: { organization: { ...organizations(), get: hastyGet } } });
     expect(await retryFaults(calls({ limited: limited('7') }), hasty)).toEqual([
       [
         'rate_limit',
-        'Version "v1", company case "limited": a retry should wait 7000 ms, as the response asked, ' +
+        'Version "v1", organization case "limited": a retry should wait 7000 ms, as the response asked, ' +
           'and waited 2000, 2000, 2000 ms.',
       ],
     ]);
@@ -499,57 +495,21 @@ describe('check client', () => {
   };
 
   test('fails an operation and a writable field that capabilities() lists and no call fixture uses', async () => {
-    const unused = 'Version "v1", company: no call fixture uses list, create, which capabilities() lists.';
+    const unused = 'Version "v1", organization: no call fixture uses list, create, which capabilities() lists.';
     const unwritten =
-      'Version "v1", company: no create or update fixture writes name, which capabilities() lists as writable.';
-    const fault = { check: 'client', version: 'v1', objectType: 'company', passed: false };
-    expect(await clientFaults(versionOf({ calls: { company: { get: get([company]) } } }))).toEqual([
+      'Version "v1", organization: ' +
+      'no create or update fixture writes type, name, which capabilities() lists as writable.';
+    const fault = { check: 'client', version: 'v1', objectType: 'organization', passed: false };
+    expect(await clientFaults(versionOf({ calls: { organization: { get: get([organization]) } } }))).toEqual([
       { ...fault, message: unused },
       { ...fault, message: unwritten },
     ]);
   });
 
   test('fails a connection whose capabilities() cannot be read', async () => {
-    const fields = { company: { source, responses: [{ status: 404, body: {} }], definitions: [] } };
+    const fields = { organization: { source, responses: [{ status: 404, body: {} }], definitions: [] } };
     const [fault] = await clientFaults(versionOf({ fields }));
     expect(fault).toMatchObject({ check: 'client', version: 'v1', passed: false });
     expect(fault?.passed === false ? fault.message : '').toMatch(/^Version "v1": capabilities\(\) returned not_found/);
-  });
-});
-
-describe('checks sign_in and limits', () => {
-  const signInFaults = (given: VersionFixtures['signIn'], connector: CrmConnector) =>
-    faultsIn(['sign_in', 'limits'], versionOf({ signIn: given }), connector);
-  const both = () => {
-    const base = httpConnector();
-    const { key } = apiKeyConnector().auth;
-    return { ...base, auth: { ...base.auth, ...(key && { key }) } };
-  };
-
-  test('pass a connector with two ways to sign in, each with its fixture', async () => {
-    expect(await signInFaults({ ...signIn, key: keyFixture }, both())).toEqual([]);
-  });
-
-  test('fail a way to sign in without a fixture, and a fixture without a way to sign in', async () => {
-    expect(await signInFaults(signIn, both())).toEqual([
-      ['sign_in', 'Version "v1": the way to sign in "key" has no fixture sign-in/key.json.'],
-    ]);
-    expect(await signInFaults({ ...signIn, key: keyFixture }, httpConnector())).toEqual([
-      ['sign_in', 'Version "v1": there is a fixture sign-in/key.json but no auth.key.'],
-    ]);
-  });
-
-  test('fail a sign-in that the CRM refuses in the fixture', async () => {
-    const refusedKey = { ...keyFixture, responses: [{ status: 401, body: {} }] };
-    const [fault] = await signInFaults({ ...signIn, key: refusedKey }, both());
-    expect(fault).toEqual(['sign_in', expect.stringContaining('The sign-in with key failed')]);
-  });
-
-  test('fail a limit rule for a kind of credentials that no sign-in gives', async () => {
-    const rule = { kind: 'rate', scope: 'grant', limit: 20, windowMs: 2000, credentialKinds: ['api_key'] } as const;
-    expect(await signInFaults(signIn, { ...httpConnector(), limits: [rule] })).toEqual([
-      ['limits', 'Version "v1": a limit rule is for api_key credentials, which no sign-in gives.'],
-    ]);
-    expect(await signInFaults({ ...signIn, key: keyFixture }, { ...both(), limits: [rule] })).toEqual([]);
   });
 });

@@ -12,7 +12,7 @@ export const field = (changes: Partial<FieldFeature> = {}): FieldFeature => ({
 /** Features that fit every object type. A mock names only the fields its test uses. */
 export type MockFeature = ObjectFeature &
   FeatureOf<'user'> &
-  FeatureOf<'company'> &
+  FeatureOf<'organization'> &
   FeatureOf<'contact'> &
   FeatureOf<'lead'> &
   FeatureOf<'deal'> &

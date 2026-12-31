@@ -1,8 +1,8 @@
 import {
   CallCreate,
   CallUpdate,
-  CompanyCreate,
-  CompanyUpdate,
+  OrganizationCreate,
+  OrganizationUpdate,
   ContactCreate,
   ContactUpdate,
   DealCreate,
@@ -25,7 +25,7 @@ import { generate } from '../../../src/testkit/generate.js';
 import { everyDefinition, forType, input } from '../../testkit/generate-input.js';
 
 const schemas = {
-  company: [CompanyCreate, CompanyUpdate],
+  organization: [OrganizationCreate, OrganizationUpdate],
   contact: [ContactCreate, ContactUpdate],
   lead: [LeadCreate, LeadUpdate],
   deal: [DealCreate, DealUpdate],
@@ -36,7 +36,7 @@ const schemas = {
   email: [LoggedEmailCreate, LoggedEmailUpdate],
 } as const;
 
-const types = ['company', 'contact', 'lead', 'deal', 'task', 'call', 'meeting', 'note', 'email'] as const;
+const types = ['organization', 'contact', 'lead', 'deal', 'task', 'call', 'meeting', 'note', 'email'] as const;
 
 describe('generate', () => {
   test('every record of 1000 seeds passes the write schemas, in both profiles, for every object', () => {

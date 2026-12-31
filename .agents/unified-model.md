@@ -170,9 +170,10 @@ export const User = z
   .readonly();
 // Users are read-only in version 1: list, get, search by email.
 
-export const Company = z
+export const Organization = z
   .object({
     ...RecordMeta,
+    type: z.string().min(1), // which kind of record: a key of `types` in capabilities(), such as "company"
     name: z.string().min(1),
     domain: z.string().optional(), // bare host, lower case, no scheme, no "www."
     website: z.string().optional(), // as the vendor stores it
@@ -183,13 +184,14 @@ export const Company = z
     emails: z.array(EmailAddress).readonly(),
     phones: z.array(PhoneNumber).readonly(),
     addresses: z.array(Address).readonly(),
-    parentCompanyId: RemoteId.optional(),
+    parentOrganizationId: RemoteId.optional(),
     ownerId: RemoteId.optional(),
     status: RecordStatus,
   })
   .readonly();
-export const CompanyCreate = z
+export const OrganizationCreate = z
   .object({
+    type: z.string().min(1).optional(), // absent means "company"; it is not in OrganizationUpdate
     name: z.string().min(1),
     domain: z.string().optional(),
     website: z.string().optional(),
@@ -200,7 +202,7 @@ export const CompanyCreate = z
     emails: z.array(EmailAddress).readonly().optional(),
     phones: z.array(PhoneNumber).readonly().optional(),
     addresses: z.array(Address).readonly().optional(),
-    parentCompanyId: RemoteId.optional(),
+    parentOrganizationId: RemoteId.optional(),
     ownerId: RemoteId.optional(),
     customFields: CustomFieldWrite.optional(),
   })
@@ -216,7 +218,7 @@ export const Contact = z
     emails: z.array(EmailAddress).readonly(),
     phones: z.array(PhoneNumber).readonly(),
     addresses: z.array(Address).readonly(),
-    companyId: RemoteId.optional(), // the primary company
+    organizationId: RemoteId.optional(), // the primary organization
     ownerId: RemoteId.optional(),
     birthday: LocalDate.optional(),
     status: RecordStatus,
@@ -230,7 +232,7 @@ export const ContactCreate = z
     emails: z.array(EmailAddress).readonly().optional(),
     phones: z.array(PhoneNumber).readonly().optional(),
     addresses: z.array(Address).readonly().optional(),
-    companyId: RemoteId.optional(),
+    organizationId: RemoteId.optional(),
     ownerId: RemoteId.optional(),
     birthday: LocalDate.optional(),
     customFields: CustomFieldWrite.optional(),
@@ -245,7 +247,7 @@ export const Lead = z
     firstName: z.string().optional(),
     lastName: z.string().optional(),
     title: z.string().optional(),
-    companyName: z.string().optional(), // free text: a lead is not linked to a company record
+    organizationName: z.string().optional(), // free text: a lead is not linked to an organization record
     emails: z.array(EmailAddress).readonly(),
     phones: z.array(PhoneNumber).readonly(),
     addresses: z.array(Address).readonly(),
@@ -256,7 +258,7 @@ export const Lead = z
     converted: z.boolean(),
     convertedAt: Instant.optional(),
     convertedContactId: RemoteId.optional(),
-    convertedCompanyId: RemoteId.optional(),
+    convertedOrganizationId: RemoteId.optional(),
     convertedDealId: RemoteId.optional(),
     status: RecordStatus,
   })
@@ -266,7 +268,7 @@ export const LeadCreate = z
     firstName: z.string().optional(),
     lastName: z.string().optional(),
     title: z.string().optional(),
-    companyName: z.string().optional(),
+    organizationName: z.string().optional(),
     emails: z.array(EmailAddress).readonly().optional(),
     phones: z.array(PhoneNumber).readonly().optional(),
     addresses: z.array(Address).readonly().optional(),
@@ -286,7 +288,7 @@ export const LeadConvert = z
       z.object({ mode: z.literal('create') }),
       z.object({ mode: z.literal('existing'), id: RemoteId }),
     ]),
-    company: z.discriminatedUnion('mode', [
+    organization: z.discriminatedUnion('mode', [
       z.object({ mode: z.literal('create') }),
       z.object({ mode: z.literal('existing'), id: RemoteId }),
       z.object({ mode: z.literal('none') }),
@@ -306,7 +308,7 @@ export const LeadConvert = z
 export const LeadConvertResult = z
   .object({
     contactId: RemoteId,
-    companyId: RemoteId.optional(),
+    organizationId: RemoteId.optional(),
     dealId: RemoteId.optional(),
   })
   .readonly();
@@ -357,7 +359,7 @@ export const Deal = z
     closeDate: LocalDate.optional(), // expected close date while open, actual close date once closed
     closedAt: Instant.optional(),
     lostReason: z.string().optional(),
-    companyId: RemoteId.optional(),
+    organizationId: RemoteId.optional(),
     contactIds: z.array(RemoteId).readonly(), // people on the deal; the first is the primary contact
     ownerId: RemoteId.optional(),
     source: z.string().optional(),
@@ -373,7 +375,7 @@ export const DealCreate = z
     probability: Decimal.optional(),
     closeDate: LocalDate.optional(),
     lostReason: z.string().optional(),
-    companyId: RemoteId.optional(),
+    organizationId: RemoteId.optional(),
     contactIds: z.array(RemoteId).readonly().optional(),
     ownerId: RemoteId.optional(),
     source: z.string().optional(),
@@ -406,7 +408,7 @@ const ActivityBase = {
   body: z.string().optional(), // plain text
   bodyHtml: z.string().optional(), // when the vendor stores rich text; never sanitized by Gimble
   ownerId: RemoteId.optional(),
-  links: z.array(RecordRef).readonly(), // the company, contacts, lead and deal it belongs to
+  links: z.array(RecordRef).readonly(), // the organization, contacts, lead and deal it belongs to
 };
 
 export const DueKind = z.enum(['date', 'instant']);
@@ -596,7 +598,7 @@ export const CustomFieldWrite = z.record(FieldKey, CustomFieldChange).readonly()
 ```ts
 export const ObjectType = z.enum([
   'user',
-  'company',
+  'organization',
   'contact',
   'lead',
   'deal',
@@ -663,6 +665,7 @@ export const ObjectCapabilities = z
     maxLinks: z.partialRecord(ObjectType, z.number().int().nonnegative()).readonly().optional(),
     deletion: z.enum(['recoverable', 'permanent']).optional(), // present when `delete` is supported
     deletedWindowDays: z.number().int().positive().optional(), // how far back listDeleted reaches
+    types: z.tuple([RecordType], RecordType).readonly().optional(), // organizations only: { key, label } of each type
     dueKinds: z.tuple([DueKind], DueKind).readonly().optional(), // tasks only: the kinds of due a write may give
     timePrecision: z.enum(['day', 'minute']).optional(), // activities only: the unit every moment written falls on
     convertRequires: z
@@ -684,6 +687,12 @@ export const Capabilities = z
 - After `delete` succeeds, `get` returns `not_found` and `list` leaves the record out, on every connector. `deletion`
   says whether a person can still restore it in the CRM. `listDeleted` reports both kinds.
 - `search` on `user` supports `email` only.
+- `types` lists the types of organizations the connection has, each with its `key` and `label`. A type is a kind of
+  record that the CRM keeps apart, such as a company or a vendor. It says nothing of the business relationship, such as
+  customer or partner. The first is always `company`: a CRM without types of its own has that one alone, and a new
+  organization without a `type` is a company, so a client that never looks at types works with every CRM. A type is
+  given when the record is made and never changes. Core refuses a type that is not listed, with
+  `validation_failed` on `type`.
 - `dueKinds` lists the kinds of `due` a task write may give, because a CRM keeps either a date or a moment. Core
   refuses a write whose `due` is of another kind with `validation_failed` on `due`, before the connector is called.
   Absent means any kind.
@@ -843,6 +852,6 @@ export const ConnectionData = z
 
 Custom objects, products, price books and deal line items, quotes, files and attachments, sending email, sequences
 and cadences, campaigns and marketing lists, tickets and cases, territories, teams and queues as owners, many to
-many links between contacts and companies, record merging through Gimble, bulk and async export APIs,
+many links between contacts and organizations, record merging through Gimble, bulk and async export APIs,
 and creating or changing field definitions. Each is a later design decision, made in this file before any code.
 The roadmap places the ones already planned.

@@ -5,7 +5,7 @@
 // model, not of one connector, so it does not count.
 
 const objects = [
-  ['company', 'Companies', 'companies'],
+  ['organization', 'Organizations', 'organizations'],
   ['contact', 'Contacts', 'contacts'],
   ['lead', 'Leads', 'leads'],
   ['deal', 'Deals', 'deals'],
@@ -51,7 +51,7 @@ const changeable = fieldsWhere(({ writable }) => writable === 'always' || writab
 
 const reads = ['list', 'get', 'search'];
 const writes = ['create', 'update'];
-const linkable = ['company', 'contact', 'lead', 'deal'];
+const linkable = ['organization', 'contact', 'lead', 'deal'];
 
 /** Which fields a CRM lacks: the names, by what another CRM can do with them and this one cannot. */
 const fieldGaps = (missing) => {
@@ -68,6 +68,7 @@ const fieldGaps = (missing) => {
 };
 
 const unsupported = (names) => `${codes(names)} ${verb(names, "isn't", "aren't")} supported.`;
+const withArticle = (type) => (type === 'organization' ? 'an organization' : `a ${type}`);
 const listLinks = (types) => types.map((type) => `one ${type}`);
 
 /** What one object of a CRM lacks: the functions it touches, and the sentence that says so. */
@@ -90,7 +91,7 @@ const objectLimits = [
   ({ object, others }) => [
     writes,
     linkable.filter((type) => object.maxLinks?.[type] === 0 && others.some(({ maxLinks }) => maxLinks?.[type] !== 0)),
-    (types) => `A ${types.join(' or a ')} can't be linked.`,
+    (types) => `${types.map(withArticle).join(' or ')} can't be linked.`.replace(/^a/, 'A'),
   ],
   ({ object, others }) => [
     writes,

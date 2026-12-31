@@ -15,7 +15,7 @@ each customer uses.**
 [Change log](https://github.com/BlueRival/gimble/blob/main/CHANGELOG.md)
 
 The next customer uses a different CRM than the last one, with its own API, its own sign-in and its own names for the
-same records. gimble is for applications that link their customers' CRM accounts: users, companies, contacts, leads,
+same records. gimble is for applications that link their customers' CRM accounts: users, organizations, contacts, leads,
 deals, pipelines, tasks, notes, calls and meetings, custom fields included. This package is the part that is the same
 for every CRM. Each CRM has its own connector package: Salesforce, HubSpot, Pipedrive, Zoho CRM, Dynamics 365 Sales and
 Freshsales are on npm.
@@ -247,7 +247,7 @@ const missing = await crm.contacts.get('999');
 // { ok: false, error: { code: 'not_found', message: '...', retryable: false, reference: '...' } }
 ```
 
-Opens a connection and sends nothing. `Crm` has the same type for every CRM: `users`, `companies`, `contacts`, `leads`,
+Opens a connection and sends nothing. `Crm` has the same type for every CRM: `users`, `organizations`, `contacts`, `leads`,
 `deals`, `pipelines`, `tasks`, `calls`, `meetings`, `notes` and `emails`, each with `list`, `all`, `get`, `create`,
 `update`, `delete`, `search` and `listDeleted`. `crm.fields.list` gives the fields of an account, custom ones included, and
 `crm.capabilities` says what works on this connection. [The client page](https://bluerival.com/oss/gimble/client) shows

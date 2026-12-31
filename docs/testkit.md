@@ -91,14 +91,14 @@ It reads this layout, where `<version>` is a version of the connector:
 | `<version>/capabilities.json`     | What the connection supports after the connector narrows it.                |
 | `<version>/sign-in/<method>.json` | One way to sign in: the values, what the CRM sends back, and the responses. |
 
-One call, `v1/company/not-found.json`:
+One call, `v1/organization/not-found.json`:
 
 ```json
 {
-  "source": "https://example.com/docs/companies",
+  "source": "https://example.com/docs/organizations",
   "operation": "get",
   "input": { "id": "41" },
-  "request": { "method": "GET", "url": "https://api.example.com/companies/41" },
+  "request": { "method": "GET", "url": "https://api.example.com/organizations/41" },
   "responses": [{ "status": 404, "body": { "error": "missing" } }],
   "expect": { "ok": false, "code": "not_found", "retryable": false }
 }
@@ -137,8 +137,8 @@ a test never guesses when to move the time.
 
 ```javascript
 const { create, update } = generate({
-  objectType: 'company',
-  capabilities: capabilities.objects.company,
+  objectType: 'organization',
+  capabilities: capabilities.objects.organization,
   fields,
   seed: 1,
   now: Date.now(),

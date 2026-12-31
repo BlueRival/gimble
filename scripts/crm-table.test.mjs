@@ -80,12 +80,12 @@ describe('the table of what each CRM supports', () => {
   });
 
   it('writes one note for the objects that share a limit', () => {
-    const objects = { company: contact, contact };
+    const objects = { organization: contact, contact };
     const less = { ...contact, customFields: false };
-    const parts = crmTable([crm('full', objects), crm('other', { company: less, contact: less })]);
+    const parts = crmTable([crm('full', objects), crm('other', { organization: less, contact: less })]);
     expect([...parts.keys()]).toEqual(['table', 'other']);
     expect(parts.get('other').match(/<li /g)).toHaveLength(1);
-    expect(parts.get('other')).toContain('<strong>Companies and contacts:</strong>');
+    expect(parts.get('other')).toContain('<strong>Organizations and contacts:</strong>');
   });
 
   it('has no empty line, which would end the HTML in Markdown', () => {

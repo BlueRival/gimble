@@ -90,7 +90,7 @@ The connectors of M5 to M10 are in repositories of their own (`connectors.md`). 
 
 ## Later, each designed in the spec before code
 
-Products, price books and deal line items; custom objects; files and attachments; many to many contact and company
+Products, price books and deal line items; custom objects; files and attachments; many to many contact and organization
 links; bulk export APIs for large first syncs; teams and queues; webhooks, so that a CRM reports changes by itself (version 2); delete
 feeds that work from a change token instead of a time (Dynamics 365 change tracking); finding a user's environments
 through a discovery service; sovereign clouds; a shared limiter example; more connectors (candidates are listed in

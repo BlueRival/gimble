@@ -63,7 +63,7 @@ type MakersOf<T> = { readonly [F in Exclude<keyof T, 'customFields'>]-?: Maker<E
 type MakerTable = { readonly [K in WritableType]: MakersOf<CreateOf<K>> };
 
 const meetingMs = 30 * 60_000;
-const linkTypes = ['company', 'contact', 'lead', 'deal'] as const;
+const linkTypes = ['organization', 'contact', 'lead', 'deal'] as const;
 
 function recordOf(objectType: ObjectType): Maker<RemoteId> {
   return (ctx) => reference(ctx, [objectType])?.id;
@@ -75,7 +75,7 @@ function vocabulary(ctx: Context): string | undefined {
   return fit(ctx.random.pick(nouns), lengthOf(ctx));
 }
 
-function companyName(ctx: Context): string {
+function organizationName(ctx: Context): string {
   const first = ctx.profile === 'hard' ? ctx.random.pick(hardNames) : ctx.random.pick(companyWords);
   return `${first} ${ctx.random.pick(companyKinds)}`;
 }
@@ -155,31 +155,34 @@ const person = {
 
 const firstNameOf = (kind: 'contact' | 'lead') => (ctx: Context) => fit(firstName(ctx, kind), lengthOf(ctx));
 
+const companyOnly = [{ key: 'company', label: 'Company' }] as const;
+
 export const makers: MakerTable = {
-  company: {
-    name: (ctx) => tagged(ctx, companyName(ctx)),
+  organization: {
+    type: (ctx) => ctx.random.pick(ctx.capabilities.types ?? companyOnly).key,
+    name: (ctx) => tagged(ctx, organizationName(ctx)),
     domain: (ctx) => domain(ctx.shared('site')),
     website: (ctx) => url(ctx, ctx.shared('site')),
     industry: vocabulary,
     description: text,
     employeeCount: (ctx) => count(ctx, 5000),
     annualRevenue: (ctx) => ({ amount: decimal(ctx, 'number') }),
-    parentCompanyId: recordOf('company'),
+    parentOrganizationId: recordOf('organization'),
     ownerId: user,
     ...contactPoints,
   },
   contact: {
     ...person,
     firstName: firstNameOf('contact'),
-    companyId: recordOf('company'),
+    organizationId: recordOf('organization'),
     birthday: localDate,
     ...contactPoints,
   },
   lead: {
     ...person,
     firstName: firstNameOf('lead'),
-    // A CRM may make a company of this name, which only its tag lets a later run find and remove.
-    companyName: (ctx) => tagged(ctx, companyName(ctx)),
+    // A CRM may make an organization of this name, which only its tag lets a later run find and remove.
+    organizationName: (ctx) => tagged(ctx, organizationName(ctx)),
     website: url,
     source: vocabulary,
     leadStatus: vocabulary,
@@ -192,7 +195,7 @@ export const makers: MakerTable = {
     closeDate: localDate,
     // Only a lost deal has one.
     lostReason: (ctx) => (stage(ctx)?.outcome === 'lost' ? reason(ctx) : undefined),
-    companyId: recordOf('company'),
+    organizationId: recordOf('organization'),
     ownerId: user,
     source: vocabulary,
     pipelineId: (ctx) => pipeline(ctx)?.id,

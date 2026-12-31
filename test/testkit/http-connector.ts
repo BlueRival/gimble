@@ -1,8 +1,8 @@
-/** A mock connector that signs in and reads companies over HTTP, for the checks that run fixtures. */
+/** A mock connector that signs in and reads organizations over HTTP, for the checks that run fixtures. */
 import {
   type Capabilities,
-  Company,
-  type CompanyCreate,
+  Organization,
+  type OrganizationCreate,
   type ErrorCode,
   FieldDefinition,
   type ListQuery,
@@ -11,7 +11,7 @@ import { Credentials, SignedIn, TenantSettings } from '@gimble/core/connector';
 import type { CallFixture, FixtureResponse, Fixtures, SignInFixture } from '../../src/testkit/fixtures.js';
 import type { CallContext, Classifier, ConnectorVersion, FieldsContext, HttpRequest } from '@gimble/core/connector';
 import { z } from 'zod';
-import { apply, companyFeatures, field, key, mockConnector, mockVersion, oauth } from './mock-connector.js';
+import { apply, organizationFeatures, field, key, mockConnector, mockVersion, oauth, types } from './mock-connector.js';
 
 const Token = z.strictObject({ access_token: z.string(), tenant: z.string() });
 export const Vendor = z.strictObject({ id: z.string(), name: z.string() });
@@ -38,37 +38,59 @@ export const request = (operation: string, url: string): HttpRequest => ({
   auth: 'grant',
 });
 
-export async function getCompany({ http }: CallContext, id: string) {
-  const got = await http.json(request('company.get', `https://api.example.com/companies/${id}`), Vendor, classify);
+export async function getOrganization({ http }: CallContext, id: string) {
+  const got = await http.json(
+    request('organization.get', `https://api.example.com/organizations/${id}`),
+    Vendor,
+    classify,
+  );
   if (!got.ok) return got;
   const { id: vendorId, name } = got.value.value;
-  const record = { id: vendorId, name, emails: [], phones: [], addresses: [], status: 'active', customFields: {} };
-  const value = Company.parse(record);
+  const record = {
+    id: vendorId,
+    type: 'company',
+    name,
+    emails: [],
+    phones: [],
+    addresses: [],
+    status: 'active',
+    customFields: {},
+  };
+  const value = Organization.parse(record);
   return { ok: true as const, value };
 }
 
 const Listed = z.strictObject({ items: z.array(Vendor), next: z.string().optional() });
 
-export const toCompany = ({ id, name }: z.infer<typeof Vendor>) =>
-  Company.parse({ id, name, emails: [], phones: [], addresses: [], status: 'active', customFields: {} });
+export const toOrganization = ({ id, name }: z.infer<typeof Vendor>) =>
+  Organization.parse({
+    id,
+    type: 'company',
+    name,
+    emails: [],
+    phones: [],
+    addresses: [],
+    status: 'active',
+    customFields: {},
+  });
 
-/** Lists companies; `next` in the response is the cursor of the next page, sent back as the query `after`. */
-export async function listCompanies({ http }: CallContext, { cursor }: ListQuery) {
-  const page = request('company.list', 'https://api.example.com/companies');
+/** Lists organizations; `next` in the response is the cursor of the next page, sent back as the query `after`. */
+export async function listOrganizations({ http }: CallContext, { cursor }: ListQuery) {
+  const page = request('organization.list', 'https://api.example.com/organizations');
   const query = cursor === undefined ? {} : { query: { after: cursor } };
   const got = await http.json({ ...page, ...query }, Listed, classify);
   if (!got.ok) return got;
   const { items, next } = got.value.value;
   const nextCursor = next === undefined ? {} : { nextCursor: next };
-  return { ok: true as const, value: { items: items.map(toCompany), ...nextCursor } };
+  return { ok: true as const, value: { items: items.map(toOrganization), ...nextCursor } };
 }
 
-/** Creates a company with a JSON body of its name. */
-export async function createCompany({ http }: CallContext, { name }: CompanyCreate) {
+/** Creates an organization with a JSON body of its name. */
+export async function createOrganization({ http }: CallContext, { name }: OrganizationCreate) {
   const post = { method: 'POST' as const, retrySafe: false };
-  const made = { ...request('company.create', 'https://api.example.com/companies'), ...post };
+  const made = { ...request('organization.create', 'https://api.example.com/organizations'), ...post };
   const got = await http.json({ ...made, body: { kind: 'json', value: { name } } }, Vendor, classify);
-  return got.ok ? { ok: true as const, value: toCompany(got.value.value) } : got;
+  return got.ok ? { ok: true as const, value: toOrganization(got.value.value) } : got;
 }
 
 const read = async <T>({ http }: CallContext | FieldsContext, operation: string, schema: z.ZodType<T>) => {
@@ -76,17 +98,25 @@ const read = async <T>({ http }: CallContext | FieldsContext, operation: string,
   return got.ok ? { ok: true as const, value: got.value.value } : got;
 };
 
-// What the connector reads of a company and what it writes: the name, plus the fields every company holds.
+// What the connector reads of an organization and what it writes: the name, plus the fields every organization holds.
 const unwritable = { ...field(), writable: 'never' as const };
-const used = { name: field(), emails: unwritable, phones: unwritable, addresses: unwritable, status: unwritable };
-const unused = Object.keys(companyFeatures().fields).map((name) => [name, { ...unwritable, readable: false }]);
+const used = {
+  name: field(),
+  type: field({ writable: 'create_only' }),
+  emails: unwritable,
+  phones: unwritable,
+  addresses: unwritable,
+  status: unwritable,
+};
+const unused = Object.keys(organizationFeatures().fields).map((name) => [name, { ...unwritable, readable: false }]);
 
-/** What companies support with get, list and create only. */
+/** What organizations support with get, list and create only. */
 export const readCreate = {
   modifiedSince: 'reliable' as const,
   searchFields: [],
   customFields: true,
   optimisticConcurrency: false,
+  types,
   fields: { ...Object.fromEntries(unused), ...used },
 };
 
@@ -99,8 +129,8 @@ export function httpVersion(changes: Partial<ConnectorVersion> = {}): ConnectorV
       },
       settings: (ctx) => read(ctx, 'settings', TenantSettings),
     },
-    features: { company: readCreate },
-    objects: { company: { get: getCompany, list: listCompanies, create: createCompany } },
+    features: { organization: readCreate },
+    objects: { organization: { get: getOrganization, list: listOrganizations, create: createOrganization } },
     ...changes,
   });
 }
@@ -113,8 +143,9 @@ export function narrowingConnector() {
     narrow: async (ctx, features) => {
       const got = await read(ctx, 'plan', Plan);
       if (!got.ok) return got;
-      const { company } = features;
-      const narrowed = company === undefined ? features : { ...features, company: { ...company, ...got.value } };
+      const { organization } = features;
+      const narrowed =
+        organization === undefined ? features : { ...features, organization: { ...organization, ...got.value } };
       return { ok: true, value: narrowed };
     },
   });
@@ -156,27 +187,33 @@ export const oauthFixture: SignInFixture = {
   responses: [{ status: 200, body: { access_token: 'a-1', tenant: 't-1' } }],
 };
 export const signIn = { oauth: oauthFixture };
-export const company: FixtureResponse = { status: 200, body: { id: 'c-1', name: 'Example Ltd' } };
+export const organization: FixtureResponse = { status: 200, body: { id: 'c-1', name: 'Example Ltd' } };
 
-/** A fixture that gets company c-1. */
+/** A fixture that gets organization c-1. */
 export const getFixture = (responses: readonly FixtureResponse[], expect: CallFixture['expect'] = { ok: true }) =>
   ({ source, operation: 'get', input: { id: 'c-1' }, responses, expect }) satisfies CallFixture;
 
-/** The custom fields of companies that `httpConnector` reads: none. */
+/** The custom fields of organizations that `httpConnector` reads: none. */
 export const noFields = { source, responses: [{ status: 200, body: [] }], definitions: [] };
 const listed = { status: 200, body: { items: [{ id: 'c-1', name: 'Example Ltd' }] } };
 const calls = {
-  get: getFixture([company]),
+  get: getFixture([organization]),
   list: { source, operation: 'list', input: {}, responses: [listed], expect: { ok: true } },
-  create: { source, operation: 'create', input: { name: 'Example Ltd' }, responses: [company], expect: { ok: true } },
+  create: {
+    source,
+    operation: 'create',
+    input: { name: 'Example Ltd', type: 'company' },
+    responses: [organization],
+    expect: { ok: true },
+  },
 } satisfies Record<string, CallFixture>;
-/** Fixtures that `httpConnector` meets: one version that signs in and uses each operation it lists on companies. */
-export const httpVersionFixtures = { calls: { company: calls }, fields: { company: noFields }, signIn };
+/** Fixtures that `httpConnector` meets: one version that signs in and uses each operation it lists on organizations. */
+export const httpVersionFixtures = { calls: { organization: calls }, fields: { organization: noFields }, signIn };
 export const httpFixtures: Fixtures = { v1: httpVersionFixtures };
 
 /** The capabilities `narrowingConnector` gives when its plan answers `modifiedSince: 'none'`. */
 const narrowed: Capabilities = {
-  objects: { company: { ...readCreate, modifiedSince: 'none', operations: ['list', 'get', 'create'] } },
+  objects: { organization: { ...readCreate, modifiedSince: 'none', operations: ['list', 'get', 'create'] } },
 };
 /** What `narrowingConnector` reads in `narrow`, and the capabilities it must give. */
 const plan = { status: 200, body: { modifiedSince: 'none' } };

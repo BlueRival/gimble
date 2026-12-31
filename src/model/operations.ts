@@ -3,7 +3,7 @@ import { DueKind, FieldKey, Instant, RemoteId } from './primitives.js';
 
 export const ObjectType = z.enum([
   'user',
-  'company',
+  'organization',
   'contact',
   'lead',
   'deal',
@@ -75,6 +75,12 @@ export const FieldCapability = z
   .readonly();
 export type FieldCapability = z.infer<typeof FieldCapability>;
 
+/** A kind of record that the CRM keeps. */
+export const RecordType = z.strictObject({ key: z.string().min(1), label: z.string().min(1) }).readonly();
+export type RecordType = z.infer<typeof RecordType>;
+
+const companyType = z.strictObject({ key: z.literal('company'), label: z.string().min(1) }).readonly();
+
 export const ObjectCapabilities = z
   .strictObject({
     operations: z.array(Operation).readonly(),
@@ -92,6 +98,8 @@ export const ObjectCapabilities = z
     deletion: z.enum(['recoverable', 'permanent']).exactOptional(),
     /** How many days back `listDeleted` reaches. */
     deletedWindowDays: z.number().int().positive().exactOptional(),
+    /** Organizations only: the types there are. A new organization without a type is a company, which every CRM has. */
+    types: z.tuple([companyType], RecordType).readonly().exactOptional(),
     /** Tasks only: the kinds of `due` a write may give. Absent: any kind. */
     dueKinds: z.tuple([DueKind], DueKind).readonly().exactOptional(),
     /** Activities only: the unit every moment a write gives must fall on, in UTC. Absent: any moment. */

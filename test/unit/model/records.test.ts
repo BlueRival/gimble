@@ -2,8 +2,8 @@ import { describe, expect, test } from 'vitest';
 import { CallUpdate, MeetingCreate, NoteCreate, NoteUpdate, TaskCreate } from '../../../src/model/activities.js';
 import { Deal, DealCreate, DealUpdate } from '../../../src/model/deals.js';
 import {
-  CompanyCreate,
-  CompanyUpdate,
+  OrganizationCreate,
+  OrganizationUpdate,
   Contact,
   ContactCreate,
   ContactUpdate,
@@ -13,7 +13,7 @@ import {
 
 const workEmail = { address: 'pat@example.com', kind: 'work', primary: true };
 const workPhone = { number: '555 0100', kind: 'work', primary: true };
-const company = { objectType: 'company', id: 'c-1' };
+const organization = { objectType: 'organization', id: 'c-1' };
 
 function messages(result: { readonly error?: { readonly issues: readonly { readonly message: string }[] } }) {
   return result.error?.issues.map((issue) => issue.message);
@@ -34,6 +34,13 @@ describe('names of people', () => {
   });
 });
 
+describe('the type of an organization', () => {
+  test('can be given for a new one and never changes', () => {
+    expect(OrganizationCreate.safeParse({ name: 'Example Ltd', type: 'company' }).success).toBe(true);
+    expect(OrganizationUpdate.safeParse({ type: 'company' }).success).toBe(false);
+  });
+});
+
 describe('primary entries', () => {
   test.each([{ emails: [workEmail, workEmail] }, { phones: [workPhone, workPhone] }])(
     'a list has at most one',
@@ -45,8 +52,8 @@ describe('primary entries', () => {
   test('a list may have one, or none', () => {
     const other = { ...workEmail, primary: false };
 
-    expect(CompanyUpdate.safeParse({ emails: [workEmail, other] }).success).toBe(true);
-    expect(CompanyUpdate.safeParse({ emails: [other, other] }).success).toBe(true);
+    expect(OrganizationUpdate.safeParse({ emails: [workEmail, other] }).success).toBe(true);
+    expect(OrganizationUpdate.safeParse({ emails: [other, other] }).success).toBe(true);
   });
 });
 
@@ -93,7 +100,7 @@ describe('write shapes', () => {
   });
 
   test('a create needs what the read shape requires, and an update does not', () => {
-    expect(CompanyCreate.safeParse({}).success).toBe(false);
+    expect(OrganizationCreate.safeParse({}).success).toBe(false);
     expect(DealUpdate.parse({})).toEqual({});
     expect(CallUpdate.parse({ outcome: 'answered' })).toEqual({ outcome: 'answered' });
   });
@@ -101,29 +108,29 @@ describe('write shapes', () => {
   test('an activity is linked to at least one record', () => {
     const message = 'Link this to at least one record.';
 
-    expect(NoteCreate.safeParse({ body: 'Hi', links: [company] }).success).toBe(true);
+    expect(NoteCreate.safeParse({ body: 'Hi', links: [organization] }).success).toBe(true);
     expect(messages(NoteCreate.safeParse({ body: 'Hi', links: [] }))).toEqual([message]);
     expect(messages(NoteUpdate.safeParse({ links: [] }))).toEqual([message]);
     expect(NoteCreate.safeParse({ body: 'Hi' }).success).toBe(false);
   });
 
   test('a task is due on a date or at a moment', () => {
-    const task = { done: false, links: [company] };
+    const task = { done: false, links: [organization] };
 
     expect(TaskCreate.safeParse({ ...task, due: { kind: 'date', date: '2026-12-13' } }).success).toBe(true);
     expect(TaskCreate.safeParse({ ...task, due: { kind: 'date', at: '2026-12-13T07:10:00Z' } }).success).toBe(false);
   });
 
   test('a meeting needs its start, end and attendees', () => {
-    const result = MeetingCreate.safeParse({ allDay: false, links: [company] });
+    const result = MeetingCreate.safeParse({ allDay: false, links: [organization] });
 
     expect(result.error?.issues.map((issue) => issue.path[0])).toEqual(['startAt', 'endAt', 'attendees']);
   });
 
-  test('a lead can be converted without a company, but not without a contact', () => {
+  test('a lead can be converted without an organization, but not without a contact', () => {
     const none = { mode: 'none' };
 
-    expect(LeadConvert.safeParse({ contact: { mode: 'create' }, company: none }).success).toBe(true);
-    expect(LeadConvert.safeParse({ contact: none, company: none }).success).toBe(false);
+    expect(LeadConvert.safeParse({ contact: { mode: 'create' }, organization: none }).success).toBe(true);
+    expect(LeadConvert.safeParse({ contact: none, organization: none }).success).toBe(false);
   });
 });

@@ -277,7 +277,7 @@ interface LeadApi extends ObjectApi<Lead, In<typeof LeadCreate>, In<typeof LeadU
 
 interface Crm {
   readonly users: ObjectApi<User, never, never>;
-  readonly companies: ObjectApi<Company, In<typeof CompanyCreate>, In<typeof CompanyUpdate>>;
+  readonly organizations: ObjectApi<Organization, In<typeof OrganizationCreate>, In<typeof OrganizationUpdate>>;
   readonly contacts: ObjectApi<Contact, In<typeof ContactCreate>, In<typeof ContactUpdate>>;
   readonly leads: LeadApi; // ObjectApi plus convert
   readonly deals: ObjectApi<Deal, In<typeof DealCreate>, In<typeof DealUpdate>>;
@@ -399,7 +399,7 @@ from the testkit and never wait in real time.
 ### 5.1 Search
 
 - `search({ field, value })` finds records by exact match on one indexed field. Version 1 supports `email`,
-  `phone` and `name` on contacts and leads, `domain` and `name` on companies, and `name` on deals. Each object's capability
+  `phone` and `name` on contacts and leads, `domain` and `name` on organizations, and `name` on deals. Each object's capability
   lists the fields its connector supports.
 - Vendors match differently (case, phone formats, eventual consistency of search indexes). The connector filters
   the vendor's result to exact matches by core's rules before returning it: emails compare case-insensitively,

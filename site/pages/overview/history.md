@@ -1,3 +1,9 @@
+## 0.1.0 - 2026-12-31
+
+- `crm.companies` is now `crm.organizations`, and every name with company in it follows, such as `organizationId`.
+- Every organization has a `type`. `capabilities()` lists the types a CRM has.
+- Connectors, transports and storages need their 0.1.0 release or newer with this version.
+
 ## 0.0.214 - 2026-12-30
 
 - Internal: a test that a key made from a sign-in in the browser is never renewed.

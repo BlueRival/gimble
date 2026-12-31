@@ -11,7 +11,7 @@
 <table>
 <thead><tr><th scope="col">Function</th><th scope="col"><a href="#salesforce">Salesforce</a></th><th scope="col"><a href="#hubspot">HubSpot</a></th><th scope="col"><a href="#pipedrive">Pipedrive</a></th><th scope="col"><a href="#zoho-crm">Zoho CRM</a></th><th scope="col"><a href="#dynamics-365">Dynamics 365 Sales</a></th><th scope="col"><a href="#freshsales">Freshsales</a></th></tr></thead>
 <tbody>
-<tr class="gimble-object"><th scope="rowgroup" colspan="7"><span>Companies <code>crm.companies</code></span></th></tr>
+<tr class="gimble-object"><th scope="rowgroup" colspan="7"><span>Organizations <code>crm.organizations</code></span></th></tr>
 <tr><th scope="row"><code>list</code>, <code>all</code></th><td class="gimble-part">Partly <a href="#note-1">1</a></td><td class="gimble-part">Partly <a href="#note-11">11</a></td><td class="gimble-part">Partly <a href="#note-20">20</a></td><td class="gimble-part">Partly <a href="#note-34">34</a></td><td class="gimble-yes">Yes</td><td class="gimble-part">Partly <a href="#note-52">52</a></td></tr>
 <tr><th scope="row"><code>get</code></th><td class="gimble-part">Partly <a href="#note-1">1</a></td><td class="gimble-part">Partly <a href="#note-11">11</a></td><td class="gimble-part">Partly <a href="#note-20">20</a></td><td class="gimble-part">Partly <a href="#note-34">34</a></td><td class="gimble-yes">Yes</td><td class="gimble-part">Partly <a href="#note-52">52</a></td></tr>
 <tr><th scope="row"><code>search</code></th><td class="gimble-part">Partly <a href="#note-1">1</a></td><td class="gimble-part">Partly <a href="#note-11">11</a></td><td class="gimble-part">Partly <a href="#note-20">20</a></td><td class="gimble-part">Partly <a href="#note-34">34</a></td><td class="gimble-yes">Yes</td><td class="gimble-part">Partly <a href="#note-52">52</a></td></tr>
@@ -122,7 +122,7 @@ A customer's CRM plan and permissions can allow less than the table shows. `crm.
 
 ## Salesforce {#salesforce}
 
-Salesforce calls companies accounts, deals opportunities and meetings events. Your customers sign in at Salesforce with OAuth.
+Salesforce calls organizations accounts, deals opportunities and meetings events. Your customers sign in at Salesforce with OAuth.
 
 ```shell Install the Salesforce connector
 npm install @gimble/core @gimble/salesforce
@@ -134,16 +134,16 @@ npm install @gimble/core @gimble/salesforce
 
 <!-- salesforce -->
 <ol class="gimble-notes">
-<li id="note-1" value="1"><strong>Companies:</strong> <code>emails</code> isn't supported.</li>
+<li id="note-1" value="1"><strong>Organizations:</strong> <code>emails</code> isn't supported.</li>
 <li id="note-2" value="2"><strong>Leads:</strong> <code>convertedAt</code> isn't supported.</li>
 <li id="note-3" value="3"><strong>Deals:</strong> <code>lostReason</code> isn't supported.</li>
 <li id="note-4" value="4"><strong>Tasks:</strong> <code>bodyHtml</code> isn't supported. A due date can't have a time of day.</li>
 <li id="note-5" value="5"><strong>Calls:</strong> <code>bodyHtml</code> and <code>phone</code> aren't supported. The start is a day, without a time.</li>
 <li id="note-6" value="6"><strong>Meetings:</strong> <code>bodyHtml</code> isn't supported.</li>
-<li id="note-7" value="7"><strong>Emails:</strong> <code>ownerId</code> isn't supported. <code>subject</code>, <code>body</code>, <code>bodyHtml</code>, <code>at</code>, <code>direction</code> and <code>links</code> can't be changed after the record is made. At most one company and one deal can be linked.</li>
+<li id="note-7" value="7"><strong>Emails:</strong> <code>ownerId</code> isn't supported. <code>subject</code>, <code>body</code>, <code>bodyHtml</code>, <code>at</code>, <code>direction</code> and <code>links</code> can't be changed after the record is made. At most one organization and one deal can be linked.</li>
 <li id="note-8" value="8"><strong>Users:</strong> <code>search</code> finds by <code>email</code>, not by <code>name</code>.</li>
-<li id="note-9" value="9"><strong>Companies, contacts, leads, deals, tasks, calls, meetings, notes and emails:</strong> <code>listDeleted</code> goes back 15 days.</li>
-<li id="note-10" value="10"><strong>Companies, contacts, leads, deals, tasks, calls, meetings, notes, emails and users:</strong> A list with <code>modifiedSince</code> can miss a change.</li>
+<li id="note-9" value="9"><strong>Organizations, contacts, leads, deals, tasks, calls, meetings, notes and emails:</strong> <code>listDeleted</code> goes back 15 days.</li>
+<li id="note-10" value="10"><strong>Organizations, contacts, leads, deals, tasks, calls, meetings, notes, emails and users:</strong> A list with <code>modifiedSince</code> can miss a change.</li>
 </ol>
 <!-- /salesforce -->
 
@@ -161,21 +161,21 @@ npm install @gimble/core @gimble/hubspot
 
 <!-- hubspot -->
 <ol class="gimble-notes">
-<li id="note-11" value="11"><strong>Companies:</strong> <code>emails</code> isn't supported.</li>
+<li id="note-11" value="11"><strong>Organizations:</strong> <code>emails</code> isn't supported.</li>
 <li id="note-12" value="12"><strong>Leads:</strong> <code>source</code> can be read, not set. <code>ownerId</code> can't be changed after the record is made.</li>
 <li id="note-13" value="13"><strong>Deals:</strong> <code>source</code> can be read, not set.</li>
 <li id="note-14" value="14"><strong>Tasks:</strong> A due date needs a time of day.</li>
 <li id="note-15" value="15"><strong>Meetings:</strong> <code>allDay</code> isn't supported.</li>
 <li id="note-16" value="16"><strong>Notes:</strong> <code>subject</code> isn't supported.</li>
 <li id="note-17" value="17"><strong>Users:</strong> <code>timeZone</code> isn't supported. <code>search</code> finds by <code>email</code>, not by <code>name</code>.</li>
-<li id="note-18" value="18"><strong>Companies, contacts, leads, deals, tasks, calls, meetings, notes and emails:</strong> A list with <code>modifiedSince</code> can miss a change.</li>
+<li id="note-18" value="18"><strong>Organizations, contacts, leads, deals, tasks, calls, meetings, notes and emails:</strong> A list with <code>modifiedSince</code> can miss a change.</li>
 <li id="note-19" value="19"><strong>Users:</strong> <code>modifiedSince</code> isn't supported.</li>
 </ol>
 <!-- /hubspot -->
 
 ## Pipedrive {#pipedrive}
 
-Pipedrive calls companies organizations and contacts people. Tasks, calls and meetings are all activities there, and gimble keeps them apart.
+Pipedrive calls contacts people. Tasks, calls and meetings are all activities there, and gimble keeps them apart.
 
 ```shell Install the Pipedrive connector
 npm install @gimble/core @gimble/pipedrive
@@ -187,16 +187,16 @@ npm install @gimble/core @gimble/pipedrive
 
 <!-- pipedrive -->
 <ol class="gimble-notes">
-<li id="note-20" value="20"><strong>Companies:</strong> <code>description</code>, <code>annualRevenue</code>, <code>phones</code>, <code>parentCompanyId</code> and <code>emails</code> aren't supported. <code>search</code> finds by <code>name</code>, not by <code>domain</code>.</li>
+<li id="note-20" value="20"><strong>Organizations:</strong> <code>description</code>, <code>annualRevenue</code>, <code>phones</code>, <code>parentOrganizationId</code> and <code>emails</code> aren't supported. <code>search</code> finds by <code>name</code>, not by <code>domain</code>.</li>
 <li id="note-21" value="21"><strong>Contacts:</strong> <code>title</code>, <code>birthday</code> and <code>addresses</code> can be read, not set.</li>
 <li id="note-22" value="22"><strong>Leads:</strong> <code>leadStatus</code> isn't supported. <code>title</code>, <code>website</code>, <code>source</code> and <code>addresses</code> can be read, not set. <code>convert</code> always makes a deal.</li>
 <li id="note-23" value="23"><strong>Deals:</strong> <code>source</code> can be read, not set.</li>
-<li id="note-24" value="24"><strong>Tasks:</strong> <code>taskStatus</code> isn't supported. Times are full minutes, without seconds. At most one company, one lead and one deal can be linked.</li>
-<li id="note-25" value="25"><strong>Calls:</strong> <code>direction</code>, <code>outcome</code> and <code>phone</code> aren't supported. Times are full minutes, without seconds. At most one company, one lead and one deal can be linked.</li>
-<li id="note-26" value="26"><strong>Meetings:</strong> Times are full minutes, without seconds. At most one company, one lead and one deal can be linked.</li>
-<li id="note-27" value="27"><strong>Notes:</strong> <code>subject</code> isn't supported. At most one company, one contact, one lead and one deal can be linked.</li>
+<li id="note-24" value="24"><strong>Tasks:</strong> <code>taskStatus</code> isn't supported. Times are full minutes, without seconds. At most one organization, one lead and one deal can be linked.</li>
+<li id="note-25" value="25"><strong>Calls:</strong> <code>direction</code>, <code>outcome</code> and <code>phone</code> aren't supported. Times are full minutes, without seconds. At most one organization, one lead and one deal can be linked.</li>
+<li id="note-26" value="26"><strong>Meetings:</strong> Times are full minutes, without seconds. At most one organization, one lead and one deal can be linked.</li>
+<li id="note-27" value="27"><strong>Notes:</strong> <code>subject</code> isn't supported. At most one organization, one contact, one lead and one deal can be linked.</li>
 <li id="note-28" value="28"><strong>Users:</strong> <code>firstName</code> and <code>lastName</code> aren't supported. <code>search</code> finds by <code>email</code>, not by <code>name</code>.</li>
-<li id="note-29" value="29"><strong>Companies, contacts, tasks, calls, meetings and notes:</strong> <code>listDeleted</code> goes back 28 days.</li>
+<li id="note-29" value="29"><strong>Organizations, contacts, tasks, calls, meetings and notes:</strong> <code>listDeleted</code> goes back 28 days.</li>
 <li id="note-30" value="30"><strong>Leads and notes:</strong> A list with <code>modifiedSince</code> can miss a change.</li>
 <li id="note-31" value="31"><strong>Deals:</strong> <code>listDeleted</code> goes back 30 days.</li>
 <li id="note-32" value="32"><strong>Notes:</strong> Custom fields are neither read nor written.</li>
@@ -206,7 +206,7 @@ npm install @gimble/core @gimble/pipedrive
 
 ## Zoho CRM {#zoho-crm}
 
-Zoho CRM calls companies accounts and meetings events. The connector works with all eight Zoho data centers.
+Zoho CRM calls organizations accounts and meetings events. The connector works with all eight Zoho data centers.
 
 ```shell Install the Zoho CRM connector
 npm install @gimble/core @gimble/zoho-crm
@@ -218,14 +218,14 @@ npm install @gimble/core @gimble/zoho-crm
 
 <!-- zoho-crm -->
 <ol class="gimble-notes">
-<li id="note-34" value="34"><strong>Companies:</strong> <code>emails</code> isn't supported.</li>
+<li id="note-34" value="34"><strong>Organizations:</strong> <code>emails</code> isn't supported.</li>
 <li id="note-35" value="35"><strong>Leads:</strong> A deal that <code>convert</code> makes needs a <code>closeDate</code>.</li>
-<li id="note-36" value="36"><strong>Tasks:</strong> <code>bodyHtml</code> isn't supported. A due date can't have a time of day. At most one company, one contact, one lead and one deal can be linked.</li>
-<li id="note-37" value="37"><strong>Calls:</strong> <code>bodyHtml</code> and <code>phone</code> aren't supported. <code>direction</code> and <code>links</code> can't be changed after the record is made. At most one company, one contact, one lead and one deal can be linked.</li>
-<li id="note-38" value="38"><strong>Meetings:</strong> <code>bodyHtml</code> isn't supported. A lead can't be linked. At most one company, one contact and one deal can be linked.</li>
-<li id="note-39" value="39"><strong>Notes:</strong> <code>bodyHtml</code> isn't supported. <code>ownerId</code> can be read, not set. <code>links</code> can't be changed after the record is made. At most one company, one contact, one lead and one deal can be linked.</li>
+<li id="note-36" value="36"><strong>Tasks:</strong> <code>bodyHtml</code> isn't supported. A due date can't have a time of day. At most one organization, one contact, one lead and one deal can be linked.</li>
+<li id="note-37" value="37"><strong>Calls:</strong> <code>bodyHtml</code> and <code>phone</code> aren't supported. <code>direction</code> and <code>links</code> can't be changed after the record is made. At most one organization, one contact, one lead and one deal can be linked.</li>
+<li id="note-38" value="38"><strong>Meetings:</strong> <code>bodyHtml</code> isn't supported. A lead can't be linked. At most one organization, one contact and one deal can be linked.</li>
+<li id="note-39" value="39"><strong>Notes:</strong> <code>bodyHtml</code> isn't supported. <code>ownerId</code> can be read, not set. <code>links</code> can't be changed after the record is made. At most one organization, one contact, one lead and one deal can be linked.</li>
 <li id="note-40" value="40"><strong>Users:</strong> <code>search</code> finds by <code>email</code>, not by <code>name</code>.</li>
-<li id="note-41" value="41"><strong>Companies, contacts, leads, deals, tasks, calls and meetings:</strong> <code>listDeleted</code> goes back 60 days.</li>
+<li id="note-41" value="41"><strong>Organizations, contacts, leads, deals, tasks, calls and meetings:</strong> <code>listDeleted</code> goes back 60 days.</li>
 <li id="note-42" value="42"><strong>Notes:</strong> Custom fields are neither read nor written.</li>
 <li id="note-43" value="43"><strong>Notes and users:</strong> <code>modifiedSince</code> isn't supported.</li>
 </ol>
@@ -233,7 +233,7 @@ npm install @gimble/core @gimble/zoho-crm
 
 ## Dynamics 365 Sales {#dynamics-365}
 
-Dynamics 365 Sales calls companies accounts, deals opportunities and meetings appointments. Each business process flow for deals is one pipeline.
+Dynamics 365 Sales calls organizations accounts, deals opportunities and meetings appointments. Each business process flow for deals is one pipeline.
 
 ```shell Install the Dynamics 365 Sales connector
 npm install @gimble/core @gimble/dynamics-365
@@ -247,10 +247,10 @@ npm install @gimble/core @gimble/dynamics-365
 <ol class="gimble-notes">
 <li id="note-44" value="44"><strong>Leads:</strong> <code>convertedAt</code> isn't supported.</li>
 <li id="note-45" value="45"><strong>Deals:</strong> <code>source</code> and <code>lostReason</code> aren't supported.</li>
-<li id="note-46" value="46"><strong>Tasks:</strong> <code>bodyHtml</code> isn't supported. A due date needs a time of day. At most one company, one contact, one lead and one deal can be linked.</li>
-<li id="note-47" value="47"><strong>Calls:</strong> <code>outcome</code> and <code>bodyHtml</code> aren't supported. At most one company, one contact, one lead and one deal can be linked.</li>
-<li id="note-48" value="48"><strong>Meetings:</strong> <code>bodyHtml</code> isn't supported. <code>attendees</code> can't be changed after the record is made. At most one company, one contact, one lead and one deal can be linked.</li>
-<li id="note-49" value="49"><strong>Notes:</strong> <code>bodyHtml</code> isn't supported. <code>links</code> can't be changed after the record is made. At most one company, one contact, one lead and one deal can be linked.</li>
+<li id="note-46" value="46"><strong>Tasks:</strong> <code>bodyHtml</code> isn't supported. A due date needs a time of day. At most one organization, one contact, one lead and one deal can be linked.</li>
+<li id="note-47" value="47"><strong>Calls:</strong> <code>outcome</code> and <code>bodyHtml</code> aren't supported. At most one organization, one contact, one lead and one deal can be linked.</li>
+<li id="note-48" value="48"><strong>Meetings:</strong> <code>bodyHtml</code> isn't supported. <code>attendees</code> can't be changed after the record is made. At most one organization, one contact, one lead and one deal can be linked.</li>
+<li id="note-49" value="49"><strong>Notes:</strong> <code>bodyHtml</code> isn't supported. <code>links</code> can't be changed after the record is made. At most one organization, one contact, one lead and one deal can be linked.</li>
 <li id="note-50" value="50"><strong>Users:</strong> <code>timeZone</code> isn't supported. <code>search</code> finds by <code>email</code>, not by <code>name</code>.</li>
 <li id="note-51" value="51"><strong>Notes and emails:</strong> Custom fields are neither read nor written.</li>
 </ol>
@@ -258,7 +258,7 @@ npm install @gimble/core @gimble/dynamics-365
 
 ## Freshsales {#freshsales}
 
-Freshsales has no separate leads: a lead there is a contact. Companies are accounts, and meetings are appointments.
+Freshsales has no separate leads: a lead there is a contact. Organizations are accounts, and meetings are appointments.
 
 ```shell Install the Freshsales connector
 npm install @gimble/core @gimble/freshsales
@@ -270,14 +270,14 @@ npm install @gimble/core @gimble/freshsales
 
 <!-- freshsales -->
 <ol class="gimble-notes">
-<li id="note-52" value="52"><strong>Companies:</strong> <code>description</code>, <code>employeeCount</code> and <code>emails</code> aren't supported. <code>search</code> finds by <code>name</code>, not by <code>domain</code>.</li>
+<li id="note-52" value="52"><strong>Organizations:</strong> <code>description</code>, <code>employeeCount</code> and <code>emails</code> aren't supported. <code>search</code> finds by <code>name</code>, not by <code>domain</code>.</li>
 <li id="note-53" value="53"><strong>Contacts:</strong> <code>birthday</code> isn't supported.</li>
-<li id="note-54" value="54"><strong>Tasks:</strong> <code>priority</code>, <code>taskStatus</code> and <code>bodyHtml</code> aren't supported. A due date needs a time of day. A lead can't be linked. At most one company, one contact and one deal can be linked.</li>
-<li id="note-55" value="55"><strong>Calls:</strong> <code>subject</code>, <code>bodyHtml</code> and <code>phone</code> aren't supported. A lead can't be linked. At most one company, one contact and one deal can be linked.</li>
-<li id="note-56" value="56"><strong>Meetings:</strong> <code>bodyHtml</code> isn't supported. <code>ownerId</code> can be read, not set. <code>attendees</code> can't be changed after the record is made. A lead can't be linked. At most one company, one contact and one deal can be linked.</li>
-<li id="note-57" value="57"><strong>Notes:</strong> <code>subject</code>, <code>bodyHtml</code>, <code>ownerId</code> and <code>links</code> aren't supported. <code>links</code> can't be changed after the record is made. A lead can't be linked. At most one company, one contact and one deal can be linked.</li>
+<li id="note-54" value="54"><strong>Tasks:</strong> <code>priority</code>, <code>taskStatus</code> and <code>bodyHtml</code> aren't supported. A due date needs a time of day. A lead can't be linked. At most one organization, one contact and one deal can be linked.</li>
+<li id="note-55" value="55"><strong>Calls:</strong> <code>subject</code>, <code>bodyHtml</code> and <code>phone</code> aren't supported. A lead can't be linked. At most one organization, one contact and one deal can be linked.</li>
+<li id="note-56" value="56"><strong>Meetings:</strong> <code>bodyHtml</code> isn't supported. <code>ownerId</code> can be read, not set. <code>attendees</code> can't be changed after the record is made. A lead can't be linked. At most one organization, one contact and one deal can be linked.</li>
+<li id="note-57" value="57"><strong>Notes:</strong> <code>subject</code>, <code>bodyHtml</code>, <code>ownerId</code> and <code>links</code> aren't supported. <code>links</code> can't be changed after the record is made. A lead can't be linked. At most one organization, one contact and one deal can be linked.</li>
 <li id="note-58" value="58"><strong>Users:</strong> <code>firstName</code>, <code>lastName</code> and <code>timeZone</code> aren't supported.</li>
-<li id="note-59" value="59"><strong>Companies, contacts, deals, tasks and meetings:</strong> A list with <code>modifiedSince</code> can miss a change.</li>
+<li id="note-59" value="59"><strong>Organizations, contacts, deals, tasks and meetings:</strong> A list with <code>modifiedSince</code> can miss a change.</li>
 <li id="note-60" value="60"><strong>Tasks, calls, meetings and notes:</strong> Custom fields are neither read nor written.</li>
 <li id="note-61" value="61"><strong>Users:</strong> <code>modifiedSince</code> isn't supported.</li>
 </ol>

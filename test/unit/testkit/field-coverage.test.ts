@@ -8,7 +8,7 @@ import { features, field as capability } from '../../testkit/mock-connector.js';
 const source = 'https://developer.example.com/docs';
 const field = (key: string, type: string, more: JsonObject = {}) =>
   FieldDefinition.parse({
-    objectType: 'company',
+    objectType: 'organization',
     key,
     label: key,
     type,
@@ -26,7 +26,7 @@ const reads = (customFields: JsonObject) =>
     responses: [ok],
     expect: { ok: true, customFields },
   });
-const request = { method: 'POST', url: 'https://api.example.com/companies' };
+const request = { method: 'POST', url: 'https://api.example.com/organizations' };
 const writes = (operation: string, input: JsonObject, withRequest = true) =>
   CallFixture.parse({
     source,
@@ -100,6 +100,15 @@ const unwritten = (names: string) =>
   `no create or update fixture writes ${names}, which capabilities() lists as writable.`;
 
 describe('fieldGaps', () => {
+  test('names a type of record that is not listed, in a record and in a page', () => {
+    const types = [{ key: 'company', label: 'Company' }] as const;
+    const listed = { ...features({ types }), operations: [] };
+    const returned = [{ type: 'company' }, { items: [{ type: 'vendor' }, { type: 'vendor' }] }];
+    expect(fieldGaps(listed, [], returned)).toEqual([
+      'a call fixture returns a record of the type vendor, which capabilities() does not list.',
+    ]);
+  });
+
   test('finds nothing when the fixtures read and write every field capabilities() lists', () => {
     const create = writes('create', { name: 'Example Ltd', phone: '+1 555 0100' });
     expect(fieldGaps(nameAndPhone, [create], [record])).toEqual([]);

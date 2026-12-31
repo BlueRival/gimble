@@ -9,7 +9,7 @@ const id = (text: string) => RemoteId.parse(text);
 export const refs = {
   users: [id('u1'), id('u2')],
   records: [
-    { objectType: 'company' as const, id: id('c1') },
+    { objectType: 'organization' as const, id: id('c1') },
     { objectType: 'contact' as const, id: id('p1') },
     { objectType: 'deal' as const, id: id('d1') },
   ],
@@ -29,14 +29,16 @@ export const refs = {
 };
 
 export function everyField(objectType: WritableType, change: Partial<FieldCapability> = {}) {
-  return Object.fromEntries(unifiedFields(objectType).map((name) => [name, { ...field(), ...change }]));
+  // The type of an organization is the one field that a change can never give.
+  const own = (name: string) => (name === 'type' ? { ...change, writable: 'create_only' as const } : change);
+  return Object.fromEntries(unifiedFields(objectType).map((name) => [name, { ...field(), ...own(name) }]));
 }
 
 type DefinitionChanges = Omit<Partial<FieldDefinition>, 'key'> & Pick<FieldDefinition, 'type'> & { key: string };
 
 export const definition = (changes: DefinitionChanges) =>
   FieldDefinition.parse({
-    objectType: 'company',
+    objectType: 'organization',
     label: changes.key,
     custom: true,
     required: false,
@@ -68,7 +70,7 @@ export const forType = (definitions: readonly FieldDefinition[], objectType: Wri
 /** Every unified field writable, built once per object: the 1000-seed test would otherwise rebuild it per seed. */
 const writableAll = (objectType: WritableType) => ({ ...features({ fields: everyField(objectType) }), operations: [] });
 const allWritable: Readonly<Record<WritableType, ReturnType<typeof writableAll>>> = {
-  company: writableAll('company'),
+  organization: writableAll('organization'),
   contact: writableAll('contact'),
   lead: writableAll('lead'),
   deal: writableAll('deal'),

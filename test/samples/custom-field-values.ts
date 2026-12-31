@@ -13,6 +13,6 @@ export const customFieldValues = [
   { type: 'email', value: 'pat@example.com' },
   { type: 'phone', value: '+1 555 0100' },
   { type: 'url', value: 'https://example.com' },
-  { type: 'reference', value: { objectType: 'company', id: 'c-1' } },
+  { type: 'reference', value: { objectType: 'organization', id: 'c-1' } },
   { type: 'user', value: 'u-1' },
 ];

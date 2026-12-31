@@ -7,7 +7,7 @@ import { openCrm } from '../../../src/testkit/open-crm.js';
 import { replayClock } from '../../../src/testkit/replay-clock.js';
 import {
   apply,
-  companyFeatures,
+  organizationFeatures,
   failed,
   key,
   mockConnector,
@@ -38,7 +38,7 @@ function connectorFor(result: SignedIn, changes: Partial<CrmConnector['auth']> =
   const fields = [{ key: 'region', label: 'Region', type: 'text', required: false }] as const;
   const connector = mockConnector({
     auth: { apply, oauth: { ...oauth, fields, exchange }, key: { ...key, signIn }, refresh, ...changes },
-    versions: { v1: mockVersion({ features: { company: companyFeatures() } }) },
+    versions: { v1: mockVersion({ features: { organization: organizationFeatures() } }) },
   });
   return { connector, exchange, signIn, refresh };
 }
@@ -112,8 +112,8 @@ describe('openCrm', () => {
     const { connector, refresh } = connectorFor(signedIn('2025-01-01T00:00:00Z'));
     const opened = await open(connector, 'oauth');
     if (!opened.ok) throw new Error(opened.message);
-    await opened.crm.fields.list('company');
-    await opened.crm.fields.list('company');
+    await opened.crm.fields.list('organization');
+    await opened.crm.fields.list('organization');
     await opened.close();
     expect(refresh).toHaveBeenCalledOnce();
   });
