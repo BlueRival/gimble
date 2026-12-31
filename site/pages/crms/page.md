@@ -122,7 +122,9 @@ A customer's CRM plan and permissions can allow less than the table shows. `crm.
 
 ## Salesforce {#salesforce}
 
-Salesforce calls organizations accounts, deals opportunities and meetings events. Your customers sign in at Salesforce with OAuth, or give you a client secret or a certificate of an app in their own org.
+Salesforce calls organizations accounts, deals opportunities and meetings events.
+
+Your customers sign in at Salesforce with OAuth, or give you a client secret or a certificate of an app in their own org.
 
 ```shell Install the Salesforce connector
 npm install @gimble/core @gimble/salesforce
@@ -176,7 +178,9 @@ npm install @gimble/core @gimble/hubspot
 
 ## Pipedrive {#pipedrive}
 
-Pipedrive calls contacts people. Tasks, calls and meetings are all activities there, and gimble keeps them apart. Your customers sign in at Pipedrive with OAuth, or give you their API token.
+Pipedrive calls contacts people. Tasks, calls and meetings are all activities there, and gimble keeps them apart.
+
+Your customers sign in at Pipedrive with OAuth, or give you their API token.
 
 ```shell Install the Pipedrive connector
 npm install @gimble/core @gimble/pipedrive
@@ -207,7 +211,9 @@ npm install @gimble/core @gimble/pipedrive
 
 ## Zoho CRM {#zoho-crm}
 
-Zoho CRM calls organizations accounts and meetings events. The connector works with all eight Zoho data centers. Your customers sign in at Zoho with OAuth, or give you the client secret or a code of their own self client.
+Zoho CRM calls organizations accounts and meetings events. The connector works with all eight Zoho data centers.
+
+Your customers sign in at Zoho with OAuth, or give you the client secret or a code of their own self client.
 
 ```shell Install the Zoho CRM connector
 npm install @gimble/core @gimble/zoho-crm
@@ -234,7 +240,9 @@ npm install @gimble/core @gimble/zoho-crm
 
 ## Dynamics 365 Sales {#dynamics-365}
 
-Dynamics 365 Sales calls organizations accounts, deals opportunities and meetings appointments. Each business process flow for deals is one pipeline. Your customers sign in at Microsoft with OAuth, or give you a client secret or a certificate of an app in their own directory.
+Dynamics 365 Sales calls organizations accounts, deals opportunities and meetings appointments. Each business process flow for deals is one pipeline.
+
+Your customers sign in at Microsoft with OAuth, or give you a client secret or a certificate of an app in their own directory.
 
 ```shell Install the Dynamics 365 Sales connector
 npm install @gimble/core @gimble/dynamics-365
@@ -260,7 +268,9 @@ npm install @gimble/core @gimble/dynamics-365
 
 ## Freshsales {#freshsales}
 
-Freshsales has no separate leads: a lead there is a contact. Organizations are accounts, and meetings are appointments. Your customers give you their API key.
+Freshsales has no separate leads: a lead there is a contact. Organizations are accounts, and meetings are appointments.
+
+Your customers give you their API key.
 
 ```shell Install the Freshsales connector
 npm install @gimble/core @gimble/freshsales
