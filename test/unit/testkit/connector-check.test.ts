@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { checkConnector } from '../../../src/testkit/connector-check.js';
 import {
   apply,
-  companies,
-  companyFeatures,
+  organizations,
+  organizationFeatures,
   connector,
   features,
   field,
@@ -13,8 +13,8 @@ import {
 
 const checksOf = (faults: readonly { check: string }[]) => faults.map(({ check }) => check);
 
-const inCompany = { version: 'v1', objectType: 'company' } as const;
-const prefix = 'Version "v1", company: ';
+const inOrganization = { version: 'v1', objectType: 'organization' } as const;
+const prefix = 'Version "v1", organization: ';
 
 describe('checkConnector', () => {
   it('finds nothing wrong with a connector that keeps every rule', () => {
@@ -37,30 +37,34 @@ describe('checkConnector', () => {
     const noFeatures = version({ features: {} });
     const noHandlers = version({ objects: {} });
     expect(checkConnector(connector({ versions: { v1: noFeatures } }))).toEqual([
-      { ...inCompany, check: 'features', message: 'Version "v1", company: it has handlers but no features.' },
+      { ...inOrganization, check: 'features', message: 'Version "v1", organization: it has handlers but no features.' },
     ]);
     expect(checksOf(checkConnector(connector({ versions: { v1: noHandlers } })))).toEqual(['features']);
   });
 
   it('reports each unified field the features leave out and each name that is not a unified field', () => {
-    const { annualRevenue: _left, ...fields } = companyFeatures().fields;
-    const company = features({ ...companyFeatures(), fields: { ...fields, size: field() } });
-    const wrong = version({ features: { company } });
+    const { annualRevenue: _left, ...fields } = organizationFeatures().fields;
+    const organization = features({ ...organizationFeatures(), fields: { ...fields, size: field() } });
+    const wrong = version({ features: { organization } });
     expect(checkConnector(connector({ versions: { v1: wrong } }))).toEqual([
-      { ...inCompany, check: 'fields', message: `${prefix}the features leave out the field "annualRevenue".` },
-      { ...inCompany, check: 'fields', message: `${prefix}the features name "size", which is not a unified field.` },
+      { ...inOrganization, check: 'fields', message: `${prefix}the features leave out the field "annualRevenue".` },
+      {
+        ...inOrganization,
+        check: 'fields',
+        message: `${prefix}the features name "size", which is not a unified field.`,
+      },
     ]);
   });
 
   it('reports a field written through a name that is not a unified field of the object', () => {
-    const company = features({
-      ...companyFeatures(),
-      fields: { ...companyFeatures().fields, name: field({ writtenThrough: 'size' }) },
+    const organization = features({
+      ...organizationFeatures(),
+      fields: { ...organizationFeatures().fields, name: field({ writtenThrough: 'size' }) },
     });
-    const wrong = version({ features: { company } });
+    const wrong = version({ features: { organization } });
     expect(checkConnector(connector({ versions: { v1: wrong } }))).toEqual([
       {
-        ...inCompany,
+        ...inOrganization,
         check: 'fields',
         message: `${prefix}the field "name" is written through "size", which is not a unified field.`,
       },
@@ -68,21 +72,21 @@ describe('checkConnector', () => {
   });
 
   it('reports a delete handler without a deletion kind, and the reverse', () => {
-    const { delete: _gone, ...noDelete } = companies();
-    const { deletion: _kind, ...withoutDeletion } = companyFeatures();
-    const withoutKind = version({ features: { company: withoutDeletion } });
+    const { delete: _gone, ...noDelete } = organizations();
+    const { deletion: _kind, ...withoutDeletion } = organizationFeatures();
+    const withoutKind = version({ features: { organization: withoutDeletion } });
     expect(checksOf(checkConnector(connector({ versions: { v1: withoutKind } })))).toEqual(['deletion']);
     expect(
-      checksOf(checkConnector(connector({ versions: { v1: version({ objects: { company: noDelete } }) } }))),
+      checksOf(checkConnector(connector({ versions: { v1: version({ objects: { organization: noDelete } }) } }))),
     ).toEqual(['deletion']);
   });
 
   it('reports search fields without a search handler, and the reverse', () => {
-    const { search: _gone, ...noSearch } = companies();
-    const noFields = version({ features: { company: { ...companyFeatures(), searchFields: [] } } });
+    const { search: _gone, ...noSearch } = organizations();
+    const noFields = version({ features: { organization: { ...organizationFeatures(), searchFields: [] } } });
     expect(checksOf(checkConnector(connector({ versions: { v1: noFields } })))).toEqual(['search']);
     expect(
-      checksOf(checkConnector(connector({ versions: { v1: version({ objects: { company: noSearch } }) } }))),
+      checksOf(checkConnector(connector({ versions: { v1: version({ objects: { organization: noSearch } }) } }))),
     ).toEqual(['search']);
   });
 
@@ -97,15 +101,17 @@ describe('checkConnector', () => {
   });
 
   it('reports optimistic concurrency on an object that cannot be updated', () => {
-    const { update: _gone, ...noUpdate } = companies();
+    const { update: _gone, ...noUpdate } = organizations();
     expect(
-      checksOf(checkConnector(connector({ versions: { v1: version({ objects: { company: noUpdate } }) } }))),
+      checksOf(checkConnector(connector({ versions: { v1: version({ objects: { organization: noUpdate } }) } }))),
     ).toEqual(['concurrency']);
   });
 
   it('checks every version, and names the version in each fault', () => {
     const broken = version({ features: {} });
     const faults = checkConnector(connector({ versions: { v1: version(), v2: broken } }));
-    expect(faults.map(({ message }) => message)).toEqual(['Version "v2", company: it has handlers but no features.']);
+    expect(faults.map(({ message }) => message)).toEqual([
+      'Version "v2", organization: it has handlers but no features.',
+    ]);
   });
 });

@@ -15,6 +15,7 @@ type Refused = Failure | undefined;
 /** The parts of a write that are looked at here, whatever the object is. */
 interface Write {
   readonly customFields?: object;
+  readonly type?: string;
   readonly links?: readonly Pick<RecordRef, 'objectType'>[];
   readonly due?: Pick<Due, 'kind'> & { readonly at?: string };
   readonly at?: string;
@@ -87,6 +88,12 @@ function dueOfOtherKind({ dueKinds }: Features, { due }: Write): readonly Issue[
   return [{ path: 'due', message: `This connection keeps a task's due as one of: ${dueKinds.join(', ')}.` }];
 }
 
+function unlistedType({ types }: Features, { type }: Write): readonly Issue[] {
+  if (types === undefined || type === undefined || types.some(({ key }) => key === type)) return [];
+  const keys = types.map(({ key }) => key).join(', ');
+  return [{ path: 'type', message: `This connection has these types: ${keys}.` }];
+}
+
 const unitMs = { day: dayMs, minute: 60_000 } as const;
 const unitName = { day: 'whole days', minute: 'whole minutes' } as const;
 
@@ -142,7 +149,8 @@ export function checkCreate(features: Features, input: Write): Refused {
     .filter(([name, { requiredOnCreate }]) => requiredOnCreate && !Object.hasOwn(input, name))
     .map(([path]) => ({ path, message: 'This connection needs this field to create a record.' }));
   return (
-    unsupported(unwritable(features, input, 'create')) ?? invalidIfAny([...missing, ...writeIssues(features, input)])
+    unsupported(unwritable(features, input, 'create')) ??
+    invalidIfAny([...missing, ...unlistedType(features, input), ...writeIssues(features, input)])
   );
 }
 

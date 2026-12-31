@@ -7,7 +7,7 @@ import { replayClock } from '../../../src/testkit/replay-clock.js';
 import { runCall } from '../../../src/testkit/run-call.js';
 import {
   apply,
-  companyFeatures,
+  organizationFeatures,
   failed,
   features,
   mockConnector,
@@ -45,8 +45,8 @@ const connector = mockConnector({
   },
   versions: {
     v1: mockVersion({
-      features: { company: companyFeatures(), lead: features({ fields: {} }) },
-      objects: { company: handler, lead },
+      features: { organization: organizationFeatures(), lead: features({ fields: {} }) },
+      objects: { organization: handler, lead },
     }),
   },
 });
@@ -72,25 +72,25 @@ interface Case {
   readonly got: readonly Arg[];
 }
 const changes = { name: 'B' };
-const convert = { contact: { mode: 'create' }, company: { mode: 'none' } };
+const convert = { contact: { mode: 'create' }, organization: { mode: 'none' } };
 const cases: readonly Case[] = [
-  { objectType: 'company', operation: 'list', input: { pageSize: 5 }, got: ['list', { pageSize: 5 }] },
-  { objectType: 'company', operation: 'get', input: { id: 'c-1' }, got: ['get', 'c-1', {}] },
-  { objectType: 'company', operation: 'create', input: changes, got: ['create', changes] },
+  { objectType: 'organization', operation: 'list', input: { pageSize: 5 }, got: ['list', { pageSize: 5 }] },
+  { objectType: 'organization', operation: 'get', input: { id: 'c-1' }, got: ['get', 'c-1', {}] },
+  { objectType: 'organization', operation: 'create', input: changes, got: ['create', changes] },
   {
-    objectType: 'company',
+    objectType: 'organization',
     operation: 'update',
     input: { id: 'c-1', changes },
     got: ['update', 'c-1', { changes, options: {} }],
   },
-  { objectType: 'company', operation: 'delete', input: { id: 'c-1' }, got: ['delete', 'c-1', {}] },
+  { objectType: 'organization', operation: 'delete', input: { id: 'c-1' }, got: ['delete', 'c-1', {}] },
   {
-    objectType: 'company',
+    objectType: 'organization',
     operation: 'search',
     input: { field: 'name', value: 'Ex' },
     got: ['search', { field: 'name', value: 'Ex' }],
   },
-  { objectType: 'company', operation: 'list_deleted', input: { since }, got: ['listDeleted', { since }] },
+  { objectType: 'organization', operation: 'list_deleted', input: { since }, got: ['listDeleted', { since }] },
   { objectType: 'lead', operation: 'convert', input: { id: 'l-1', input: convert }, got: ['convert', 'l-1', convert] },
 ];
 
@@ -102,7 +102,7 @@ describe('runCall', () => {
   });
 
   test('refuses convert on an object other than leads', async () => {
-    expect(await runCall(crm, { objectType: 'company', operation: 'convert' })).toBe(
+    expect(await runCall(crm, { objectType: 'organization', operation: 'convert' })).toBe(
       'convert is an operation of leads only.',
     );
   });

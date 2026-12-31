@@ -46,7 +46,7 @@ async function readCapabilities({ current, facts }: Session): Promise<Outcome<Ca
 /** Where each object's schemas and handler are. */
 const specs = {
   user: specOf('user', objectSchemas.user, ({ objects }) => objects.user),
-  company: specOf('company', objectSchemas.company, ({ objects }) => objects.company),
+  organization: specOf('organization', objectSchemas.organization, ({ objects }) => objects.organization),
   contact: specOf('contact', objectSchemas.contact, ({ objects }) => objects.contact),
   deal: specOf('deal', objectSchemas.deal, ({ objects }) => objects.deal),
   pipeline: specOf('pipeline', objectSchemas.pipeline, ({ objects }) => objects.pipeline),
@@ -61,7 +61,7 @@ const specs = {
 export function createCrm(session: Session): Crm {
   return {
     users: createObjectApi(session, specs.user),
-    companies: createObjectApi(session, specs.company),
+    organizations: createObjectApi(session, specs.organization),
     contacts: createObjectApi(session, specs.contact),
     leads: createLeadApi(session),
     deals: createObjectApi(session, specs.deal),

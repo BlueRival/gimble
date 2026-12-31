@@ -3,7 +3,8 @@ import { optionalFields, unifiedFields } from '../../../src/contract/objects.js'
 
 describe('unifiedFields', () => {
   it('lists the fields of a record and leaves out what every record carries', () => {
-    expect(unifiedFields('company')).toEqual([
+    expect(unifiedFields('organization')).toEqual([
+      'type',
       'name',
       'domain',
       'website',
@@ -11,7 +12,7 @@ describe('unifiedFields', () => {
       'description',
       'employeeCount',
       'annualRevenue',
-      'parentCompanyId',
+      'parentOrganizationId',
       'ownerId',
       'emails',
       'phones',
@@ -32,7 +33,7 @@ describe('optionalFields', () => {
       'probability',
       'closeDate',
       'lostReason',
-      'companyId',
+      'organizationId',
       'ownerId',
       'source',
       'closedAt',

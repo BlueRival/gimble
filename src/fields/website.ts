@@ -1,11 +1,11 @@
-// A company's domain in the CRMs that have one field for its website and none for its domain.
+// An organization's domain in the CRMs that have one field for its website and none for its domain.
 import { fail, type Outcome } from '../contract/outcome.js';
-import type { CompanyUpdate } from '../model/people.js';
+import type { OrganizationUpdate } from '../model/people.js';
 import { normalizeDomain } from './normalize.js';
 
 /** What a write changes, and the unified fields it empties. */
-export interface CompanyEdit {
-  readonly changes: CompanyUpdate;
+export interface OrganizationEdit {
+  readonly changes: OrganizationUpdate;
   readonly clear?: readonly string[];
 }
 
@@ -21,10 +21,10 @@ function problemOf(domain: string | undefined, website: string | undefined, empt
 }
 
 /**
- * The write of a company as a write of its website alone, for a CRM that has no field for the domain. A domain without
- * a website becomes the website, and a clear of either one empties the website.
+ * The write of an organization as a write of its website alone, for a CRM that has no field for the domain. A domain
+ * without a website becomes the website, and a clear of either one empties the website.
  */
-export function domainToWebsite({ changes, clear = [] }: CompanyEdit): Outcome<Required<CompanyEdit>> {
+export function domainToWebsite({ changes, clear = [] }: OrganizationEdit): Outcome<Required<OrganizationEdit>> {
   const { domain: given, ...rest } = changes;
   const domain = given === undefined ? undefined : normalizeDomain(given);
   const others = clear.filter((name) => name !== 'domain' && name !== 'website');

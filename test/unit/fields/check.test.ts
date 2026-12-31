@@ -16,7 +16,7 @@ function define(key: string, type: string, rest: object = {}) {
 }
 
 function defineForValue(type: string) {
-  return define('f', type, { options, referenceTo: ['company'] });
+  return define('f', type, { options, referenceTo: ['organization'] });
 }
 
 const onRead = (fields: object, definitions: readonly FieldDefinition[]) =>
@@ -57,14 +57,17 @@ describe('values and their definitions', () => {
   });
 
   test('a reference may name only the record types its field points at', () => {
-    const definitions = [define('parent', 'reference', { referenceTo: ['company'] }), define('other', 'reference')];
+    const definitions = [
+      define('parent', 'reference', { referenceTo: ['organization'] }),
+      define('other', 'reference'),
+    ];
     const to = (objectType: string) => ({ type: 'reference', value: { objectType, id: '1' } });
     const toAnything = { type: 'reference', value: { id: '1' } };
 
-    expect(onRead({ parent: to('company'), other: toAnything }, definitions)).toEqual([]);
-    expect(onWrite({ parent: to('deal'), other: to('company') }, definitions)?.issues).toEqual([
+    expect(onRead({ parent: to('organization'), other: toAnything }, definitions)).toEqual([]);
+    expect(onWrite({ parent: to('deal'), other: to('organization') }, definitions)?.issues).toEqual([
       { path: 'customFields.parent', message: 'This field cannot point at a record of type deal.' },
-      { path: 'customFields.other', message: 'This field cannot point at a record of type company.' },
+      { path: 'customFields.other', message: 'This field cannot point at a record of type organization.' },
     ]);
   });
 });

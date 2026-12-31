@@ -7,7 +7,7 @@ describe('fixtureConnector and withProbe', () => {
     const base = connector();
     const marking = { version: 'v9', method: 'oauth', heard: () => undefined } as const;
     expect(fixtureConnector(base, marking).versions).toEqual(base.versions);
-    const place = { version: 'v9', objectType: 'company', handler: 'get' } as const;
+    const place = { version: 'v9', objectType: 'organization', handler: 'get' } as const;
     expect(withProbe(base, place, failed)).toBe(base);
   });
 

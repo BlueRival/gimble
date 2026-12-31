@@ -5,15 +5,15 @@ import { httpApplication } from '../support/http-application.js';
 import { httpConnector } from '../testkit/http-connector.js';
 import { json, mockFetch } from '@gimble/core/testkit';
 
-const company = { id: 'c-1', name: 'Example Ltd' };
+const organization = { id: 'c-1', name: 'Example Ltd' };
 const pages = { successUrl: 'https://app.example.com/crm?tab=1', failureUrl: 'https://app.example.com/sorry' };
 const publicUrl = 'https://app.example.com/api/crm';
 
-/** The CRM: it gives a token for the code c-1, and knows one company. */
+/** The CRM: it gives a token for the code c-1, and knows one organization. */
 const crmAnswers = (url: URL) => {
   if (url.pathname === '/token') return json(200, { access_token: 'a-1', tenant: 't-1' });
-  if (url.pathname === '/fields/company') return json(200, []);
-  return url.pathname === '/companies/c-1' ? json(200, company) : json(404, {});
+  if (url.pathname === '/fields/organization') return json(200, []);
+  return url.pathname === '/organizations/c-1' ? json(200, organization) : json(404, {});
 };
 
 /** An application with a web server, a storage and one CRM, as somebody who uses Gimble builds it. */
@@ -72,8 +72,8 @@ describe('an application', () => {
     expect(done).toEqual({ status: 302, location: `${pages.successUrl}&connectionId=${id}` });
 
     const crm: Crm = await acme.connect(id);
-    expect(await crm.companies.get('c-1')).toMatchObject({ ok: true, value: company });
-    expect(await crm.companies.get('c-2')).toMatchObject({ ok: false, error: { code: 'not_found' } });
+    expect(await crm.organizations.get('c-1')).toMatchObject({ ok: true, value: organization });
+    expect(await crm.organizations.get('c-2')).toMatchObject({ ok: false, error: { code: 'not_found' } });
     await acme.auth.delete(id);
     await expect(acme.connect(id)).rejects.toThrow(UsageError);
     await stop();
@@ -94,7 +94,7 @@ describe('an application', () => {
     const { id } = await signIn();
     const crm = await acme.connect(id);
     vi.stubGlobal('fetch', mockFetch(() => json(401, {})).fetch);
-    await expect(crm.companies.get('c-1')).rejects.toThrow(CredentialsError);
+    await expect(crm.organizations.get('c-1')).rejects.toThrow(CredentialsError);
     expect(await acme.auth.status(id)).toBe('failed');
     await expect(acme.connect(id)).rejects.toThrow(CredentialsError);
     await stop();

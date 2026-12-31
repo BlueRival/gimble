@@ -1,5 +1,5 @@
 {
-  "@gimble/express": "0.0.9",
-  "@gimble/hubspot": "0.0.28",
-  "@gimble/storage-postgres": "0.0.9"
+  "@gimble/express": "0.1.0",
+  "@gimble/hubspot": "0.1.0",
+  "@gimble/storage-postgres": "0.1.0"
 }

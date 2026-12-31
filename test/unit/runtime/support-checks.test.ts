@@ -76,7 +76,7 @@ it('a delete gives no value, whatever the connector returns', async () => {
 describe('converting a lead', () => {
   type Convert = NonNullable<NonNullable<ObjectHandlers['lead']>['convert']>;
   const result = { contactId: RemoteId.parse('c-1') };
-  const input = { contact: { mode: 'create' }, company: { mode: 'none' } } as const;
+  const input = { contact: { mode: 'create' }, organization: { mode: 'none' } } as const;
 
   async function setUp() {
     const convert = vi.fn<Convert>(async () => ({ ok: true, value: result }));

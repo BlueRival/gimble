@@ -16,16 +16,18 @@ describe('generate', () => {
 
   test('writes only the fields the connection lists as writable in each phase', () => {
     const fields = { name: field(), website: { ...field(), writable: 'create_only' as const } };
-    const made = generate(input('company', { capabilities: { ...features({ fields }), operations: [] }, fields: [] }));
+    const made = generate(
+      input('organization', { capabilities: { ...features({ fields }), operations: [] }, fields: [] }),
+    );
     expect(Object.keys(made.create).sort()).toEqual(['name', 'website']);
     expect(Object.keys(made.update.changes)).toEqual(['name']);
   });
 
-  test('the domain of a company is the one of its website, when both are created or changed', () => {
+  test('the domain of an organization is the one of its website, when both are created or changed', () => {
     const fields = { domain: field(), website: field() };
     for (let seed = 0; seed < 20; seed += 1) {
       const capabilities = { ...features({ fields }), operations: [] };
-      const { create, update } = generate(input('company', { seed, capabilities, fields: [] }));
+      const { create, update } = generate(input('organization', { seed, capabilities, fields: [] }));
       for (const made of [create, update.changes]) {
         const { domain, website } = z.object({ domain: z.string(), website: z.string() }).parse(made);
         expect(website).toBe(`https://${domain}/`);
@@ -79,18 +81,20 @@ describe('generate', () => {
       definition({ key: 'odd_x', type: 'unsupported' }),
       definition({ key: 'other_x', type: 'text', objectType: 'deal' }),
     ];
-    const made = generate(input('company', { fields: [...customDefinitions, ...skipped] }));
+    const made = generate(input('organization', { fields: [...customDefinitions, ...skipped] }));
     const written = ['link_x', 'notes_x', 'size_x', 'tags_x', 'tier_x', 'vip_x'];
     expect([...custom(made.create).keys()].sort()).toEqual(written);
-    const hard = generate(input('company', { profile: 'hard', fields: [...customDefinitions, ...skipped] }));
+    const hard = generate(input('organization', { profile: 'hard', fields: [...customDefinitions, ...skipped] }));
     expect([...custom(hard.update.changes).keys()].sort()).toEqual(written);
-    const without = { ...features({ customFields: false, fields: everyField('company') }), operations: [] };
-    expect(generate(input('company', { capabilities: without })).create).not.toHaveProperty('customFields');
+    const without = { ...features({ customFields: false, fields: everyField('organization') }), operations: [] };
+    expect(generate(input('organization', { capabilities: without })).create).not.toHaveProperty('customFields');
   });
 
   test('values fit their definitions: length, decimals, active options and the objects a reference may name', () => {
     for (let seed = 0; seed < 200; seed += 1) {
-      const values = custom(generate(input('company', { seed, profile: seed % 2 === 0 ? 'plain' : 'hard' })).create);
+      const values = custom(
+        generate(input('organization', { seed, profile: seed % 2 === 0 ? 'plain' : 'hard' })).create,
+      );
       expect(values.get('notes_x')).toMatchObject({ value: expect.stringMatching(/^.{1,12}$/u) });
       expect(values.get('size_x')).toMatchObject({ value: expect.stringMatching(/^-?[0-9]+$/u) });
       expect(values.get('tier_x')).toEqual({ type: 'enum', value: 'gold' });
@@ -105,7 +109,7 @@ describe('generate', () => {
       definition({ key: 'Industry', type: 'enum', custom: false, unifiedField: 'industry', options: options('it') }),
     ];
     for (let seed = 0; seed < 50; seed += 1) {
-      const made = generate(input('company', { seed, fields: fields(seed) })).create;
+      const made = generate(input('organization', { seed, fields: fields(seed) })).create;
       expect(made['name']).toMatch(seed % 5 === 0 ? /^gk-run1$/u : /^.{1,12} gk-run1$/u);
       expect(made['industry']).toBe('it');
     }
@@ -114,7 +118,7 @@ describe('generate', () => {
   test('leaves out a field that has nothing it may hold, such as a reference with no record to point at', () => {
     const { refs: _, ...noRefs } = input('deal');
     const made = generate(noRefs);
-    for (const name of ['ownerId', 'companyId', 'pipelineId', 'stageId', 'contactIds']) {
+    for (const name of ['ownerId', 'organizationId', 'pipelineId', 'stageId', 'contactIds']) {
       expect(made.create).not.toHaveProperty(name);
     }
     expect(custom(made.create).has('link_x')).toBe(false);
@@ -129,7 +133,7 @@ describe('generate', () => {
       definition({ key: 'bare_x', type: 'enum' }),
       definition({ key: 'any_x', type: 'reference' }),
     ];
-    const made = custom(generate(input('company', { fields })).create);
+    const made = custom(generate(input('organization', { fields })).create);
     expect([...made.keys()]).toEqual(['any_x']);
     expect(refs.records.map((value) => ({ type: 'reference', value }))).toContainEqual(made.get('any_x'));
   });
@@ -173,10 +177,10 @@ describe('generate', () => {
   });
 
   test('hard profile: the update empties every optional field it may, and no required custom field', () => {
-    const fields = { ...everyField('company'), domain: { ...field(), clearable: false } };
+    const fields = { ...everyField('organization'), domain: { ...field(), clearable: false } };
     const capabilities = { ...features({ fields }), operations: [] };
-    const made = generate(input('company', { profile: 'hard', capabilities }));
-    const clearable = optionalFields('company').filter((name) => name !== 'domain');
+    const made = generate(input('organization', { profile: 'hard', capabilities }));
+    const clearable = optionalFields('organization').filter((name) => name !== 'domain');
     expect([...made.update.clear].sort()).toEqual([...clearable].sort());
     expect(custom(made.update.changes).get('notes_x')).toEqual({ type: 'clear' });
     expect(custom(made.update.changes).get('tier_x')).toEqual({ type: 'clear' });
@@ -186,9 +190,9 @@ describe('generate', () => {
 
 describe('generate, for what a connection allows', () => {
   test('a plain update always changes something, also when a field has nothing it may hold', () => {
-    const fields = { parentCompanyId: field(), ownerId: field(), domain: field() };
+    const fields = { parentOrganizationId: field(), ownerId: field(), domain: field() };
     const capabilities = { ...features({ fields }), operations: [] };
-    const { refs: _, ...bare } = input('company', { capabilities, fields: [] });
+    const { refs: _, ...bare } = input('organization', { capabilities, fields: [] });
     for (let seed = 0; seed < 50; seed += 1) {
       expect(Object.keys(generate({ ...bare, seed }).update.changes)).toEqual(['domain']);
     }
@@ -226,7 +230,7 @@ describe('generate, for what a connection allows', () => {
     };
     for (let seed = 0; seed < 30; seed += 1) {
       const made = generate(input('email', { seed, capabilities, fields: [] })).create;
-      expect(made['links']).toEqual([{ objectType: 'company', id: 'c1' }]);
+      expect(made['links']).toEqual([{ objectType: 'organization', id: 'c1' }]);
     }
   });
 
@@ -266,12 +270,12 @@ describe('generated numbers', () => {
     Math.abs(Math.trunc(Number(z.union([z.string(), z.number()]).parse(value))));
 
   test('fit a custom field of 3 digits and an employee count of 8, in both profiles', () => {
-    const fields = [definition({ objectType: 'company', key: 'seats_x', type: 'number' })];
-    const unified = everyField('company');
+    const fields = [definition({ objectType: 'organization', key: 'seats_x', type: 'number' })];
+    const unified = everyField('organization');
     for (let seed = 0; seed < 50; seed += 1) {
       const profile = seed % 2 === 0 ? 'plain' : 'hard';
       const capabilities = { ...features({ fields: unified, customFields: true }), operations: [] };
-      const { create } = generate(input('company', { seed, profile, fields, capabilities }));
+      const { create } = generate(input('organization', { seed, profile, fields, capabilities }));
       const seats = custom(create).get('seats_x');
       expect(seats?.type === 'number' && whole(seats.value) < 1000).toBe(true);
       expect(whole(create['employeeCount'])).toBeLessThan(100_000_000);

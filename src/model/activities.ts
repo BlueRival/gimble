@@ -15,7 +15,7 @@ const activityDetails = {
 const activityRead = {
   ...recordMeta,
   ...activityDetails,
-  /** The company, contacts, lead and deal this belongs to. */
+  /** The organization, contacts, lead and deal this belongs to. */
   links: z.array(RecordRef).readonly(),
 };
 

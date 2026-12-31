@@ -5,7 +5,7 @@ import type { CallOf, Ended } from '../../../src/testkit/run-call.js';
 import { features } from '../../testkit/mock-connector.js';
 
 const listing = (operations: readonly string[]) =>
-  Capabilities.parse({ objects: { company: { ...features(), operations } } });
+  Capabilities.parse({ objects: { organization: { ...features(), operations } } });
 const none = Capabilities.parse({ objects: {} });
 const pairs = (capabilities: Capabilities) =>
   unlistedCalls(capabilities).map(({ objectType, operation }) => `${objectType}.${operation}`);
@@ -21,42 +21,42 @@ describe('unlistedCalls', () => {
 
   test('leaves out the operations that are listed', () => {
     const called = pairs(listing(['get', 'list']));
-    expect(called.filter((pair) => pair.startsWith('company.'))).toEqual([
-      'company.create',
-      'company.update',
-      'company.delete',
-      'company.search',
-      'company.list_deleted',
+    expect(called.filter((pair) => pair.startsWith('organization.'))).toEqual([
+      'organization.create',
+      'organization.update',
+      'organization.delete',
+      'organization.search',
+      'organization.list_deleted',
     ]);
   });
 
   test('gives update the same values as create, under an id', () => {
-    const company = unlistedCalls(none).filter(({ objectType }) => objectType === 'company');
-    const input = (operation: string) => company.find((call) => call.operation === operation)?.input;
+    const organization = unlistedCalls(none).filter(({ objectType }) => objectType === 'organization');
+    const input = (operation: string) => organization.find((call) => call.operation === operation)?.input;
     expect(input('update')).toEqual({ id: 'x-0', changes: input('create') });
   });
 });
 
 describe('unusedOperations', () => {
   test('names the listed operations no call uses, in the order of the model', () => {
-    const used = [{ objectType: 'company' as const, operation: 'get' as const }];
+    const used = [{ objectType: 'organization' as const, operation: 'get' as const }];
     expect(unusedOperations(listing(['search', 'get', 'create']), used)).toEqual([
-      { objectType: 'company', operations: ['search', 'create'] },
+      { objectType: 'organization', operations: ['search', 'create'] },
     ]);
   });
 
   test('finds nothing when every listed operation is used', () => {
-    expect(unusedOperations(listing(['get']), [{ objectType: 'company', operation: 'get' }])).toEqual([]);
+    expect(unusedOperations(listing(['get']), [{ objectType: 'organization', operation: 'get' }])).toEqual([]);
     expect(unusedOperations(none, [])).toEqual([]);
   });
 });
 
 describe('unlistedProblems', () => {
   const unsupported = { ok: false as const, error: error('unsupported') };
-  const onlyCompanies = Capabilities.parse({
+  const onlyOrganizations = Capabilities.parse({
     objects: Object.fromEntries(
       ObjectType.options
-        .filter((type) => type !== 'company')
+        .filter((type) => type !== 'organization')
         .map((type) => [type, { ...features(), operations: Operation.options }]),
     ),
   });
@@ -82,8 +82,8 @@ describe('unlistedProblems', () => {
       if (operation === 'create') sent += 2;
       return ended[operation] ?? unsupported;
     };
-    const problems = await unlistedProblems(onlyCompanies, run, () => sent);
-    expect(problems.every(({ objectType }) => objectType === 'company')).toBe(true);
+    const problems = await unlistedProblems(onlyOrganizations, run, () => sent);
+    expect(problems.every(({ objectType }) => objectType === 'organization')).toBe(true);
     expect(problems.map(({ message }) => message.replace(' is not in capabilities(), and', ':'))).toEqual([
       'list: it should return unsupported and returned not_found ("Example.").',
       'get: it should return unsupported and succeeded.',

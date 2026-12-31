@@ -17,6 +17,22 @@ const refused = (code: 'unsupported' | 'validation_failed', ...paths: string[]) 
   error: { code, issues: paths.map((path) => ({ path })) },
 });
 
+describe('types of organizations', () => {
+  const several = features({
+    fields: { type: field({ writable: 'create_only' }) },
+    types: [
+      { key: 'company', label: 'Company' },
+      { key: 'vendor', label: 'Vendor' },
+    ],
+  });
+
+  test('a new organization has a listed type, or none', () => {
+    expect(checkCreate(several, {})).toBeUndefined();
+    expect(checkCreate(several, { type: 'vendor' })).toBeUndefined();
+    expect(checkCreate(several, { type: 'club' })).toMatchObject(refused('validation_failed', 'type'));
+  });
+});
+
 describe('queries', () => {
   test('an operation that is not listed is unsupported, and so is an object that is absent', () => {
     const { operations } = { operations: ['list', 'get'] as const };
@@ -95,10 +111,10 @@ describe('create', () => {
   });
 
   test('links beyond the most of their type are invalid, and other types are not counted', () => {
-    const linked = features({ fields: { links: field() }, maxLinks: { deal: 1, company: 0 } });
-    const link = (objectType: 'deal' | 'company' | 'contact') => ({ objectType, id: '1' });
+    const linked = features({ fields: { links: field() }, maxLinks: { deal: 1, organization: 0 } });
+    const link = (objectType: 'deal' | 'organization' | 'contact') => ({ objectType, id: '1' });
     expect(checkCreate(linked, { links: [link('contact'), link('deal'), link('contact')] })).toBeUndefined();
-    const many = { links: [link('deal'), link('contact'), link('deal'), link('company')] };
+    const many = { links: [link('deal'), link('contact'), link('deal'), link('organization')] };
     expect(checkCreate(linked, many)).toMatchObject(refused('validation_failed', 'links.2', 'links.3'));
     expect(checkUpdate(linked, { changes: many, options: {}, optional: new Set() })).toMatchObject(
       refused('validation_failed', 'links.2', 'links.3'),
@@ -139,7 +155,7 @@ describe('create', () => {
 });
 
 describe('update', () => {
-  const optional = new Set(optionalFields('company'));
+  const optional = new Set(optionalFields('organization'));
   const all = features({
     fields: {
       name: field({ clearable: false }),
@@ -180,7 +196,7 @@ describe('update', () => {
 
 test('a conversion needs a close date for its deal when the connection says so', () => {
   const strict = features({ convertRequires: ['deal.closeDate'] });
-  const input = { contact: { mode: 'create' }, company: { mode: 'none' } } as const;
+  const input = { contact: { mode: 'create' }, organization: { mode: 'none' } } as const;
   const deal = { name: 'D' };
   expect(checkConvert(strict, input)).toBeUndefined();
   expect(checkConvert(features(), { ...input, deal })).toBeUndefined();
@@ -189,7 +205,7 @@ test('a conversion needs a close date for its deal when the connection says so',
 
 test('a conversion needs a deal when the connection says so', () => {
   const needsDeal = features({ convertRequires: ['deal'] });
-  const input = { contact: { mode: 'create' }, company: { mode: 'none' } } as const;
+  const input = { contact: { mode: 'create' }, organization: { mode: 'none' } } as const;
   expect(checkConvert(needsDeal, input)).toMatchObject(refused('validation_failed', 'deal'));
   expect(checkConvert(needsDeal, { ...input, deal: { name: 'D' } })).toBeUndefined();
   expect(checkConvert(features(), input)).toBeUndefined();

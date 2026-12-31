@@ -25,7 +25,9 @@ const found = await crm.contacts.search({ field: 'email', value: 'ada@example.co
 if (found.ok) console.log(found.value.items.map((contact) => contact.name));
 ```
 
-`companies`, `contacts`, `leads`, `deals`, `tasks`, `notes`, `calls`, `meetings`, `emails`, `users` and `pipelines` all have the same functions: `list`, `all`, `get`, `search`, `create`, `update`, `delete` and `listDeleted`. A function that a CRM does not offer returns the error `unsupported`.
+`organizations`, `contacts`, `leads`, `deals`, `tasks`, `notes`, `calls`, `meetings`, `emails`, `users` and `pipelines` all have the same functions: `list`, `all`, `get`, `search`, `create`, `update`, `delete` and `listDeleted`. A function that a CRM does not offer returns the error `unsupported`.
+
+Every organization has a `type`. It is `company` in all of these CRMs, and a CRM that keeps vendors as records of their own can list more.
 
 ## Write records {#write}
 

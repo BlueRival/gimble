@@ -3,16 +3,22 @@ import { contractChecks } from '../../../src/testkit.js';
 import { runConnectorContract } from '../../../src/testkit/contract.js';
 import { fixtureChecks } from '../../../src/testkit/fixture-checks.js';
 import type { CallFixture, Fixtures } from '../../../src/testkit/fixtures.js';
-import { company, getFixture, httpConnector, httpFixtures, httpVersionFixtures } from '../../testkit/http-connector.js';
-import { companies, connector, version } from '../../testkit/mock-connector.js';
+import {
+  organization,
+  getFixture,
+  httpConnector,
+  httpFixtures,
+  httpVersionFixtures,
+} from '../../testkit/http-connector.js';
+import { organizations, connector, version } from '../../testkit/mock-connector.js';
 
 const call = (operation: CallFixture['operation']): CallFixture => ({
-  source: 'https://developer.example.com/docs/companies',
+  source: 'https://developer.example.com/docs/organizations',
   operation,
   responses: [{ status: 200, body: {} }],
   expect: { ok: true },
 });
-const fixtures: Fixtures = { v1: { calls: { company: { get: call('get') } }, fields: {}, signIn: {} } };
+const fixtures: Fixtures = { v1: { calls: { organization: { get: call('get') } }, fields: {}, signIn: {} } };
 const run = (target = connector(), given = fixtures) => runConnectorContract({ connector: target, fixtures: given });
 /** The failing entries, without those of the checks that run fixtures, which their own tests cover. */
 const failures = async (target = connector(), given = fixtures) =>
@@ -59,9 +65,9 @@ describe('runConnectorContract', () => {
       {
         check: 'features',
         version: 'v1',
-        objectType: 'company',
+        objectType: 'organization',
         passed: false,
-        message: 'Version "v1", company: it has handlers but no features.',
+        message: 'Version "v1", organization: it has handlers but no features.',
       },
     ]);
   });
@@ -73,19 +79,19 @@ describe('runConnectorContract', () => {
   });
 
   test('reports fixtures for an object without handlers, and a call to an operation without a handler', async () => {
-    const { search: _gone, ...noSearch } = companies();
-    const target = connector({ versions: { v1: version({ objects: { company: noSearch }, features: {} }) } });
+    const { search: _gone, ...noSearch } = organizations();
+    const target = connector({ versions: { v1: version({ objects: { organization: noSearch }, features: {} }) } });
     const given: Fixtures = {
       v1: {
-        calls: { company: { find: call('search') }, contact: { get: call('get') } },
+        calls: { organization: { find: call('search') }, contact: { get: call('get') } },
         fields: { deal: { ...call('get'), definitions: [] } },
         signIn: {},
       },
     };
     const messages = (await failures(target, given)).filter(({ check }) => check === 'fixtures');
-    expect(messages.map(({ objectType }) => objectType)).toEqual(['company', 'contact', 'deal']);
+    expect(messages.map(({ objectType }) => objectType)).toEqual(['organization', 'contact', 'deal']);
     expect(messages.map(({ message }) => message)).toEqual([
-      'Version "v1", company: the case "find" calls search, which has no handler.',
+      'Version "v1", organization: the case "find" calls search, which has no handler.',
       'Version "v1", contact: there are fixtures but no handlers.',
       'Version "v1", deal: there are fixtures but no handlers.',
     ]);
@@ -95,16 +101,16 @@ describe('runConnectorContract', () => {
     const base = httpConnector();
     const { v1 = version() } = base.versions;
     const twice = { ...base, versions: { v1, v2: v1 } };
-    const other = { ...company, body: { id: 'c-2', name: 'Example Ltd' } };
-    const changed = { ...httpVersionFixtures.calls.company, get: getFixture([other]) };
+    const other = { ...organization, body: { id: 'c-2', name: 'Example Ltd' } };
+    const changed = { ...httpVersionFixtures.calls.organization, get: getFixture([other]) };
     const report = await run(twice, {
       v1: httpVersionFixtures,
-      v2: { ...httpVersionFixtures, calls: { company: changed } },
+      v2: { ...httpVersionFixtures, calls: { organization: changed } },
     });
     const message =
-      'Version "v2", company case "get": its record\'s id should be "c-1", as in version "v1", and was "c-2".';
+      'Version "v2", organization case "get": its record\'s id should be "c-1", as in version "v1", and was "c-2".';
     expect(report.filter(({ passed }) => !passed)).toEqual([
-      { check: 'agreement', version: 'v2', objectType: 'company', passed: false, message },
+      { check: 'agreement', version: 'v2', objectType: 'organization', passed: false, message },
     ]);
   });
 });

@@ -61,7 +61,7 @@ export type ObjectFeature = FeatureSettings & {
 /** What the objects of type `K` support: `ObjectFeature` with exactly the unified fields of that type. */
 export type FeatureOf<K extends ObjectType> = FeatureSettings & {
   readonly fields: Readonly<Record<UnifiedField<K>, FieldFeature & { readonly writtenThrough?: UnifiedField<K> }>>;
-};
+} & (K extends 'organization' ? Required<Pick<FeatureSettings, 'types'>> : object);
 
 /** What each object supports in one connector version. */
 export type ObjectFeatures = { readonly [K in ObjectType]?: FeatureOf<K> };

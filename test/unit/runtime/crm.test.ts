@@ -75,7 +75,7 @@ describe('a Crm', () => {
   it('sends the calls of each object to the handler of that object', async () => {
     const types = [
       ['user', 'users'],
-      ['company', 'companies'],
+      ['organization', 'organizations'],
       ['contact', 'contacts'],
       ['lead', 'leads'],
       ['deal', 'deals'],

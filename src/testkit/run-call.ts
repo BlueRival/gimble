@@ -1,8 +1,8 @@
 import {
   CallCreate,
   CallUpdate,
-  CompanyCreate,
-  CompanyUpdate,
+  OrganizationCreate,
+  OrganizationUpdate,
   ContactCreate,
   CredentialsError,
   CustomFields,
@@ -100,7 +100,7 @@ function inputsOf<C, U>(create: z.ZodType<C>, update: z.ZodType<U>): Inputs<C, U
 }
 const readOnly = inputsOf(z.never(), z.never());
 const inputs = {
-  company: inputsOf(CompanyCreate, CompanyUpdate),
+  organization: inputsOf(OrganizationCreate, OrganizationUpdate),
   contact: inputsOf(ContactCreate, ContactUpdate),
   lead: inputsOf(LeadCreate, LeadUpdate),
   deal: inputsOf(DealCreate, DealUpdate),
@@ -128,7 +128,7 @@ function callsOf(crm: Crm): Readonly<Record<ObjectType, Calls>> {
   const { leads } = crm;
   return {
     user: objectCalls(crm.users, readOnly),
-    company: objectCalls(crm.companies, inputs.company),
+    organization: objectCalls(crm.organizations, inputs.organization),
     contact: objectCalls(crm.contacts, inputs.contact),
     lead: {
       ...objectCalls(leads, inputs.lead),

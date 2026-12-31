@@ -66,12 +66,29 @@ function writtenKeys({ operation, input, expect }: CallFixture): readonly string
 
 const unusedOf = (names: readonly string[], seen: ReadonlySet<string>) => names.filter((name) => !seen.has(name));
 
+const Typed = z.object({ type: z.string() });
+
+/** The types of the records in the values the call fixtures returned that `capabilities()` does not list. */
+function typeGaps(types: ObjectCapabilities['types'], returned: readonly JsonValue[]): readonly string[] {
+  if (types === undefined) return [];
+  const listed = new Set(types.map(({ key }) => key));
+  const records = returned.flatMap((value) => {
+    const page = Paged.safeParse(value);
+    return page.success ? page.data.items : [value];
+  });
+  const found = records.flatMap((record) => Typed.safeParse(record).data?.type ?? []);
+  const unlisted = [...new Set(found)].filter((type) => !listed.has(type));
+  return unlisted.map(
+    (type) => `a call fixture returns a record of the type ${type}, which capabilities() does not list.`,
+  );
+}
+
 /**
  * What the call fixtures of one object leave unused of what `capabilities()` lists for it: a field no record in
  * `returned` (the values its successful call fixtures returned) holds, and a writable field no write puts in.
  */
 export function fieldGaps(
-  { fields }: ObjectCapabilities,
+  { fields, types }: ObjectCapabilities,
   fixtures: readonly CallFixture[],
   returned: readonly JsonValue[],
 ): readonly string[] {
@@ -82,5 +99,5 @@ export function fieldGaps(
   const unwritten = unusedOf(writable, new Set(fixtures.flatMap(writtenKeys)));
   const read = `no call fixture returns ${unread.join(', ')}, which capabilities() lists as readable.`;
   const write = `no create or update fixture writes ${unwritten.join(', ')}, which capabilities() lists as writable.`;
-  return [...(unread.length > 0 ? [read] : []), ...(unwritten.length > 0 ? [write] : [])];
+  return [...(unread.length > 0 ? [read] : []), ...(unwritten.length > 0 ? [write] : []), ...typeGaps(types, returned)];
 }

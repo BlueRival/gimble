@@ -23,7 +23,10 @@ export const User = z
   .readonly();
 export type User = z.infer<typeof User>;
 
-const companyDetails = {
+/** A key of `types` in the capabilities of organizations, such as "company". It never changes. */
+const organizationType = z.string().min(1);
+
+const organizationDetails = {
   name: z.string().min(1),
   /** The bare host in lower case, with no scheme and no "www.". */
   domain: z.string().exactOptional(),
@@ -33,7 +36,7 @@ const companyDetails = {
   description: z.string().exactOptional(),
   employeeCount: z.number().int().nonnegative().exactOptional(),
   annualRevenue: Money.exactOptional(),
-  parentCompanyId: RemoteId.exactOptional(),
+  parentOrganizationId: RemoteId.exactOptional(),
   ownerId: RemoteId.exactOptional(),
 };
 
@@ -50,16 +53,27 @@ const contactPointsWrite = {
   customFields: CustomFieldWrite.exactOptional(),
 };
 
-export const Company = z
-  .strictObject({ ...recordMeta, ...companyDetails, ...contactPoints, status: RecordStatus })
+export const Organization = z
+  .strictObject({
+    ...recordMeta,
+    type: organizationType,
+    ...organizationDetails,
+    ...contactPoints,
+    status: RecordStatus,
+  })
   .readonly();
-export type Company = z.infer<typeof Company>;
+export type Organization = z.infer<typeof Organization>;
 
-const companyWrite = z.strictObject({ ...companyDetails, ...contactPointsWrite });
-export const CompanyCreate = companyWrite.readonly();
-export type CompanyCreate = z.infer<typeof CompanyCreate>;
-export const CompanyUpdate = companyWrite.exactPartial().readonly();
-export type CompanyUpdate = z.infer<typeof CompanyUpdate>;
+const organizationWrite = z.strictObject({ ...organizationDetails, ...contactPointsWrite });
+export const OrganizationCreate = organizationWrite
+  .extend({
+    /** Absent means "company". */
+    type: organizationType.exactOptional(),
+  })
+  .readonly();
+export type OrganizationCreate = z.infer<typeof OrganizationCreate>;
+export const OrganizationUpdate = organizationWrite.exactPartial().readonly();
+export type OrganizationUpdate = z.infer<typeof OrganizationUpdate>;
 
 const personDetails = {
   firstName: z.string().exactOptional(),
@@ -71,8 +85,8 @@ const personDetails = {
 
 const contactDetails = {
   ...personDetails,
-  /** The primary company. */
-  companyId: RemoteId.exactOptional(),
+  /** The primary organization. */
+  organizationId: RemoteId.exactOptional(),
   birthday: LocalDate.exactOptional(),
 };
 
@@ -96,8 +110,8 @@ export type ContactUpdate = z.infer<typeof ContactUpdate>;
 
 const leadDetails = {
   ...personDetails,
-  /** Free text. A lead is not linked to a company record. */
-  companyName: z.string().exactOptional(),
+  /** Free text. A lead is not linked to an organization record. */
+  organizationName: z.string().exactOptional(),
   website: z.string().exactOptional(),
   /** An option key of the field definition whose `unifiedField` is "source". */
   source: z.string().exactOptional(),
@@ -115,7 +129,7 @@ export const Lead = z
     converted: z.boolean(),
     convertedAt: Instant.exactOptional(),
     convertedContactId: RemoteId.exactOptional(),
-    convertedCompanyId: RemoteId.exactOptional(),
+    convertedOrganizationId: RemoteId.exactOptional(),
     convertedDealId: RemoteId.exactOptional(),
     status: RecordStatus,
   })
@@ -136,7 +150,7 @@ const noRecord = z.strictObject({ mode: z.literal('none') }).readonly();
 export const LeadConvert = z
   .strictObject({
     contact: z.discriminatedUnion('mode', [createRecord, existingRecord]),
-    company: z.discriminatedUnion('mode', [createRecord, existingRecord, noRecord]),
+    organization: z.discriminatedUnion('mode', [createRecord, existingRecord, noRecord]),
     /** Absent means no deal is made. */
     deal: z
       .strictObject({
@@ -156,7 +170,7 @@ export type LeadConvert = z.infer<typeof LeadConvert>;
 export const LeadConvertResult = z
   .strictObject({
     contactId: RemoteId,
-    companyId: RemoteId.exactOptional(),
+    organizationId: RemoteId.exactOptional(),
     dealId: RemoteId.exactOptional(),
   })
   .readonly();

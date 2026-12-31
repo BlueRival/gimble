@@ -19,9 +19,9 @@ import {
 import { Deal, DealCreate, DealUpdate, Pipeline } from '../model/deals.js';
 import type { ObjectType } from '../model/operations.js';
 import {
-  Company,
-  CompanyCreate,
-  CompanyUpdate,
+  Organization,
+  OrganizationCreate,
+  OrganizationUpdate,
   Contact,
   ContactCreate,
   ContactUpdate,
@@ -35,7 +35,7 @@ import { recordMeta } from '../model/shared.js';
 /** The schemas of every object type. `z.never()` marks what cannot be written. */
 export const objectSchemas = {
   user: { read: User, create: z.never(), update: z.never() },
-  company: { read: Company, create: CompanyCreate, update: CompanyUpdate },
+  organization: { read: Organization, create: OrganizationCreate, update: OrganizationUpdate },
   contact: { read: Contact, create: ContactCreate, update: ContactUpdate },
   lead: { read: Lead, create: LeadCreate, update: LeadUpdate },
   deal: { read: Deal, create: DealCreate, update: DealUpdate },

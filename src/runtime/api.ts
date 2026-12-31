@@ -43,7 +43,7 @@ export type ApiOf<K extends ObjectType> = ObjectApi<
 
 /** The operations of leads: those of every object, and `convert`. */
 export interface LeadApi extends ApiOf<'lead'> {
-  /** Turns a lead into a contact, and into a company and a deal when asked. */
+  /** Turns a lead into a contact, and into an organization and a deal when asked. */
   convert: (id: string, input: Input<typeof LeadConvert>) => Promise<Result<LeadConvertResult>>;
 }
 
@@ -60,7 +60,7 @@ export interface FieldsApi {
  */
 export interface Crm {
   readonly users: ApiOf<'user'>;
-  readonly companies: ApiOf<'company'>;
+  readonly organizations: ApiOf<'organization'>;
   readonly contacts: ApiOf<'contact'>;
   readonly leads: LeadApi;
   readonly deals: ApiOf<'deal'>;
