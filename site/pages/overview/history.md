@@ -1,3 +1,7 @@
+## 0.1.2 - 2026-12-31
+
+- None. Only the website changes.
+
 ## 0.1.1 - 2026-12-31
 
 - Fixed: the table of what each CRM supports is that of the connectors at 0.1.0.
